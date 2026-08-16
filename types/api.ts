@@ -1,0 +1,154 @@
+// These interfaces mirror the JSON shapes returned by the API routes.
+// They're intentionally NOT imported from server/services/profile.service.ts —
+// that module pulls in mongoose and next/headers, which can't run in a
+// client component. Keep these in sync with the route handlers by hand;
+// each route file comments back to this file where relevant.
+
+export interface CurrentUser {
+  userId: string;
+  email: string;
+  name: string;
+  username: string;
+  avatarUrl: string | null;
+  bio: string | null;
+  hasChannel: boolean;
+  privacy: {
+    findByPhone: "everyone" | "contacts" | "nobody";
+    findByUsername: "everyone" | "nobody";
+    whoCanMessage: "everyone" | "contacts" | "friends";
+    whoCanSeeLastSeen: "everyone" | "contacts" | "nobody";
+    whoCanSeeStatus: "everyone" | "contacts" | "friends" | "custom";
+  };
+}
+
+export interface MeResponse {
+  user: CurrentUser;
+  channelProfile: ChannelProfileSummary | null;
+}
+
+export interface PersonalProfileSummary {
+  userId: string;
+  name: string;
+  username: string;
+  avatarUrl: string | null;
+  bio: string | null;
+  isOnline: boolean | null;
+  lastSeenAt: string | null;
+  relationship: {
+    isSelf: boolean;
+    isFollowing: boolean;
+    isFollowedBy: boolean;
+    isFriend: boolean;
+    isBlocked: boolean;
+    canMessage: boolean;
+  };
+}
+
+export interface ChannelProfileSummary {
+  userId: string;
+  username: string;
+  displayName: string;
+  bio: string | null;
+  avatarUrl: string | null;
+  coverUrl: string | null;
+  followerCount: number;
+  followingCount: number;
+  videoCount: number;
+  relationship?: {
+    isSelf: boolean;
+    isFollowing: boolean;
+    isFriend: boolean;
+    isBlocked: boolean;
+    canMessage: boolean;
+  };
+}
+
+export interface PhoneSearchResult {
+  found: boolean;
+  profile?: {
+    userId: string;
+    name: string;
+    username: string;
+    avatarUrl: string | null;
+    bio: string | null;
+  };
+}
+
+export interface UsernameSearchResult {
+  found: boolean;
+  channelProfile?: ChannelProfileSummary;
+}
+
+export interface FollowListItem {
+  userId: string;
+  displayName: string;
+  username: string;
+  avatarUrl: string | null;
+  hasChannel: boolean;
+  relationship: {
+    isSelf: boolean;
+    isFollowing: boolean;
+    isFriend: boolean;
+    isBlocked: boolean;
+    canMessage: boolean;
+  };
+}
+
+export interface FollowListPage {
+  items: FollowListItem[];
+  nextCursor: string | null;
+}
+
+export interface FollowResponse {
+  isFollowing: boolean;
+  isFriend?: boolean;
+}
+
+export interface MessageView {
+  messageId: string;
+  chatId: string;
+  senderId: string;
+  type: string;
+  text: string | null;
+  createdAt: string;
+  editedAt: string | null;
+  deliveredTo: string[];
+  readBy: string[];
+}
+
+export interface MessagePage {
+  items: MessageView[];
+  nextCursor: string | null;
+}
+
+export interface ChatListItem {
+  chatId: string;
+  otherUser: {
+    userId: string;
+    name: string;
+    username: string;
+    avatarUrl: string | null;
+    isOnline: boolean | null;
+  };
+  lastMessage: {
+    text: string | null;
+    type: string;
+    senderId: string;
+    createdAt: string;
+    isMine: boolean;
+  } | null;
+  unreadCount: number;
+  canMessage: boolean;
+  updatedAt: string;
+}
+
+export interface ChatListPage {
+  items: ChatListItem[];
+  nextCursor: string | null;
+}
+
+export interface ChatMetadata {
+  chatId: string;
+  otherUser: ChatListItem["otherUser"];
+  canMessage: boolean;
+}

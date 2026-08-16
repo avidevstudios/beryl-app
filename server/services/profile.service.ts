@@ -1,0 +1,192 @@
+import { Types } from "mongoose";
+import { connectToDatabase } from "@/lib/mongodb";
+import { User } from "@/models/User";
+import { ChannelProfile } from "@/models/ChannelProfile";
+import {
+  canViewProfile,
+  canSeeLastSeen,
+  getRelationshipState,
+} from "@/server/services/relationship.service";
+import type { UpdatePersonalProfileInput, UpdateChannelProfileInput } from "@/validators/profile";
+
+export interface PersonalProfileView {
+  userId: string;
+  name: string;
+  username: string;
+  avatarUrl: string | null;
+  bio: string | null;
+  isOnline: boolean | null; // null = hidden by privacy, not "unknown"
+  lastSeenAt: string | null;
+  relationship: {
+    isSelf: boolean;
+    isFollowing: boolean;
+    isFollowedBy: boolean;
+    isFriend: boolean;
+    isBlocked: boolean;
+    canMessage: boolean;
+  };
+}
+
+export type PersonalProfileResult =
+  | { ok: true; profile: PersonalProfileView }
+  | { ok: false; reason: "blocked" | "not_found" };
+
+/**
+ * Builds the Personal Profile DTO — used by the "tap the name/avatar in a
+ * chat header" flow (phone-discovered chats) and by GET /api/auth/me for
+ * the viewer's own profile. Applies canViewProfile (block check) and
+ * canSeeLastSeen (privacy-gated presence) — both from relationship.service.ts,
+ * never re-implemented here.
+ */
+export async function getPersonalProfileView(
+  viewerId: string | Types.ObjectId,
+  targetUserId: string | Types.ObjectId
+): Promise<PersonalProfileResult> {
+  await connectToDatabase();
+
+  const permission = await canViewProfile(viewerId, targetUserId);
+  if (!permission.allowed) {
+    // "self" is always allowed by canViewProfile, so a denial here is
+    // always a block — never leak that distinction to the client beyond
+    // "not found", to avoid confirming block state to the blocked party.
+    return { ok: false, reason: "blocked" };
+  }
+
+  const user = await User.findById(targetUserId).select("name username avatarUrl bio isOnline lastSeenAt");
+  if (!user) return { ok: false, reason: "not_found" };
+
+  const [relationship, lastSeenPermission] = await Promise.all([
+    getRelationshipState(viewerId, targetUserId),
+    canSeeLastSeen(viewerId, targetUserId),
+  ]);
+
+  return {
+    ok: true,
+    profile: {
+      userId: user._id.toString(),
+      name: user.name,
+      username: user.username,
+      avatarUrl: user.avatarUrl ?? null,
+      bio: user.bio ?? null,
+      isOnline: lastSeenPermission.allowed ? user.isOnline : null,
+      lastSeenAt: lastSeenPermission.allowed && user.lastSeenAt ? user.lastSeenAt.toISOString() : null,
+      relationship: {
+        isSelf: relationship.isSelf,
+        isFollowing: relationship.isFollowingTarget,
+        isFollowedBy: relationship.isFollowedByTarget,
+        isFriend: relationship.isFriend,
+        isBlocked: relationship.isBlockedByViewer,
+        canMessage: relationship.isSelf ? false : relationship.isFriend,
+      },
+    },
+  };
+}
+
+export async function updatePersonalProfile(
+  userId: string | Types.ObjectId,
+  input: UpdatePersonalProfileInput
+): Promise<void> {
+  await connectToDatabase();
+  const update: Record<string, unknown> = {};
+
+  if (input.name !== undefined) update.name = input.name;
+  if (input.bio !== undefined) update.bio = input.bio;
+  if (input.avatarUrl !== undefined) update.avatarUrl = input.avatarUrl;
+  if (input.privacy) {
+    for (const [key, value] of Object.entries(input.privacy)) {
+      if (value !== undefined) update[`privacy.${key}`] = value;
+    }
+  }
+
+  if (Object.keys(update).length === 0) return;
+  await User.updateOne({ _id: userId }, { $set: update });
+}
+
+export interface ChannelProfileView {
+  userId: string;
+  username: string;
+  displayName: string;
+  bio: string | null;
+  avatarUrl: string | null;
+  coverUrl: string | null;
+  followerCount: number;
+  followingCount: number;
+  videoCount: number;
+  relationship: {
+    isSelf: boolean;
+    isFollowing: boolean;
+    isFriend: boolean;
+    isBlocked: boolean;
+    canMessage: boolean;
+  };
+}
+
+export type ChannelProfileResult =
+  | { ok: true; profile: ChannelProfileView }
+  | { ok: false; reason: "blocked" | "not_found" };
+
+/**
+ * Builds the Channel Profile DTO — the SAME shape used by username
+ * search, the channel feed, and (later) video author cards, so there is
+ * exactly one place that decides what a channel profile looks like. A
+ * channel profile is public by design (that's the point of a channel);
+ * the only thing that hides it is a block, same rule as canViewProfile.
+ */
+export async function getChannelProfileView(
+  viewerId: string | Types.ObjectId,
+  lookup: { username: string } | { userId: string | Types.ObjectId }
+): Promise<ChannelProfileResult> {
+  await connectToDatabase();
+
+  const channel =
+    "username" in lookup
+      ? await ChannelProfile.findOne({ username: lookup.username })
+      : await ChannelProfile.findOne({ userId: lookup.userId });
+
+  if (!channel) return { ok: false, reason: "not_found" };
+
+  const permission = await canViewProfile(viewerId, channel.userId);
+  if (!permission.allowed) return { ok: false, reason: "blocked" };
+
+  const relationship = await getRelationshipState(viewerId, channel.userId);
+
+  return {
+    ok: true,
+    profile: {
+      userId: channel.userId.toString(),
+      username: channel.username,
+      displayName: channel.displayName,
+      bio: channel.bio ?? null,
+      avatarUrl: channel.avatarUrl ?? null,
+      coverUrl: channel.coverUrl ?? null,
+      followerCount: channel.followerCount,
+      followingCount: channel.followingCount,
+      videoCount: channel.videoCount,
+      relationship: {
+        isSelf: relationship.isSelf,
+        isFollowing: relationship.isFollowingTarget,
+        isFriend: relationship.isFriend,
+        isBlocked: relationship.isBlockedByViewer,
+        canMessage: relationship.isSelf ? false : relationship.isFriend,
+      },
+    },
+  };
+}
+
+export async function updateChannelProfile(
+  userId: string | Types.ObjectId,
+  input: UpdateChannelProfileInput
+): Promise<boolean> {
+  await connectToDatabase();
+  const update: Record<string, unknown> = {};
+
+  if (input.displayName !== undefined) update.displayName = input.displayName;
+  if (input.bio !== undefined) update.bio = input.bio;
+  if (input.avatarUrl !== undefined) update.avatarUrl = input.avatarUrl;
+  if (input.coverUrl !== undefined) update.coverUrl = input.coverUrl;
+
+  if (Object.keys(update).length === 0) return true;
+
+  const result = await ChannelProfile.updateOne({ userId }, { $set: update });
+  return result.matchedCount > 0;
+}

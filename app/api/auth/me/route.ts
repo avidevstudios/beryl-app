@@ -1,0 +1,41 @@
+import { connectToDatabase } from "@/lib/mongodb";
+import { User } from "@/models/User";
+import { ChannelProfile } from "@/models/ChannelProfile";
+import { getCurrentUserId } from "@/server/lib/session";
+import { Errors, jsonOk } from "@/server/lib/api-response";
+
+export async function GET() {
+  const userId = await getCurrentUserId();
+  if (!userId) return Errors.unauthorized();
+
+  await connectToDatabase();
+  const user = await User.findById(userId);
+  if (!user) return Errors.notFound("Account");
+
+  const channel = user.hasChannel ? await ChannelProfile.findOne({ userId }) : null;
+
+  return jsonOk({
+    user: {
+      userId: user._id.toString(),
+      email: user.email,
+      name: user.name,
+      username: user.username,
+      avatarUrl: user.avatarUrl ?? null,
+      bio: user.bio ?? null,
+      hasChannel: user.hasChannel,
+      privacy: user.privacy,
+    },
+    channelProfile: channel
+      ? {
+          username: channel.username,
+          displayName: channel.displayName,
+          bio: channel.bio ?? null,
+          avatarUrl: channel.avatarUrl ?? null,
+          coverUrl: channel.coverUrl ?? null,
+          followerCount: channel.followerCount,
+          followingCount: channel.followingCount,
+          videoCount: channel.videoCount,
+        }
+      : null,
+  });
+}

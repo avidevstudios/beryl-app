@@ -1,0 +1,69 @@
+import { NextRequest } from "next/server";
+import { z } from "zod";
+import { connectToDatabase } from "@/lib/mongodb";
+import { Follow } from "@/models/Relationship";
+import { ChannelProfile } from "@/models/ChannelProfile";
+import { Notification } from "@/models/Misc";
+import { getCurrentUserId } from "@/server/lib/session";
+import { canFollow, syncFriendship, getRelationshipState } from "@/server/services/relationship.service";
+import { Errors, jsonOk } from "@/server/lib/api-response";
+
+const paramsSchema = z.object({ targetUserId: z.string().length(24) });
+
+export async function POST(req: NextRequest, { params }: { params: { targetUserId: string } }) {
+  const viewerId = await getCurrentUserId();
+  if (!viewerId) return Errors.unauthorized();
+
+  const parsed = paramsSchema.safeParse(params);
+  if (!parsed.success) return Errors.badRequest("Invalid user id.");
+  const { targetUserId } = parsed.data;
+
+  const permission = await canFollow(viewerId, targetUserId);
+  if (!permission.allowed) return Errors.forbidden(permission.reason);
+
+  await connectToDatabase();
+  await Follow.updateOne(
+    { followerId: viewerId, followingId: targetUserId },
+    { $setOnInsert: { followerId: viewerId, followingId: targetUserId } },
+    { upsert: true }
+  );
+
+  // Keep denormalized channel follower/following counts in sync.
+  await Promise.all([
+    ChannelProfile.updateOne({ userId: targetUserId }, { $inc: { followerCount: 1 } }),
+    ChannelProfile.updateOne({ userId: viewerId }, { $inc: { followingCount: 1 } }),
+  ]);
+
+  await syncFriendship(viewerId, targetUserId);
+  const state = await getRelationshipState(viewerId, targetUserId);
+
+  await Notification.create({
+    userId: targetUserId,
+    actorId: viewerId,
+    type: state.isFriend ? "friendship" : "follow",
+  });
+
+  return jsonOk({ isFollowing: true, isFriend: state.isFriend });
+}
+
+export async function DELETE(req: NextRequest, { params }: { params: { targetUserId: string } }) {
+  const viewerId = await getCurrentUserId();
+  if (!viewerId) return Errors.unauthorized();
+
+  const parsed = paramsSchema.safeParse(params);
+  if (!parsed.success) return Errors.badRequest("Invalid user id.");
+  const { targetUserId } = parsed.data;
+
+  await connectToDatabase();
+  const result = await Follow.deleteOne({ followerId: viewerId, followingId: targetUserId });
+
+  if (result.deletedCount > 0) {
+    await Promise.all([
+      ChannelProfile.updateOne({ userId: targetUserId }, { $inc: { followerCount: -1 } }),
+      ChannelProfile.updateOne({ userId: viewerId }, { $inc: { followingCount: -1 } }),
+    ]);
+    await syncFriendship(viewerId, targetUserId);
+  }
+
+  return jsonOk({ isFollowing: false });
+}

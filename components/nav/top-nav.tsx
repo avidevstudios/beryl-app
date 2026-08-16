@@ -1,0 +1,49 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { MessageCircle, Search, LogOut } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { Avatar } from "@/components/ui/avatar";
+import { useCurrentUser } from "@/hooks/use-current-user";
+import { api } from "@/lib/api-client";
+import { useQueryClient } from "@tanstack/react-query";
+
+/**
+ * Chats and Search are wired up so far. Status / Channels / Calls /
+ * Profile links get added to this nav as each of those phases lands —
+ * see README for the phase order.
+ */
+export function TopNav() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { data } = useCurrentUser();
+
+  const handleLogout = async () => {
+    await api.post("/api/auth/logout");
+    queryClient.clear();
+    router.push("/login");
+  };
+
+  return (
+    <header className="sticky top-0 z-10 flex h-14 items-center justify-between border-b border-border bg-surface px-4">
+      <Link href="/chat" className="flex items-center gap-2 font-semibold text-primary">
+        Beryl
+      </Link>
+      <div className="flex items-center gap-1">
+        <Link href="/chat" className="rounded p-2 hover:bg-surface-elevated" aria-label="Chats">
+          <MessageCircle className="h-5 w-5 text-text" />
+        </Link>
+        <Link href="/search" className="rounded p-2 hover:bg-surface-elevated" aria-label="Search">
+          <Search className="h-5 w-5 text-text" />
+        </Link>
+        <ThemeToggle />
+        {data?.user && <Avatar src={data.user.avatarUrl} name={data.user.name} size="sm" />}
+        <Button variant="ghost" size="icon" aria-label="Log out" onClick={handleLogout}>
+          <LogOut className="h-4 w-4" />
+        </Button>
+      </div>
+    </header>
+  );
+}
