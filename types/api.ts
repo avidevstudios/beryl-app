@@ -152,3 +152,69 @@ export interface ChatMetadata {
   otherUser: ChatListItem["otherUser"];
   canMessage: boolean;
 }
+
+export interface GroupMessageView {
+  messageId: string;
+  groupId: string;
+  senderId: string;
+  type: string;
+  text: string | null;
+  createdAt: string;
+  editedAt: string | null;
+  deliveredTo: string[];
+  readBy: string[];
+}
+
+export interface GroupMessagePage {
+  items: GroupMessageView[];
+  nextCursor: string | null;
+}
+
+export interface GroupListItem {
+  groupId: string;
+  name: string;
+  avatarUrl: string | null;
+  memberCount: number;
+  lastMessage: {
+    text: string | null;
+    type: string;
+    senderId: string;
+    createdAt: string;
+    isMine: boolean;
+  } | null;
+  unreadCount: number;
+  updatedAt: string;
+}
+
+export interface GroupListPage {
+  items: GroupListItem[];
+  nextCursor: string | null;
+}
+
+export interface GroupInfo {
+  groupId: string;
+  name: string;
+  description: string | null;
+  avatarUrl: string | null;
+  memberCount: number;
+  permissions: {
+    whoCanSendMessages: "all" | "admins";
+    whoCanChangeInfo: "all" | "admins";
+    whoCanAddMembers: "all" | "admins";
+    approveNewMembers: boolean;
+  };
+  viewerRole: "admin" | "member";
+  isCreator: boolean;
+  canSendMessages: boolean;
+  createdAt: string;
+}
+
+export interface GroupMember {
+  userId: string;
+  name: string;
+  username: string;
+  avatarUrl: string | null;
+  role: "admin" | "member";
+  isSelf: boolean;
+  joinedAt: string;
+}

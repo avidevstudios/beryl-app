@@ -11,11 +11,13 @@ interface MessageComposerProps {
   onSend: (text: string) => void;
   disabled?: boolean;
   disabledReason?: string;
+  /** Overrides the typing-broadcast endpoint — defaults to the private-chat route. Group chat passes /api/groups/{groupId}/typing here instead. */
+  typingEndpoint?: string;
 }
 
-export function MessageComposer({ chatId, onSend, disabled, disabledReason }: MessageComposerProps) {
+export function MessageComposer({ chatId, onSend, disabled, disabledReason, typingEndpoint }: MessageComposerProps) {
   const [value, setValue] = useState("");
-  const { notifyTyping, stopTyping } = useTypingIndicator(chatId);
+  const { notifyTyping, stopTyping } = useTypingIndicator(typingEndpoint ?? `/api/chats/${chatId}/typing`);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();

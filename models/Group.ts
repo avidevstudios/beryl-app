@@ -1,0 +1,95 @@
+import { Schema, model, models, Types, type Document, type Model } from "mongoose";
+
+export interface IGroup extends Document {
+  _id: Types.ObjectId;
+  name: string;
+  description?: string;
+  avatarUrl?: string;
+  createdBy: Types.ObjectId;
+  permissions: {
+    whoCanSendMessages: "all" | "admins";
+    whoCanChangeInfo: "all" | "admins";
+    whoCanAddMembers: "all" | "admins";
+    approveNewMembers: boolean;
+  };
+  memberCount: number;
+  lastMessage?: {
+    text?: string;
+    type: "text" | "image" | "video" | "audio" | "file" | "system";
+    senderId: Types.ObjectId;
+    createdAt: Date;
+  };
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const groupSchema = new Schema<IGroup>(
+  {
+    name: { type: String, required: true, maxlength: 100 },
+    description: { type: String, maxlength: 500 },
+    avatarUrl: { type: String },
+    createdBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    permissions: {
+      whoCanSendMessages: { type: String, enum: ["all", "admins"], default: "all" },
+      whoCanChangeInfo: { type: String, enum: ["all", "admins"], default: "admins" },
+      whoCanAddMembers: { type: String, enum: ["all", "admins"], default: "all" },
+      approveNewMembers: { type: Boolean, default: false },
+    },
+    memberCount: { type: Number, default: 1 },
+    lastMessage: {
+      text: String,
+      type: { type: String, enum: ["text", "image", "video", "audio", "file", "system"] },
+      senderId: { type: Schema.Types.ObjectId, ref: "User" },
+      createdAt: Date,
+    },
+  },
+  { timestamps: true }
+);
+
+// Group list pagination (server/services/group.service.ts) sorts by
+// (updatedAt DESC, _id DESC) — same pattern as Chat's list index.
+groupSchema.index({ updatedAt: -1, _id: -1 });
+
+export const Group: Model<IGroup> = models.Group || model<IGroup>("Group", groupSchema);
+
+/**
+ * MAX_GROUP_MEMBERS is enforced in group.service.ts (createGroup /
+ * addGroupMembers), not here — GroupMember is a separate collection
+ * (see docs/database.md), not an array field on Group, so there's no
+ * schema-level array to put a length validator on. Exported from here
+ * so the cap has one definition, referenced by both the service and its
+ * tests.
+ */
+export const MAX_GROUP_MEMBERS = 250;
+
+export interface IGroupMember extends Document {
+  _id: Types.ObjectId;
+  groupId: Types.ObjectId;
+  userId: Types.ObjectId;
+  role: "admin" | "member";
+  mutedUntil?: Date;
+  unreadCount: number;
+  lastReadAt?: Date;
+  joinedAt: Date;
+}
+
+const groupMemberSchema = new Schema<IGroupMember>({
+  groupId: { type: Schema.Types.ObjectId, ref: "Group", required: true },
+  userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+  role: { type: String, enum: ["admin", "member"], default: "member" },
+  mutedUntil: { type: Date },
+  // Plain number field, not a Map (contrast Chat.unreadCounts) — Phase 5
+  // hit real bugs twice from Map vs. .lean()'s plain-object form. Each
+  // GroupMember row already belongs to exactly one user, so a per-row
+  // scalar sidesteps that whole class of bug rather than avoiding it by
+  // convention.
+  unreadCount: { type: Number, default: 0 },
+  lastReadAt: { type: Date },
+  joinedAt: { type: Date, default: Date.now },
+});
+
+groupMemberSchema.index({ groupId: 1, userId: 1 }, { unique: true });
+groupMemberSchema.index({ userId: 1 });
+
+export const GroupMember: Model<IGroupMember> =
+  models.GroupMember || model<IGroupMember>("GroupMember", groupMemberSchema);

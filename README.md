@@ -4,64 +4,55 @@ Private/group messaging, phone- and username-based discovery,
 status updates, TikTok-style channels, and WebRTC calls — a
 professional, free-tier-first foundation.
 
-## Status: Phase 5 (Private chat API + realtime messaging) built on the approved foundation
+## Status: Phase 6 (Group chat + group permissions) built on the approved foundation
 
-Phases 0–4 (foundation, auth, profiles, search/follow UI, followers/
-following lists) were verified and approved.
+Phases 0–5 (foundation, auth, profiles, search/follow UI, followers/
+following lists, private chat + realtime messaging) were verified and
+approved.
 
 ## What's implemented (real code, not stubs)
 
-**Phases 0–4 (approved):** database layer, `relationship.service.ts`,
+**Phases 0–5 (approved):** database layer, `relationship.service.ts`,
 auth/OTP/onboarding, personal + channel profiles, search UI,
-`FollowButton`/`ChannelProfileCard`, followers/following lists.
+follow/followers/following, private chat + realtime messaging.
 
-**Phase 5 — private chat + realtime messaging (new):**
-- `relationship.service.ts` — extracted `resolveCanMessage()` as a pure decision function so the chat list (which needs canMessage for many rows at once) reuses the exact same rule via a batched query, instead of a hand-rolled approximation. **I caught and fixed this mid-build**: my first pass at the chat list computed `canMessage` as `isFriend && !blocked`, which silently ignored the `everyone`/`contacts` privacy policies — a real correctness gap, not just a style issue.
-- `models/Chat.ts` — added `participantsKey` (canonical, order-independent, **unique-indexed**) + a `pre("validate")` hook that auto-derives it, so the three prior-phase tests that call `Chat.create({ participantIds })` directly keep working unmodified. `findOrCreateChat` upserts on this key — atomic, race-safe, with duplicate-key-error fallback for the rare true-concurrency case.
-- `models/Message.ts` — added the `{..., createdAt: -1, _id: -1}` tiebreaker indexes the cursor utility needs (same fix pattern as Follow in Phase 4).
-- `server/lib/cursor-pagination.ts` — generalized `cursorFilter()` to accept a field name (default `"createdAt"`, unchanged for Phase 4 callers) so the chat list can paginate by `updatedAt` (activity recency) instead.
-- `server/services/chat.service.ts` — `findOrCreateChat`, `getChatIfParticipant` (the ownership check every message route uses), `getUserChatList`, `getChatMetadata`, `markChatRead`.
-- `server/services/message.service.ts` — `sendMessage` (re-checks `canMessage` at send time, not just chat-creation time — same pattern as `canCall`), `getMessages` (cursor-paginated, implicitly marks delivered), `markMessagesRead`, `publishTyping`.
-- `server/services/realtime/realtime-provider.ts` — `RealtimeProvider` interface, `SupabaseRealtimeProvider` (broadcast-only fan-out; MongoDB stays the durable record), and a dev-only `ConsoleRealtimeProvider` fallback with an event-capture mechanism (mirrors `email-provider.ts`'s `getLastCapturedEmail`) so realtime publishing is actually testable.
-- Routes: `POST/GET /api/chats`, `GET /api/chats/[chatId]`, `GET/POST /api/chats/[chatId]/messages`, `POST /api/chats/[chatId]/read`, `POST /api/chats/[chatId]/typing`.
-- Hooks: `use-chats`, `use-chat-messages`, `use-chat-metadata`, `use-send-message`/`use-mark-chat-read`, `use-chat-realtime` (subscribes directly to Supabase, not through our API — that's the point of it as a fan-out bus), `use-typing-indicator`.
-- Components: `ChatList`/`ChatListItem`, `ChatWindow` (history + live + optimistic-pending messages merged at render time, not spliced into the query cache — see its file comment for why), `MessageBubble` (pending/sent/read/failed states), `MessageComposer`, `TypingIndicator`.
-- Pages: `/chat` (list), `/chat/[chatId]`, `/chat/new` (the endpoint Phase 3/4's Message buttons already linked to — no longer a 404).
-- Nav and the root/login redirects now point at `/chat` as the primary landing surface.
-- **Two more real bugs caught before they shipped:** (1) `Chat.unreadCounts` is a Mongoose `Map` in the schema, but `.lean()` returns its raw BSON form — a plain object, not a `Map` — so `.get()` on a leaned doc would throw; conversely a *hydrated* doc (`Chat.findById()` without `.lean()`) genuinely is a `Map` and needs `.get()`, not bracket access. Both directions of this mismatch got hit while writing this phase (once in the service, once in a test) and both are fixed with comments explaining why. (2) `markChatRead`'s update would, by Mongoose's default timestamps behavior, also bump `updatedAt` — which would incorrectly reorder the conversation list just from opening/reading a chat. Fixed with `{ timestamps: false }` on that specific update.
+**Phase 6 — group chat + group permissions (new):**
+- `models/Group.ts` — `Group`/`GroupMember` split out of `Chat.ts` (zero-risk refactor: nothing imported them yet). Added `GroupMember.unreadCount`/`lastReadAt` as **plain fields**, not a `Map` — a lesson directly applied from Phase 5's two `Chat.unreadCounts` Map-vs-`.lean()` bugs. Added `MAX_GROUP_MEMBERS = 250`, enforced in the service layer (`GroupMember` is a separate collection, not an array — there's no schema path to attach a length validator to).
+- `types/group.ts` — a **separate** `GroupDenialReason`/`GroupPermissionResult` type, not a reuse of `relationship.service.ts`'s `DenialReason`. **I caught myself mid-build reusing `"not_friends"` to mean "insufficient group role"** — semantically wrong, exactly the cross-domain conflation the plan said to avoid — and fixed it before writing anything on top of it.
+- `server/services/group-permission.service.ts` — the single source of truth for group authorization: `getGroupMembership`/`getGroupMembershipsForUsers` (batch, same N+1-avoidance rationale as `relationship.service.ts`'s `getRelationshipStates`), `canSendGroupMessage`, `canChangeGroupInfo`, `canAddGroupMembers`, `canRemoveGroupMember` (admin removes member; only the creator removes another admin), `canPromoteOrDemoteMember`, `canDeleteGroup` (creator only).
+- `server/services/group.service.ts` — `createGroup` (block-checks initial members via `getRelationshipStates`, same rule as adding members later), `getGroupIfMember`, `getGroupInfo` (includes a computed `canSendMessages`), `updateGroupInfo`, `addGroupMembers`, `removeGroupMember`, `leaveGroup` (self-removal, always allowed — deletes an orphaned last-member group, auto-promotes the longest-standing member if the sole admin leaves), `promoteToAdmin`/`demoteAdmin`, `deleteGroup` (hard cascade: Group + GroupMember + Messages), `getGroupMembersList` (full, not paginated), `getUserGroupList` (cursor-paginated by `updatedAt`).
+- `server/services/group-message.service.ts` — `sendGroupMessage`/`getGroupMessages`/`markGroupMessagesRead`/`publishGroupTyping`, sharing the pure DTO-conversion logic with `message.service.ts` via a new `server/lib/message-view.ts` extraction (Phase 5's `message.service.ts` was refactored to use it too — its external behavior and all 11 existing tests are unchanged).
+- 10 routes under `/api/groups/...` (create/list, get/update/delete, leave, members list/add, remove/promote/demote member, messages send/fetch, read, typing).
+- Hooks: `use-groups`, `use-group-mutations`, `use-group-messages`, `use-group-realtime`.
+- Components: `GroupList`/`GroupListItem`, `GroupChatWindow`, `CreateGroupForm`, `MemberPicker` (sources candidates from Phase 4's friends list — exactly the dependency flagged in the Phase 4 plan), `GroupInfoPanel`, `GroupMemberListItem`.
+- Pages: `/groups`, `/groups/new`, `/groups/[groupId]`, `/groups/[groupId]/info`. Nav gets a Groups link (additive only — Chats/Search unchanged).
+- `MessageBubble` gained an optional `senderName` prop (group chat only, never rendered on your own bubble or when omitted) — Phase 5's 6 existing tests never pass it, so their rendering is provably unaffected; 3 new tests cover the new behavior directly.
+
+## Two real bugs caught and fixed before they shipped, not after
+
+1. **Dead-code permission check.** `demoteAdmin` originally tried to refuse "demoting the last admin" — but `canPromoteOrDemoteMember` already requires the *actor* to be an admin and denies self-action, so with only one admin, the only person who could ever reach that check is the admin acting on themselves, which is already blocked first. The check was unreachable — worse than useless, since it looked like protection that wasn't real. Removed, with the actual guarantee (an admin leaving auto-promotes someone) staying in `leaveGroup`, where it's genuinely reachable.
+2. **Wrong typing-endpoint reuse.** `MessageComposer`/`useTypingIndicator` hardcoded `/api/chats/{id}/typing` internally. Passing a `groupId` into that unchanged would have silently broadcast group typing to the *chat* typing route. Fixed by generalizing `useTypingIndicator` to take a full endpoint URL, with `MessageComposer` defaulting to the exact original chat URL (Phase 5's existing test is unaffected) and a new `typingEndpoint` override for group chat — with a dedicated test proving the override actually routes correctly, not just that it doesn't crash.
 
 ## What's intentionally deferred (per the approved plan)
 
-- **Message actions** — edit/delete/react/reply/forward. The `Message` schema already has every field these need (`editedAt`, `deletedAt`, `reactions`, `replyToMessageId`, `forwardedFromMessageId`); Phase 5.5 builds the API/UI surface for them.
-- **Media messages** (image/video/audio/file) — needs Cloudinary (Phase 7).
-- **Group chat** — Phase 6.
-- **OS-level push notifications** to a closed/backgrounded app — Phase 5's realtime is for an open chat/app; a `Notification` doc is created server-side on send (for the future notification center, Phase 10), but no push wiring yet.
-- **Presence beyond what already existed** — `isOnline`/`lastSeenAt` were already live from Phase 0; a dedicated presence-channel upgrade is a reasonable nice-to-have later, not blocking.
+- **Message actions** (edit/delete/react/reply/reply-privately) for group messages — Phase 5.5, extended to groups at that time rather than duplicated now.
+- **Media in group messages** — Phase 7 (Cloudinary), same dependency as private-chat media.
+- **Group video/voice calls** — Phase 11.
+- **Join requests/approval flow** — `approveNewMembers` is stored on the schema but there's no invite-link/discovery mechanism yet for a "pending request" state to attach to.
+- **Group avatar upload** — same Cloudinary dependency as everything else image-related.
+- **The unified Chats+Groups list proposal** from the Phase 6 plan — I didn't wire this up. The plan flagged it explicitly for sign-off and "continue" didn't confirm each flagged item individually, so I kept Chats (Phase 5, approved) and Groups (this phase) as fully parallel, separate lists rather than risk silently changing already-approved `/chat` behavior. `useGroups`/`useChats` both exist and are shaped the same way — merging them client-side into one list is a small, low-risk follow-up whenever you want it.
 
-## A deliberate test-strategy note
+## A repeated, deliberate test-strategy note (same as Phase 5)
 
-The approved plan asked for route-level tests proving the ownership
-boundary (a non-participant hitting a chat route gets 403/404, not
-data). I did **not** add dedicated HTTP-level route tests this phase —
-every route is a thin wrapper (parse params → call the service →
-translate the result to a status code) around a service function that
-**is** tested for exactly that boundary (`getChatIfParticipant` denies
-non-participants; `sendMessage`/`getMessages`/`markMessagesRead` all
-return `not_participant` for one). Building real route-handler tests
-would mean adding a `next/headers` cookie-mocking harness that doesn't
-exist anywhere in this project yet — rather than write something I
-can't verify and that might look like coverage without being real
-coverage, I kept the same service-level test strategy used in every
-prior phase. Flag if you'd rather I build that harness now.
+No dedicated HTTP-level route tests this phase either, for the same
+reason as Phase 5: every group route is a thin wrapper around a service
+function that's already tested for the same ownership/permission
+boundary, and building a real route-handler test harness (`next/headers`
+cookie mocking) remains outside this project's existing test
+infrastructure. Flag if you want that harness built now — it would
+benefit both Phase 5 and Phase 6's routes at once.
 
-Similarly, "tests for realtime behavior" are covered on the **server**
-side (the capture mechanism proves `sendMessage`/`markMessagesRead`
-publish the right channel/event/payload) but not via a full
-`ChatWindow` integration test on the **client** side — that would mean
-mocking five hooks at once, which risks a test that passes for the
-wrong reasons more than it proves real behavior.
-
-## Verify this before I build Phase 5.5 or Phase 6 — your call which
+## Verify this before Phase 6.5, Phase 7, or wherever you want to go next
 
 ```bash
 npm install
@@ -69,32 +60,34 @@ npm run typecheck
 npm run test
 ```
 
-**Expected:** typecheck clean, test run now reports **115 tests
-passing** (77 from Phases 0–4 + 14 chat.service + 11 message.service +
-6 MessageBubble + 4 MessageComposer + 3 ChatList).
+**Expected:** typecheck clean, test run now reports **186 tests
+passing** (115 from Phases 0–5 + 19 group-permission + 28 group.service
++ 11 group-message.service + 3 GroupList + 6 GroupMemberListItem + 3
+new MessageBubble senderName + 1 new MessageComposer typingEndpoint).
 
-**If something fails:** paste the exact terminal output and I'll fix
-it before continuing.
+**If something fails:** paste the exact terminal output and I'll fix it
+before continuing.
 
 ## Project structure so far
 
 ```
 /app
-  /(app)             chat, chat/[chatId], chat/new, search, channel/[username], u/[userId] (+followers/following)
+  /(app)             chat(+[chatId],new), groups(+[groupId],new,[groupId]/info), search, channel/[username], u/[userId](+followers/following)
   /(auth)            login (OTP + onboarding)
-  /api               auth, channel, chats (+ [chatId]/messages, read, typing), profile, search, users
+  /api               auth, channel, chats(+messages,read,typing), groups(+members,leave,messages,read,typing), profile, search, users
   layout.tsx, page.tsx, providers.tsx
 /components
-  /chat              chat-list, chat-list-item, chat-window, message-bubble, message-composer, typing-indicator
+  /chat              chat-list, chat-list-item, chat-window, message-bubble, message-composer, typing-indicator (shared with groups)
+  /group             group-list, group-list-item, group-chat-window, create-group-form, member-picker, group-info-panel, group-member-list-item
   /follow, /nav, /profile, /search, /ui
   theme-provider.tsx, theme-toggle.tsx
 /docs              architecture.md, database.md, authentication.md
 /hooks             typed TanStack Query hooks around the API, realtime
 /lib               mongodb.ts, api-client.ts, search-query.ts, supabase-client.ts, utils.ts
-/models            Mongoose schemas — 20 collections + OtpCode, RateLimit
-/server/lib        session, rate-limit, api-response, cursor-pagination
-/server/services   relationship, follow-list, chat, message services; auth/otp/profile/email/realtime providers
+/models            Mongoose schemas — 20 collections + OtpCode, RateLimit; Group/GroupMember now in their own file
+/server/lib        session, rate-limit, api-response, cursor-pagination, message-view
+/server/services   relationship, follow-list, chat, message, group, group-permission, group-message services; auth/otp/profile/email/realtime providers
 /tests             service tests (node) + component tests (jsdom)
-/types             shared TS types
+/types             shared TS types (relationship.ts, group.ts, api.ts)
 /validators        Zod schemas
 ```

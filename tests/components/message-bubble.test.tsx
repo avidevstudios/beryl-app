@@ -35,4 +35,19 @@ describe("MessageBubble", () => {
     expect(screen.queryByLabelText("Sent")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Read")).not.toBeInTheDocument();
   });
+
+  it("shows the sender name above a non-mine bubble when provided (group chat)", () => {
+    render(<MessageBubble message={baseMessage} isMine={false} status="sent" senderName="Jordan" />);
+    expect(screen.getByText("Jordan")).toBeInTheDocument();
+  });
+
+  it("never shows a sender name on your own bubble, even if provided", () => {
+    render(<MessageBubble message={baseMessage} isMine status="sent" senderName="Jordan" />);
+    expect(screen.queryByText("Jordan")).not.toBeInTheDocument();
+  });
+
+  it("omits the sender name entirely when not provided (private chat)", () => {
+    render(<MessageBubble message={baseMessage} isMine={false} status="sent" />);
+    expect(screen.queryByText("Jordan")).not.toBeInTheDocument();
+  });
 });

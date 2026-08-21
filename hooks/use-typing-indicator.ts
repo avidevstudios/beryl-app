@@ -4,25 +4,29 @@ import { api } from "@/lib/api-client";
 const TYPING_STOP_DELAY_MS = 3000;
 
 /**
- * Handles OUTGOING typing broadcasts only (debounced POST to the typing
- * route). Incoming typing state from the other participant is handled by
- * ChatWindow directly via useChatRealtime's onTyping callback — it's
- * already subscribed to the same channel for messages, so there's no
- * benefit to a second subscription here.
+ * Handles OUTGOING typing broadcasts only (debounced POST to the given
+ * endpoint). Incoming typing state from other participants is handled by
+ * ChatWindow/GroupChatWindow directly via useChatRealtime/useGroupRealtime's
+ * onTyping callback — already subscribed to the same channel for
+ * messages, so there's no benefit to a second subscription here.
+ *
+ * Takes the full endpoint URL (not just an id) so the same hook backs
+ * both private-chat typing (/api/chats/{id}/typing) and group typing
+ * (/api/groups/{id}/typing) — see MessageComposer's typingEndpoint prop.
  */
-export function useTypingIndicator(chatId: string) {
+export function useTypingIndicator(endpoint: string) {
   const isTypingRef = useRef(false);
   const stopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const sendTyping = useCallback(
     (isTyping: boolean) => {
-      if (!chatId) return;
-      api.post(`/api/chats/${chatId}/typing`, { isTyping }).catch(() => {
+      if (!endpoint) return;
+      api.post(endpoint, { isTyping }).catch(() => {
         // Typing indicators are best-effort UX, not critical — a failed
-        // send just means the other person doesn't see "typing…" briefly.
+        // send just means others don't see "typing…" briefly.
       });
     },
-    [chatId]
+    [endpoint]
   );
 
   const notifyTyping = useCallback(() => {
@@ -51,7 +55,7 @@ export function useTypingIndicator(chatId: string) {
       if (isTypingRef.current) sendTyping(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chatId]);
+  }, [endpoint]);
 
   return { notifyTyping, stopTyping };
 }

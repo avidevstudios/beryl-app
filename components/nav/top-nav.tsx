@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MessageCircle, Search, LogOut } from "lucide-react";
+import { MessageCircle, Users, Search, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Avatar } from "@/components/ui/avatar";
@@ -11,9 +11,9 @@ import { api } from "@/lib/api-client";
 import { useQueryClient } from "@tanstack/react-query";
 
 /**
- * Chats and Search are wired up so far. Status / Channels / Calls /
- * Profile links get added to this nav as each of those phases lands —
- * see README for the phase order.
+ * Chats, Groups, and Search are wired up so far. Status / Channels /
+ * Calls / Profile links get added to this nav as each of those phases
+ * lands — see README for the phase order.
  */
 export function TopNav() {
   const router = useRouter();
@@ -34,6 +34,9 @@ export function TopNav() {
       <div className="flex items-center gap-1">
         <Link href="/chat" className="rounded p-2 hover:bg-surface-elevated" aria-label="Chats">
           <MessageCircle className="h-5 w-5 text-text" />
+        </Link>
+        <Link href="/groups" className="rounded p-2 hover:bg-surface-elevated" aria-label="Groups">
+          <Users className="h-5 w-5 text-text" />
         </Link>
         <Link href="/search" className="rounded p-2 hover:bg-surface-elevated" aria-label="Search">
           <Search className="h-5 w-5 text-text" />

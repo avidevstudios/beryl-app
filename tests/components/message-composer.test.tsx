@@ -57,6 +57,24 @@ describe("MessageComposer", () => {
     });
   });
 
+  it("uses the typingEndpoint override instead of the default chat URL when provided (group chat)", async () => {
+    const user = userEvent.setup();
+    render(
+      <MessageComposer chatId="group-7" typingEndpoint="/api/groups/group-7/typing" onSend={() => {}} />
+    );
+
+    const input = screen.getByLabelText("Type a message");
+    await user.type(input, "h");
+
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith(
+        "/api/groups/group-7/typing",
+        expect.objectContaining({ method: "POST" })
+      );
+    });
+    expect(global.fetch).not.toHaveBeenCalledWith("/api/chats/group-7/typing", expect.anything());
+  });
+
   it("renders a disabled state with the given reason instead of the input", () => {
     render(
       <MessageComposer chatId="chat-1" onSend={() => {}} disabled disabledReason="You can't message this person." />

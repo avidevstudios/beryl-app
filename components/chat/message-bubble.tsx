@@ -10,15 +10,18 @@ interface MessageBubbleProps {
   status: MessageStatus;
   /** Only meaningful for isMine messages — whether the other participant has read it. */
   isReadByOther?: boolean;
+  /** Group chat only — the sender's display name, shown above a non-mine bubble. Omitted entirely in private chat (identity is implied by the chat itself). */
+  senderName?: string;
 }
 
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
-export function MessageBubble({ message, isMine, status, isReadByOther }: MessageBubbleProps) {
+export function MessageBubble({ message, isMine, status, isReadByOther, senderName }: MessageBubbleProps) {
   return (
-    <div className={cn("flex", isMine ? "justify-end" : "justify-start")}>
+    <div className={cn("flex flex-col", isMine ? "items-end" : "items-start")}>
+      {!isMine && senderName && <span className="mb-0.5 px-1 text-xs font-medium text-text-muted">{senderName}</span>}
       <div
         className={cn(
           "max-w-[75%] rounded-bubble px-3 py-2",
