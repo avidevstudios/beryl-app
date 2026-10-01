@@ -11,6 +11,7 @@ import {
   getChatMetadata,
   markChatRead,
 } from "@/server/services/chat.service";
+import { sendMessage } from "@/server/services/message.service";
 
 async function makeUser(overrides: Partial<Record<string, unknown>> = {}) {
   const id = new Types.ObjectId();
@@ -166,6 +167,24 @@ describe("getUserChatList", () => {
     const list = await getUserChatList(a);
     expect(list.items).toHaveLength(1);
     expect(list.items[0]?.otherUser.isOnline).toBeNull();
+  });
+
+  it("returns the VIEWER's own unread count — the recipient sees 1, the sender sees 0", async () => {
+    const a = await makeUser();
+    const b = await makeUser();
+    await makeFriends(a, b);
+    const created = await findOrCreateChat(a, b);
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    const sent = await sendMessage(created.chatId, a, "are you there?");
+    expect(sent.ok).toBe(true);
+
+    const recipientList = await getUserChatList(b);
+    expect(recipientList.items[0]?.unreadCount).toBe(1);
+
+    const senderList = await getUserChatList(a);
+    expect(senderList.items[0]?.unreadCount).toBe(0);
   });
 });
 

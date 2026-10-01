@@ -189,7 +189,7 @@ export async function getUserChatList(
             isMine: chat.lastMessage.senderId.equals(uid),
           }
         : null,
-      unreadCount: unreadCounts?.[key] ?? 0,
+      unreadCount: unreadCounts?.[uid.toString()] ?? 0,
       canMessage: messagePermission.allowed,
       updatedAt: chat.updatedAt.toISOString(),
     });
