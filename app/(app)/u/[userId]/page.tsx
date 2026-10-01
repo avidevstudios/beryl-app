@@ -1,18 +1,17 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { MessageCircle } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
-import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Spinner } from "@/components/ui/spinner";
+import { PersonalProfileActions } from "@/components/profile/personal-profile-actions";
+import { AccountSetupCard } from "@/components/profile/account-setup-card";
 import { usePersonalProfile } from "@/hooks/use-personal-profile";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { ApiError } from "@/lib/api-client";
-import { cn } from "@/lib/utils";
 
 export default function PersonalProfilePage({ params }: { params: { userId: string } }) {
-  const router = useRouter();
   const { data, isLoading, error } = usePersonalProfile(params.userId);
+  const { data: me } = useCurrentUser();
 
   if (isLoading) {
     return (
@@ -47,15 +46,11 @@ export default function PersonalProfilePage({ params }: { params: { userId: stri
           {profile.isOnline ? "Online now" : `Last seen ${new Date(profile.lastSeenAt).toLocaleString()}`}
         </p>
       )}
-      {!profile.relationship.isSelf && profile.relationship.canMessage && (
-        <button
-          type="button"
-          onClick={() => router.push(`/chat/new?userId=${profile.userId}`)}
-          className={cn(buttonVariants({ variant: "primary", size: "md" }), "mt-2")}
-        >
-          <MessageCircle className="h-4 w-4" /> Message
-        </button>
-      )}
+      {/* Phase 8: Follow / Following / Friends / Blocked + Message (only when canMessage allows). */}
+      <div className="mt-2">
+        <PersonalProfileActions profile={profile} queryKeyToUpdate={["personal-profile", params.userId]} />
+      </div>
+      {profile.relationship.isSelf && me && <AccountSetupCard me={me} />}
     </div>
   );
 }

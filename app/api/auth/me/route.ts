@@ -9,7 +9,8 @@ export async function GET() {
   if (!userId) return Errors.unauthorized();
 
   await connectToDatabase();
-  const user = await User.findById(userId);
+  // phoneNumber is select:false by default; it's the viewer's OWN number here.
+  const user = await User.findById(userId).select("+phoneNumber");
   if (!user) return Errors.notFound("Account");
 
   const channel = user.hasChannel ? await ChannelProfile.findOne({ userId }) : null;
@@ -23,6 +24,8 @@ export async function GET() {
       avatarUrl: user.avatarUrl ?? null,
       bio: user.bio ?? null,
       hasChannel: user.hasChannel,
+      phoneNumber: user.phoneVerified ? (user.phoneNumber ?? null) : null,
+      phoneVerified: user.phoneVerified,
       privacy: user.privacy,
     },
     channelProfile: channel

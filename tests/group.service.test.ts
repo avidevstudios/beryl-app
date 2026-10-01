@@ -452,3 +452,68 @@ describe("getUserGroupList", () => {
     expect(page.nextCursor).toBeNull();
   });
 });
+
+describe("Phase 8 — canAddMembers flag and admin-only settings", () => {
+  it("getGroupInfo reports canAddMembers per whoCanAddMembers and role", async () => {
+    const creator = await makeUser();
+    const member = await makeUser();
+    const created = await createGroup(creator, { name: "G", memberIds: [member] });
+    if (!created.ok) throw new Error("setup failed");
+
+    // Default whoCanAddMembers is "all".
+    const asMember = await getGroupInfo(created.groupId, member);
+    if (asMember.ok) expect(asMember.info.canAddMembers).toBe(true);
+
+    await updateGroupInfo(created.groupId, creator, { permissions: { whoCanAddMembers: "admins" } });
+    const afterMember = await getGroupInfo(created.groupId, member);
+    const afterAdmin = await getGroupInfo(created.groupId, creator);
+    if (afterMember.ok) expect(afterMember.info.canAddMembers).toBe(false);
+    if (afterAdmin.ok) expect(afterAdmin.info.canAddMembers).toBe(true);
+  });
+
+  it("lets a plain member rename under whoCanChangeInfo 'all', but never change the group's settings", async () => {
+    const creator = await makeUser();
+    const member = await makeUser();
+    const created = await createGroup(creator, { name: "Original", memberIds: [member] });
+    if (!created.ok) throw new Error("setup failed");
+    await updateGroupInfo(created.groupId, creator, {
+      permissions: { whoCanChangeInfo: "all", whoCanSendMessages: "admins" },
+    });
+
+    const rename = await updateGroupInfo(created.groupId, member, { name: "Renamed by member" });
+    expect(rename.allowed).toBe(true);
+
+    const settings = await updateGroupInfo(created.groupId, member, { permissions: { whoCanSendMessages: "all" } });
+    expect(settings.allowed).toBe(false);
+    if (!settings.allowed) expect(settings.reason).toBe("insufficient_role");
+
+    // A mixed update is rejected as a whole — the name isn't changed either.
+    const mixed = await updateGroupInfo(created.groupId, member, { name: "Sneaky", permissions: { whoCanAddMembers: "all" } });
+    expect(mixed.allowed).toBe(false);
+
+    const group = await Group.findById(created.groupId);
+    expect(group?.name).toBe("Renamed by member");
+    expect(group?.permissions.whoCanSendMessages).toBe("admins");
+  });
+
+  it("lets an admin save all four settings, including the approveNewMembers flag", async () => {
+    const creator = await makeUser();
+    const created = await createGroup(creator, { name: "G", memberIds: [] });
+    if (!created.ok) throw new Error("setup failed");
+
+    const result = await updateGroupInfo(created.groupId, creator, {
+      permissions: { whoCanSendMessages: "admins", whoCanChangeInfo: "all", whoCanAddMembers: "admins", approveNewMembers: true },
+    });
+    expect(result.allowed).toBe(true);
+
+    const info = await getGroupInfo(created.groupId, creator);
+    if (info.ok) {
+      expect(info.info.permissions).toMatchObject({
+        whoCanSendMessages: "admins",
+        whoCanChangeInfo: "all",
+        whoCanAddMembers: "admins",
+        approveNewMembers: true,
+      });
+    }
+  });
+});

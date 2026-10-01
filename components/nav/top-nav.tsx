@@ -42,7 +42,12 @@ export function TopNav() {
           <Search className="h-5 w-5 text-text" />
         </Link>
         <ThemeToggle />
-        {data?.user && <Avatar src={data.user.avatarUrl} name={data.user.name} size="sm" />}
+        {data?.user && (
+          // Phase 8: your own profile page holds phone/channel setup.
+          <Link href={`/u/${data.user.userId}`} aria-label="Your profile" className="rounded-full">
+            <Avatar src={data.user.avatarUrl} name={data.user.name} size="sm" />
+          </Link>
+        )}
         <Button variant="ghost" size="icon" aria-label="Log out" onClick={handleLogout}>
           <LogOut className="h-4 w-4" />
         </Button>

@@ -5,7 +5,9 @@ import { ChannelProfile } from "@/models/ChannelProfile";
 import {
   canViewProfile,
   canSeeLastSeen,
+  canMessage,
   getRelationshipState,
+  resolveCanMessage,
 } from "@/server/services/relationship.service";
 import type { UpdatePersonalProfileInput, UpdateChannelProfileInput } from "@/validators/profile";
 
@@ -52,7 +54,7 @@ export async function getPersonalProfileView(
     return { ok: false, reason: "blocked" };
   }
 
-  const user = await User.findById(targetUserId).select("name username avatarUrl bio isOnline lastSeenAt");
+  const user = await User.findById(targetUserId).select("name username avatarUrl bio isOnline lastSeenAt privacy.whoCanMessage");
   if (!user) return { ok: false, reason: "not_found" };
 
   const [relationship, lastSeenPermission] = await Promise.all([
@@ -76,7 +78,10 @@ export async function getPersonalProfileView(
         isFollowedBy: relationship.isFollowedByTarget,
         isFriend: relationship.isFriend,
         isBlocked: relationship.isBlockedByViewer,
-        canMessage: relationship.isSelf ? false : relationship.isFriend,
+        // Phase 8: the same rule message sending enforces (friends, or the
+        // target's whoCanMessage policy) — previously friends-only, which
+        // hid Message from people who allow messages from everyone.
+        canMessage: resolveCanMessage(relationship, user.privacy?.whoCanMessage ?? "friends").allowed,
       },
     },
   };
@@ -148,7 +153,10 @@ export async function getChannelProfileView(
   const permission = await canViewProfile(viewerId, channel.userId);
   if (!permission.allowed) return { ok: false, reason: "blocked" };
 
-  const relationship = await getRelationshipState(viewerId, channel.userId);
+  const [relationship, messagePermission] = await Promise.all([
+    getRelationshipState(viewerId, channel.userId),
+    canMessage(viewerId, channel.userId),
+  ]);
 
   return {
     ok: true,
@@ -167,7 +175,7 @@ export async function getChannelProfileView(
         isFollowing: relationship.isFollowingTarget,
         isFriend: relationship.isFriend,
         isBlocked: relationship.isBlockedByViewer,
-        canMessage: relationship.isSelf ? false : relationship.isFriend,
+        canMessage: messagePermission.allowed,
       },
     },
   };

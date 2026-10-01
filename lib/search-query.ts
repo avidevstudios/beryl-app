@@ -16,7 +16,8 @@ export function classifySearchQuery(raw: string): SearchQueryKind {
   if (trimmed.length === 0) return "invalid";
 
   if (trimmed.startsWith("+")) {
-    return /^\+[0-9]{7,15}$/.test(trimmed) ? "phone" : "invalid";
+    // Phase 8: visual separators are allowed ("+1 (555) 123-4567").
+    return /^\+[0-9]{7,15}$/.test(trimmed.replace(/[\s\-().]/g, "")) ? "phone" : "invalid";
   }
 
   // A bare run of digits (no leading +) is treated as an incomplete phone
@@ -26,5 +27,6 @@ export function classifySearchQuery(raw: string): SearchQueryKind {
     return "invalid";
   }
 
-  return /^[a-zA-Z0-9._]{3,24}$/.test(trimmed) ? "username" : "invalid";
+  // Phase 8: a single leading "@" is accepted ("@john").
+  return /^[a-zA-Z0-9._]{3,24}$/.test(trimmed.replace(/^@/, "")) ? "username" : "invalid";
 }

@@ -187,3 +187,36 @@ describe("updateChannelProfile", () => {
     expect(success).toBe(false);
   });
 });
+
+describe("Phase 8 — profile canMessage uses the real messaging rule", () => {
+  it("allows Message to a non-friend whose whoCanMessage is 'everyone' (personal and channel views)", async () => {
+    const a = await makeUser();
+    const b = await makeUser({ privacy: { whoCanMessage: "everyone" } });
+    await ChannelProfile.create({ userId: b, username: "open_b", displayName: "Open B" });
+
+    const personal = await getPersonalProfileView(a, b);
+    if (personal.ok) {
+      expect(personal.profile.relationship.isFriend).toBe(false);
+      expect(personal.profile.relationship.canMessage).toBe(true);
+    }
+    const channel = await getChannelProfileView(a, { username: "open_b" });
+    if (channel.ok) expect(channel.profile.relationship.canMessage).toBe(true);
+  });
+
+  it("keeps the friends-only default — following one way doesn't unlock Message", async () => {
+    const a = await makeUser();
+    const b = await makeUser();
+    await Follow.create({ followerId: a, followingId: b });
+    const view = await getPersonalProfileView(a, b);
+    if (view.ok) {
+      expect(view.profile.relationship.isFollowing).toBe(true);
+      expect(view.profile.relationship.canMessage).toBe(false);
+    }
+  });
+
+  it("never offers Message on your own profile", async () => {
+    const a = await makeUser({ privacy: { whoCanMessage: "everyone" } });
+    const view = await getPersonalProfileView(a, a);
+    if (view.ok) expect(view.profile.relationship.canMessage).toBe(false);
+  });
+});

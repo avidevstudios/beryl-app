@@ -1,7 +1,10 @@
+"use client";
+
 import Link from "next/link";
-import { MessageCircle } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
-import { buttonVariants } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import { PersonalProfileActions } from "@/components/profile/personal-profile-actions";
+import { usePersonalProfile } from "@/hooks/use-personal-profile";
 import type { PhoneSearchResult } from "@/types/api";
 
 interface PersonalProfileResultProps {
@@ -9,14 +12,16 @@ interface PersonalProfileResultProps {
 }
 
 /**
- * Phone-discovered result. No Follow button here — per docs/architecture.md
- * §1, phone discovery goes straight to a "Message" action. Whether the
- * message actually sends is still enforced server-side by canMessage() the
- * moment a message is posted — this link doesn't assume permission, it
- * just navigates to the chat, where the compose box itself will surface a
- * clear error if sending turns out to be disallowed.
+ * Phone-discovered result. Per docs/architecture.md §1, phone discovery
+ * resolves to the person directly. Phase 8: the action is no longer an
+ * unconditional "Message" — the relationship is loaded from the personal
+ * profile endpoint (same canMessage rule message sending uses), so this
+ * shows Message when messaging is allowed, and Follow / Follow back
+ * otherwise. The chat route still re-checks canMessage regardless.
  */
 export function PersonalProfileResult({ profile }: PersonalProfileResultProps) {
+  const { data, isLoading } = usePersonalProfile(profile.userId);
+
   return (
     <div className="flex items-center justify-between gap-3 rounded-lg p-3 hover:bg-surface-elevated">
       <Link href={`/u/${profile.userId}`} className="flex min-w-0 flex-1 items-center gap-3">
@@ -26,9 +31,15 @@ export function PersonalProfileResult({ profile }: PersonalProfileResultProps) {
           <p className="truncate text-sm text-text-muted">@{profile.username}</p>
         </div>
       </Link>
-      <Link href={`/chat/new?userId=${profile.userId}`} className={buttonVariants({ variant: "primary", size: "sm" })}>
-        <MessageCircle className="h-4 w-4" /> Message
-      </Link>
+      {isLoading ? (
+        <Spinner />
+      ) : data?.profile ? (
+        <PersonalProfileActions
+          profile={data.profile}
+          queryKeyToUpdate={["personal-profile", profile.userId]}
+          variant="compact"
+        />
+      ) : null}
     </div>
   );
 }

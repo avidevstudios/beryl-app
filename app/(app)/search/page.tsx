@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { SearchX, Search } from "lucide-react";
 import { SearchBar } from "@/components/search/search-bar";
 import { PersonalProfileResult } from "@/components/profile/personal-profile-result";
@@ -11,6 +12,7 @@ import { usePhoneSearch, useUsernameSearch } from "@/hooks/use-search";
 import type { SearchQueryKind } from "@/lib/search-query";
 
 export default function SearchPage() {
+  const router = useRouter();
   const [activeQuery, setActiveQuery] = useState<{ query: string; kind: SearchQueryKind } | null>(null);
 
   const phoneSearch = usePhoneSearch();
@@ -71,12 +73,13 @@ export default function SearchPage() {
             <ChannelProfileCard
               channel={usernameSearch.data.channelProfile}
               queryKeyToUpdate={["username-search", activeQuery.query]}
+              onMessage={() => router.push(`/chat/new?userId=${usernameSearch.data?.channelProfile?.userId}`)}
             />
           ) : (
             <EmptyState
               icon={<SearchX className="h-8 w-8" />}
               title="No channel found"
-              description="No one on Beryl uses this username."
+              description="No one has a channel with this username yet. People only appear in username search once they set up a channel."
             />
           )
         )}

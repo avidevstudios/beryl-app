@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/lib/api-client";
-import type { ChannelProfileSummary, FollowResponse } from "@/types/api";
+import type { ChannelProfileSummary, FollowResponse, PersonalProfileSummary } from "@/types/api";
 
 /**
  * A cache updater knows the shape of ONE specific cache entry (a single
@@ -23,6 +23,25 @@ export const profileFollowCacheUpdater: FollowCacheUpdater = (oldData, nextIsFol
       ...old.channelProfile,
       followerCount: old.channelProfile.followerCount + (nextIsFollowing ? 1 : -1),
       relationship: { ...old.channelProfile.relationship, isFollowing: nextIsFollowing },
+    },
+  };
+};
+
+/**
+ * Phase 8 — updater for the personal-profile shape ({ profile: PersonalProfileSummary }),
+ * used by /u/[userId] and phone-search results. Friendship is derived the
+ * same way the server does (mutual follow); canMessage is left to the
+ * server's refetch (onSettled), since it also depends on the target's policy.
+ */
+export const personalProfileFollowCacheUpdater: FollowCacheUpdater = (oldData, nextIsFollowing) => {
+  const old = oldData as { profile?: PersonalProfileSummary } | undefined;
+  if (!old?.profile) return oldData;
+  const rel = old.profile.relationship;
+  return {
+    ...old,
+    profile: {
+      ...old.profile,
+      relationship: { ...rel, isFollowing: nextIsFollowing, isFriend: nextIsFollowing && rel.isFollowedBy },
     },
   };
 };

@@ -7,6 +7,7 @@ import { getRelationshipStates } from "@/server/services/relationship.service";
 import {
   getGroupMembership,
   canChangeGroupInfo,
+  canChangeGroupSettings,
   canAddGroupMembers,
   canRemoveGroupMember,
   canPromoteOrDemoteMember,
@@ -138,6 +139,7 @@ export interface GroupInfoView {
   isCreator: boolean;
   canSendMessages: boolean;
   canChangeInfo: boolean;
+  canAddMembers: boolean;
   createdAt: string;
 }
 
@@ -176,6 +178,8 @@ export async function getGroupInfo(
       // canChangeGroupInfo. UI hint only — updateGroupInfo and
       // updateGroupAvatar re-check the real permission server-side.
       canChangeInfo: group.permissions.whoCanChangeInfo === "all" || membership.role === "admin",
+      // Mirrors canAddGroupMembers, same inline-mirror reasoning as above.
+      canAddMembers: group.permissions.whoCanAddMembers === "all" || membership.role === "admin",
       createdAt: group.createdAt.toISOString(),
     },
   };
@@ -195,6 +199,11 @@ export async function updateGroupInfo(
 ): Promise<GroupPermissionResult> {
   const permission = await canChangeGroupInfo(groupId, userId);
   if (!permission.allowed) return permission;
+
+  if (input.permissions && Object.values(input.permissions).some((v) => v !== undefined)) {
+    const settingsPermission = await canChangeGroupSettings(groupId, userId);
+    if (!settingsPermission.allowed) return settingsPermission;
+  }
 
   await connectToDatabase();
   const update: Record<string, unknown> = {};

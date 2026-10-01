@@ -115,6 +115,24 @@ export async function canChangeGroupInfo(
   return allowGroup();
 }
 
+/**
+ * Phase 8 — changing the group's POLICIES (who can send / change info /
+ * add members, approve new members) is admin-only, regardless of
+ * whoCanChangeInfo. Otherwise, under whoCanChangeInfo "all", any plain
+ * member could flip whoCanSendMessages back to "all" and undo an admin's
+ * decision. Name/description/avatar stay governed by canChangeGroupInfo.
+ */
+export async function canChangeGroupSettings(
+  groupId: string | Types.ObjectId,
+  userId: string | Types.ObjectId
+): Promise<GroupPermissionResult> {
+  const membership = await getGroupMembership(groupId, userId);
+  const notMember = requireMembership(membership);
+  if (notMember) return notMember;
+  if (membership.role !== "admin") return denyGroup("insufficient_role");
+  return allowGroup();
+}
+
 export async function canAddGroupMembers(
   groupId: string | Types.ObjectId,
   userId: string | Types.ObjectId

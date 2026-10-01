@@ -14,6 +14,9 @@ export interface CurrentUser {
   avatarUrl: string | null;
   bio: string | null;
   hasChannel: boolean;
+  /** Phase 8 — the viewer's own verified number (E.164), or null. Only ever returned to the account owner. */
+  phoneNumber: string | null;
+  phoneVerified: boolean;
   privacy: {
     findByPhone: "everyone" | "contacts" | "nobody";
     findByUsername: "everyone" | "nobody";
@@ -212,6 +215,8 @@ export interface GroupInfo {
   canSendMessages: boolean;
   /** Mirrors canChangeGroupInfo — gates name/description/avatar edits in the UI (the server enforces it independently). */
   canChangeInfo: boolean;
+  /** Phase 8 — mirrors canAddGroupMembers; UI visibility only (the server enforces it). */
+  canAddMembers: boolean;
   createdAt: string;
 }
 

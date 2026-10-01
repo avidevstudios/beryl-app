@@ -6,9 +6,12 @@ import { Spinner } from "@/components/ui/spinner";
 import { useFollowMutation, type FollowCacheUpdater } from "@/hooks/use-follow";
 import type { ChannelProfileSummary } from "@/types/api";
 
+/** Channel relationship shape, plus the optional isFollowedBy a personal profile also carries (Phase 8: "Follow back"). */
+export type FollowRelationship = NonNullable<ChannelProfileSummary["relationship"]> & { isFollowedBy?: boolean };
+
 interface FollowButtonProps {
   targetUserId: string;
-  relationship: NonNullable<ChannelProfileSummary["relationship"]>;
+  relationship: FollowRelationship;
   queryKeyToUpdate: readonly unknown[];
   onMessage?: () => void;
   /** Defaults to the single-profile cache shape (profileFollowCacheUpdater) — pass a different updater for other cache shapes, e.g. an infinite followers/following list row. */
@@ -41,23 +44,24 @@ export function FollowButton({
     );
   }
 
-  if (relationship.isFriend) {
-    return (
-      <div className="flex gap-2">
-        <Button variant="secondary" size="sm" disabled>
-          <Check className="h-4 w-4" /> Friends
-        </Button>
-        {relationship.canMessage && onMessage && (
-          <Button variant="primary" size="sm" onClick={onMessage}>
-            <MessageCircle className="h-4 w-4" /> Message
-          </Button>
-        )}
-      </div>
-    );
-  }
+  // Phase 8: Message is offered whenever the server's canMessage allows it
+  // (friends, or the target's whoCanMessage policy) — not only to friends.
+  const messageButton =
+    relationship.canMessage && onMessage ? (
+      <Button variant="primary" size="sm" onClick={onMessage}>
+        <MessageCircle className="h-4 w-4" /> Message
+      </Button>
+    ) : null;
 
-  if (relationship.isFollowing) {
-    return (
+  let followControl;
+  if (relationship.isFriend) {
+    followControl = (
+      <Button variant="secondary" size="sm" disabled>
+        <Check className="h-4 w-4" /> Friends
+      </Button>
+    );
+  } else if (relationship.isFollowing) {
+    followControl = (
       <Button
         variant="secondary"
         size="sm"
@@ -68,12 +72,20 @@ export function FollowButton({
         Following
       </Button>
     );
+  } else {
+    followControl = (
+      <Button variant="primary" size="sm" onClick={() => mutation.mutate(true)} disabled={mutation.isPending}>
+        {mutation.isPending ? <Spinner /> : <UserPlus className="h-4 w-4" />}
+        {relationship.isFollowedBy ? "Follow back" : "Follow"}
+      </Button>
+    );
   }
 
+  if (!messageButton) return followControl;
   return (
-    <Button variant="primary" size="sm" onClick={() => mutation.mutate(true)} disabled={mutation.isPending}>
-      {mutation.isPending ? <Spinner /> : <UserPlus className="h-4 w-4" />}
-      Follow
-    </Button>
+    <div className="flex gap-2">
+      {followControl}
+      {messageButton}
+    </div>
   );
 }

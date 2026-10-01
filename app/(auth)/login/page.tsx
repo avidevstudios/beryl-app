@@ -60,7 +60,8 @@ export default function LoginPage() {
     setFormError(null);
     try {
       await completeProfile.mutateAsync({ name, username });
-      router.push("/chat");
+      // Phase 8: optional phone verification + channel setup.
+      router.push("/onboarding");
     } catch (err) {
       setFormError(err instanceof ApiError ? err.message : "Couldn't create your account.");
     }
