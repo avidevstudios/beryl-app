@@ -14,6 +14,8 @@ import { useChatMessages } from "@/hooks/use-chat-messages";
 import { useSendMessage, useMarkChatRead } from "@/hooks/use-send-message";
 import { useChatRealtime } from "@/hooks/use-chat-realtime";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { MEDIA_KIND_LABELS } from "@/lib/media-config";
+import type { UploadedAssetRef } from "@/types/media";
 import type { ChatListItem, MessageView } from "@/types/api";
 
 interface ChatWindowProps {
@@ -106,18 +108,24 @@ export function ChatWindow({ chatId, otherUser, canMessage }: ChatWindowProps) {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [combined.length, pending.size]);
 
-  const handleSend = (text: string) => {
+  const handleSend = (text: string, attachments?: UploadedAssetRef[]) => {
     const clientTempId = `pending-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    // Pending bubbles show a label for media ("📷 Photo") until the server
+    // returns the verified attachment — the optimistic entry never holds a URL.
+    const firstAttachment = attachments?.[0];
+    const pendingText = firstAttachment
+      ? [MEDIA_KIND_LABELS[firstAttachment.kind], text].filter(Boolean).join(" · ")
+      : text;
     setPending((prev) =>
       new Map(prev).set(clientTempId, {
         clientTempId,
-        text,
+        text: pendingText,
         createdAt: new Date().toISOString(),
         status: "pending",
       })
     );
 
-    sendMutation.mutate(text, {
+    sendMutation.mutate(attachments ? { text, attachments } : text, {
       onSuccess: (result) => {
         setPending((prev) => {
           const next = new Map(prev);
@@ -206,6 +214,7 @@ export function ChatWindow({ chatId, otherUser, canMessage }: ChatWindowProps) {
       <MessageComposer
         chatId={chatId}
         onSend={handleSend}
+        uploadContext={{ purpose: "chat_message", targetId: chatId }}
         disabled={!canMessage}
         disabledReason="You're no longer able to message this person."
       />

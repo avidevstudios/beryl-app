@@ -13,7 +13,9 @@ import {
   canDeleteGroup,
 } from "@/server/services/group-permission.service";
 import { encodeCursor, decodeCursor, cursorFilter } from "@/server/lib/cursor-pagination";
+import { verifyUploadedAsset } from "@/server/services/media.service";
 import { allowGroup, type GroupPermissionResult, type GroupDenialReason } from "@/types/group";
+import type { MediaRejectionReason, UploadedAssetRef } from "@/types/media";
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 50;
@@ -135,6 +137,7 @@ export interface GroupInfoView {
   viewerRole: "admin" | "member";
   isCreator: boolean;
   canSendMessages: boolean;
+  canChangeInfo: boolean;
   createdAt: string;
 }
 
@@ -169,6 +172,10 @@ export async function getGroupInfo(
         // calling out would mean a redundant DB round-trip. If that
         // function's rule ever changes, this line must change with it.
         group.permissions.whoCanSendMessages === "all" || membership.role === "admin",
+      // Same inline-mirror reasoning as canSendMessages above, for
+      // canChangeGroupInfo. UI hint only — updateGroupInfo and
+      // updateGroupAvatar re-check the real permission server-side.
+      canChangeInfo: group.permissions.whoCanChangeInfo === "all" || membership.role === "admin",
       createdAt: group.createdAt.toISOString(),
     },
   };
@@ -203,6 +210,33 @@ export async function updateGroupInfo(
     await Group.updateOne({ _id: toId(groupId) }, { $set: update });
   }
   return allowGroup();
+}
+
+export type UpdateGroupAvatarResult =
+  | { ok: true; avatarUrl: string }
+  | { ok: false; reason: GroupDenialReason }
+  | { ok: false; reason: "invalid_attachment"; attachmentReason: MediaRejectionReason };
+
+/**
+ * Phase 7 group avatar: authorized by the SAME canChangeGroupInfo check as
+ * any other info edit (no separate avatar permission), checked before the
+ * Cloudinary verification call. Only the verified secure_url from
+ * Cloudinary is persisted — never a client-supplied URL.
+ */
+export async function updateGroupAvatar(
+  groupId: string | Types.ObjectId,
+  userId: string | Types.ObjectId,
+  asset: UploadedAssetRef
+): Promise<UpdateGroupAvatarResult> {
+  const permission = await canChangeGroupInfo(groupId, userId);
+  if (!permission.allowed) return { ok: false, reason: permission.reason ?? "not_member" };
+
+  const verified = await verifyUploadedAsset(asset, { purpose: "group_avatar", targetId: groupId, uploaderId: userId });
+  if (!verified.ok) return { ok: false, reason: "invalid_attachment", attachmentReason: verified.reason };
+
+  await connectToDatabase();
+  await Group.updateOne({ _id: toId(groupId) }, { $set: { avatarUrl: verified.attachment.url } });
+  return { ok: true, avatarUrl: verified.attachment.url };
 }
 
 export interface AddMembersOk {

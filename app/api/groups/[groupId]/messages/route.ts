@@ -4,7 +4,7 @@ import { getCurrentUserId } from "@/server/lib/session";
 import { sendGroupMessage, getGroupMessages } from "@/server/services/group-message.service";
 import { sendGroupMessageSchema } from "@/validators/group";
 import { paginationQuerySchema } from "@/validators/chat";
-import { Errors, jsonOk } from "@/server/lib/api-response";
+import { Errors, jsonOk, mediaRejected } from "@/server/lib/api-response";
 
 const paramsSchema = z.object({ groupId: z.string().length(24) });
 
@@ -19,8 +19,11 @@ export async function POST(req: NextRequest, { params }: { params: { groupId: st
   const parsedBody = sendGroupMessageSchema.safeParse(body);
   if (!parsedBody.success) return Errors.badRequest(parsedBody.error.errors[0]?.message ?? "Invalid message.");
 
-  const result = await sendGroupMessage(parsedParams.data.groupId, senderId, parsedBody.data.text);
-  if (!result.ok) return Errors.forbidden(result.reason);
+  const result = await sendGroupMessage(parsedParams.data.groupId, senderId, parsedBody.data);
+  if (!result.ok) {
+    if (result.reason === "invalid_attachment") return mediaRejected(result.attachmentReason);
+    return Errors.forbidden(result.reason);
+  }
 
   return jsonOk({ message: result.message }, 201);
 }

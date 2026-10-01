@@ -12,7 +12,10 @@ import {
   MAX_MESSAGE_TEXT_LENGTH,
   type BaseMessageView,
 } from "@/server/lib/message-view";
+import { verifyMessageAttachments } from "@/server/services/media.service";
+import type { MediaKind } from "@/lib/media-config";
 import type { DenialReason } from "@/types/relationship";
+import type { MediaRejectionReason, UploadedAssetRef } from "@/types/media";
 
 const DEFAULT_LIMIT = 30;
 const MAX_LIMIT = 100;
@@ -25,27 +28,39 @@ export interface MessageView extends BaseMessageView {
   chatId: string;
 }
 
+/** Phase 7: text is optional when attachments are present. A bare string is still accepted (text-only, the Phase 5 call shape). */
+export interface SendMessageInput {
+  text?: string;
+  attachments?: UploadedAssetRef[];
+}
+
 export type SendMessageResult =
   | { ok: true; message: MessageView }
-  | { ok: false; reason: DenialReason | "not_participant" | "empty_text" };
+  | { ok: false; reason: DenialReason | "not_participant" | "empty_text" }
+  | { ok: false; reason: "invalid_attachment"; attachmentReason: MediaRejectionReason };
 
 /**
- * Persists a text message, updates the chat's denormalized lastMessage +
- * the recipient's unread count, then publishes a realtime event. Message
- * actions (edit/delete/react/reply/forward) are deferred to Phase 5.5 —
- * the schema already supports them (see models/Message.ts), this
- * function just doesn't expose them yet.
+ * Persists a message (text and/or verified media attachments), updates the
+ * chat's denormalized lastMessage + the recipient's unread count, then
+ * publishes a realtime event. Message actions (edit/delete/react/reply/
+ * forward) are deferred to Phase 5.5 — the schema already supports them
+ * (see models/Message.ts), this function just doesn't expose them yet.
+ *
+ * Attachments are verified against Cloudinary (media.service.ts) only
+ * AFTER the participant + canMessage checks pass, and nothing is persisted
+ * unless every attachment verifies.
  */
 export async function sendMessage(
   chatId: string | Types.ObjectId,
   senderId: string | Types.ObjectId,
-  text: string
+  input: string | SendMessageInput
 ): Promise<SendMessageResult> {
   await connectToDatabase();
   const sender = toId(senderId);
 
-  const trimmed = text.trim();
-  if (trimmed.length === 0 || trimmed.length > MAX_MESSAGE_TEXT_LENGTH) {
+  const { text, attachments: attachmentRefs = [] } = typeof input === "string" ? { text: input } : input;
+  const trimmed = (text ?? "").trim();
+  if (trimmed.length > MAX_MESSAGE_TEXT_LENGTH || (trimmed.length === 0 && attachmentRefs.length === 0)) {
     return { ok: false, reason: "empty_text" };
   }
 
@@ -61,20 +76,36 @@ export async function sendMessage(
   const permission = await canMessage(sender, otherId);
   if (!permission.allowed) return { ok: false, reason: permission.reason ?? "blocked" };
 
+  let type: "text" | MediaKind = "text";
+  let attachments: IMessage["attachments"] = [];
+  if (attachmentRefs.length > 0) {
+    const verified = await verifyMessageAttachments(attachmentRefs, {
+      purpose: "chat_message",
+      targetId: chat._id,
+      uploaderId: sender,
+    });
+    if (!verified.ok) return { ok: false, reason: "invalid_attachment", attachmentReason: verified.reason };
+    type = verified.kind;
+    attachments = verified.attachments;
+  }
+
   const message = await Message.create({
     chatId: chat._id,
     senderId: sender,
-    type: "text",
-    text: trimmed,
+    type,
+    ...(trimmed.length > 0 ? { text: trimmed } : {}),
+    attachments,
     deliveredTo: [sender],
     readBy: [sender],
   });
 
+  // lastMessage.text is the caption only (unset for a caption-less media
+  // message); the list UI derives a "📷 Photo"-style label from type.
   await Chat.updateOne(
     { _id: chat._id },
     {
       $set: {
-        lastMessage: { text: trimmed, type: "text", senderId: sender, createdAt: message.createdAt },
+        lastMessage: { text: trimmed.length > 0 ? trimmed : undefined, type, senderId: sender, createdAt: message.createdAt },
       },
       $inc: { [`unreadCounts.${otherId.toString()}`]: 1 },
     }

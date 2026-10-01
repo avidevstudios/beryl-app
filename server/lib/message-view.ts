@@ -1,4 +1,6 @@
 import { Types } from "mongoose";
+import type { IAttachment } from "@/models/Message";
+import type { AttachmentView } from "@/types/media";
 
 export const MAX_MESSAGE_TEXT_LENGTH = 4000;
 
@@ -11,6 +13,7 @@ export interface MessageLikeDoc {
   senderId: Types.ObjectId;
   type: string;
   text?: string;
+  attachments?: IAttachment[];
   createdAt: Date;
   editedAt?: Date;
   deliveredTo: Types.ObjectId[];
@@ -23,10 +26,24 @@ export interface BaseMessageView {
   senderId: string;
   type: string;
   text: string | null;
+  /** Always present — empty for text-only messages (Phase 7). */
+  attachments: AttachmentView[];
   createdAt: string;
   editedAt: string | null;
   deliveredTo: string[];
   readBy: string[];
+}
+
+export function toAttachmentView(attachment: IAttachment): AttachmentView {
+  return {
+    url: attachment.url,
+    type: attachment.type,
+    width: attachment.width ?? null,
+    height: attachment.height ?? null,
+    durationSeconds: attachment.durationSeconds ?? null,
+    sizeBytes: attachment.sizeBytes ?? null,
+    fileName: attachment.fileName ?? null,
+  };
 }
 
 export function toBaseMessageView(message: MessageLikeDoc): BaseMessageView {
@@ -35,6 +52,7 @@ export function toBaseMessageView(message: MessageLikeDoc): BaseMessageView {
     senderId: message.senderId.toString(),
     type: message.type,
     text: message.text ?? null,
+    attachments: (message.attachments ?? []).map(toAttachmentView),
     createdAt: message.createdAt.toISOString(),
     editedAt: message.editedAt ? message.editedAt.toISOString() : null,
     deliveredTo: message.deliveredTo.map((id) => id.toString()),

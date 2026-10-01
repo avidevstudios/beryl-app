@@ -35,7 +35,7 @@ export function Avatar({ src, name, size = "md", online, className }: AvatarProp
           alt={name}
           width={px}
           height={px}
-          className="rounded-full object-cover"
+          className="h-full w-full rounded-full object-cover"
           unoptimized
         />
       ) : (

@@ -14,6 +14,8 @@ import { useGroupInfo, useGroupMembers } from "@/hooks/use-groups";
 import { useGroupMessages, useSendGroupMessage, useMarkGroupRead } from "@/hooks/use-group-messages";
 import { useGroupRealtime } from "@/hooks/use-group-realtime";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { MEDIA_KIND_LABELS } from "@/lib/media-config";
+import type { UploadedAssetRef } from "@/types/media";
 import type { GroupMessageView } from "@/types/api";
 
 interface GroupChatWindowProps {
@@ -115,18 +117,24 @@ export function GroupChatWindow({ groupId }: GroupChatWindowProps) {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [combined.length, pending.size]);
 
-  const handleSend = (text: string) => {
+  const handleSend = (text: string, attachments?: UploadedAssetRef[]) => {
     const clientTempId = `pending-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    // Pending bubbles show a label for media ("📷 Photo") until the server
+    // returns the verified attachment — the optimistic entry never holds a URL.
+    const firstAttachment = attachments?.[0];
+    const pendingText = firstAttachment
+      ? [MEDIA_KIND_LABELS[firstAttachment.kind], text].filter(Boolean).join(" · ")
+      : text;
     setPending((prev) =>
       new Map(prev).set(clientTempId, {
         clientTempId,
-        text,
+        text: pendingText,
         createdAt: new Date().toISOString(),
         status: "pending",
       })
     );
 
-    sendMutation.mutate(text, {
+    sendMutation.mutate(attachments ? { text, attachments } : text, {
       onSuccess: (result) => {
         setPending((prev) => {
           const next = new Map(prev);
@@ -226,6 +234,7 @@ export function GroupChatWindow({ groupId }: GroupChatWindowProps) {
         chatId={groupId}
         typingEndpoint={`/api/groups/${groupId}/typing`}
         onSend={handleSend}
+        uploadContext={{ purpose: "group_message", targetId: groupId }}
         disabled={!info.canSendMessages}
         disabledReason="Only admins can send messages in this group."
       />

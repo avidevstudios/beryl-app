@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
+import { isMediaKind, MEDIA_KIND_LABELS } from "@/lib/media-config";
 import type { GroupListItem as GroupListItemType } from "@/types/api";
 
 interface GroupListItemProps {
@@ -10,7 +11,9 @@ interface GroupListItemProps {
 function formatPreview(lastMessage: GroupListItemType["lastMessage"]): string {
   if (!lastMessage) return "No messages yet";
   const prefix = lastMessage.isMine ? "You: " : "";
-  return `${prefix}${lastMessage.text ?? "[Message]"}`;
+  // Phase 7: a caption-less media message has no text — label it by type.
+  const fallback = isMediaKind(lastMessage.type) ? MEDIA_KIND_LABELS[lastMessage.type] : "[Message]";
+  return `${prefix}${lastMessage.text ?? fallback}`;
 }
 
 function formatTime(iso: string): string {

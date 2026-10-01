@@ -11,7 +11,11 @@ import {
   MAX_MESSAGE_TEXT_LENGTH,
   type BaseMessageView,
 } from "@/server/lib/message-view";
+import { verifyMessageAttachments } from "@/server/services/media.service";
+import type { SendMessageInput } from "@/server/services/message.service";
+import type { MediaKind } from "@/lib/media-config";
 import type { GroupDenialReason } from "@/types/group";
+import type { MediaRejectionReason } from "@/types/media";
 
 const DEFAULT_LIMIT = 30;
 const MAX_LIMIT = 100;
@@ -26,7 +30,8 @@ export interface GroupMessageView extends BaseMessageView {
 
 export type SendGroupMessageResult =
   | { ok: true; message: GroupMessageView }
-  | { ok: false; reason: GroupDenialReason | "empty_text" };
+  | { ok: false; reason: GroupDenialReason | "empty_text" }
+  | { ok: false; reason: "invalid_attachment"; attachmentReason: MediaRejectionReason };
 
 /**
  * Persists a text message to a group, updates the group's denormalized
@@ -34,37 +39,55 @@ export type SendGroupMessageResult =
  * updateMany, not one query per member), then publishes a realtime
  * event on group:{groupId}. Mirrors message.service.ts's sendMessage —
  * see server/lib/message-view.ts for the shared DTO logic between them.
+ * Phase 7: same text-and/or-attachments input and verify-before-persist
+ * ordering as sendMessage.
  */
 export async function sendGroupMessage(
   groupId: string | Types.ObjectId,
   senderId: string | Types.ObjectId,
-  text: string
+  input: string | SendMessageInput
 ): Promise<SendGroupMessageResult> {
   await connectToDatabase();
   const sender = toId(senderId);
   const gid = toId(groupId);
 
-  const trimmed = text.trim();
-  if (trimmed.length === 0 || trimmed.length > MAX_MESSAGE_TEXT_LENGTH) {
+  const { text, attachments: attachmentRefs = [] } = typeof input === "string" ? { text: input } : input;
+  const trimmed = (text ?? "").trim();
+  if (trimmed.length > MAX_MESSAGE_TEXT_LENGTH || (trimmed.length === 0 && attachmentRefs.length === 0)) {
     return { ok: false, reason: "empty_text" };
   }
 
   const permission = await canSendGroupMessage(gid, sender);
   if (!permission.allowed) return { ok: false, reason: permission.reason ?? "not_member" };
 
+  let type: "text" | MediaKind = "text";
+  let attachments: IMessage["attachments"] = [];
+  if (attachmentRefs.length > 0) {
+    const verified = await verifyMessageAttachments(attachmentRefs, {
+      purpose: "group_message",
+      targetId: gid,
+      uploaderId: sender,
+    });
+    if (!verified.ok) return { ok: false, reason: "invalid_attachment", attachmentReason: verified.reason };
+    type = verified.kind;
+    attachments = verified.attachments;
+  }
+
   const message = await Message.create({
     groupId: gid,
     senderId: sender,
-    type: "text",
-    text: trimmed,
+    type,
+    ...(trimmed.length > 0 ? { text: trimmed } : {}),
+    attachments,
     deliveredTo: [sender],
     readBy: [sender],
   });
 
+  const lastText = trimmed.length > 0 ? trimmed : undefined;
   await Promise.all([
     Group.updateOne(
       { _id: gid },
-      { $set: { lastMessage: { text: trimmed, type: "text", senderId: sender, createdAt: message.createdAt } } }
+      { $set: { lastMessage: { text: lastText, type, senderId: sender, createdAt: message.createdAt } } }
     ),
     GroupMember.updateMany({ groupId: gid, userId: { $ne: sender } }, { $inc: { unreadCount: 1 } }),
   ]);

@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
+import { toSendMessagePayload, type SendMessageBody } from "@/hooks/use-send-message";
 import type { GroupMessagePage, GroupMessageView } from "@/types/api";
 
 function buildUrl(groupId: string, cursor: string | null | undefined): string {
@@ -22,8 +23,8 @@ export function useGroupMessages(groupId: string) {
 export function useSendGroupMessage(groupId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (text: string) =>
-      api.post<{ message: GroupMessageView }>(`/api/groups/${groupId}/messages`, { text }),
+    mutationFn: (body: SendMessageBody) =>
+      api.post<{ message: GroupMessageView }>(`/api/groups/${groupId}/messages`, toSendMessagePayload(body)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["groups"] });
     },

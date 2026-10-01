@@ -4,6 +4,8 @@
 // client component. Keep these in sync with the route handlers by hand;
 // each route file comments back to this file where relevant.
 
+import type { AttachmentView } from "@/types/media";
+
 export interface CurrentUser {
   userId: string;
   email: string;
@@ -110,6 +112,7 @@ export interface MessageView {
   senderId: string;
   type: string;
   text: string | null;
+  attachments: AttachmentView[];
   createdAt: string;
   editedAt: string | null;
   deliveredTo: string[];
@@ -159,6 +162,7 @@ export interface GroupMessageView {
   senderId: string;
   type: string;
   text: string | null;
+  attachments: AttachmentView[];
   createdAt: string;
   editedAt: string | null;
   deliveredTo: string[];
@@ -206,6 +210,8 @@ export interface GroupInfo {
   viewerRole: "admin" | "member";
   isCreator: boolean;
   canSendMessages: boolean;
+  /** Mirrors canChangeGroupInfo — gates name/description/avatar edits in the UI (the server enforces it independently). */
+  canChangeInfo: boolean;
   createdAt: string;
 }
 

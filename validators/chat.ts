@@ -1,12 +1,24 @@
 import { z } from "zod";
+import { attachmentsSchema } from "@/validators/media";
 
 export const createChatSchema = z.object({
   userId: z.string().length(24),
 });
 
-export const sendMessageSchema = z.object({
-  text: z.string().trim().min(1, "Message can't be empty.").max(4000, "Message is too long."),
-});
+/**
+ * Text-only (Phase 5) and media (Phase 7) messages share one schema: text
+ * is optional when at least one attachment is present, required otherwise.
+ * Shared with the group message route via validators/group.ts.
+ */
+export const sendMessageSchema = z
+  .object({
+    text: z.string().trim().max(4000, "Message is too long.").optional(),
+    attachments: attachmentsSchema.optional(),
+  })
+  .refine((body) => (body.text?.length ?? 0) > 0 || (body.attachments?.length ?? 0) > 0, {
+    message: "Message can't be empty.",
+    path: ["text"],
+  });
 
 export const typingSchema = z.object({
   isTyping: z.boolean(),

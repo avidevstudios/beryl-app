@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { LogOut, Trash2 } from "lucide-react";
-import { Avatar } from "@/components/ui/avatar";
+import { GroupAvatarUploader } from "@/components/group/group-avatar-uploader";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -54,7 +54,12 @@ export function GroupInfoPanel({ groupId }: GroupInfoPanelProps) {
   return (
     <div className="mx-auto max-w-lg px-4 py-6">
       <div className="flex flex-col items-center gap-2 text-center">
-        <Avatar src={info.avatarUrl} name={info.name} size="xl" />
+        <GroupAvatarUploader
+          groupId={groupId}
+          name={info.name}
+          avatarUrl={info.avatarUrl}
+          canChange={info.canChangeInfo}
+        />
         <h1 className="text-xl font-semibold text-text">{info.name}</h1>
         {info.description && <p className="text-sm text-text-muted">{info.description}</p>}
         <p className="text-sm text-text-muted">{info.memberCount} members</p>

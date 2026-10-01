@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import type { GroupInfo } from "@/types/api";
+import type { UploadedAssetRef } from "@/types/media";
 
 interface CreateGroupInput {
   name: string;
@@ -25,10 +26,23 @@ export function useCreateGroup() {
 export function useUpdateGroup(groupId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: Partial<Pick<GroupInfo, "name" | "description" | "avatarUrl">> & { permissions?: Partial<GroupInfo["permissions"]> }) =>
+    // avatarUrl removed in Phase 7 — the server no longer accepts it here; use useUpdateGroupAvatar.
+    mutationFn: (input: Partial<Pick<GroupInfo, "name" | "description">> & { permissions?: Partial<GroupInfo["permissions"]> }) =>
       api.patch<GroupInfo>(`/api/groups/${groupId}`, input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["group-info", groupId] });
+      queryClient.invalidateQueries({ queryKey: ["groups"] });
+    },
+  });
+}
+
+/** Phase 7 — sets the avatar from an asset already uploaded to Cloudinary (see hooks/use-media-upload.ts); the server verifies it before saving. */
+export function useUpdateGroupAvatar(groupId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (asset: UploadedAssetRef) => api.put<GroupInfo>(`/api/groups/${groupId}/avatar`, { asset }),
+    onSuccess: (info) => {
+      queryClient.setQueryData(["group-info", groupId], info);
       queryClient.invalidateQueries({ queryKey: ["groups"] });
     },
   });
