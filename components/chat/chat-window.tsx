@@ -1,21 +1,27 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useInView } from "react-intersection-observer";
-import { ArrowLeft, Phone, Video } from "lucide-react";
+import { ArrowLeft, Phone, Video, X } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Spinner } from "@/components/ui/spinner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { MessageBubble, type MessageStatus } from "@/components/chat/message-bubble";
+import { MessageRow } from "@/components/chat/message-row";
 import { MessageComposer } from "@/components/chat/message-composer";
+import { ForwardDialog } from "@/components/chat/forward-dialog";
+import { MessageInfoDialog } from "@/components/chat/message-info-dialog";
 import { TypingIndicator } from "@/components/chat/typing-indicator";
 import { useChatMessages } from "@/hooks/use-chat-messages";
-import { useSendMessage, useMarkChatRead } from "@/hooks/use-send-message";
+import { useSendMessage, useMarkChatRead, useMarkChatDelivered } from "@/hooks/use-send-message";
 import { useChatRealtime } from "@/hooks/use-chat-realtime";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { useMessageThread } from "@/hooks/use-message-thread";
+import { useMessageInteractions } from "@/hooks/use-message-interactions";
 import { MEDIA_KIND_LABELS } from "@/lib/media-config";
 import { formatLastSeen } from "@/lib/presence-config";
+import { getDeliveryState } from "@/lib/message-actions";
 import type { UploadedAssetRef } from "@/types/media";
 import type { ChatListItem, MessageView } from "@/types/api";
 
@@ -40,7 +46,8 @@ interface PendingMessage {
  * would mean carefully rewriting page boundaries on every event. Keeping
  * them separate and merging only at render time is simpler and easier to
  * reason about, at the cost of one dedupe pass per render (cheap for a
- * single open chat).
+ * single open chat). Phase 10: that merge, plus applying edits/deletes/
+ * reactions/receipts to both halves, lives in useMessageThread.
  */
 export function ChatWindow({ chatId, otherUser, canMessage }: ChatWindowProps) {
   const { data: currentUser } = useCurrentUser();
@@ -49,28 +56,39 @@ export function ChatWindow({ chatId, otherUser, canMessage }: ChatWindowProps) {
   const history = useChatMessages(chatId);
   const sendMutation = useSendMessage(chatId);
   const markReadMutation = useMarkChatRead(chatId);
+  const markDeliveredMutation = useMarkChatDelivered(chatId);
+  const thread = useMessageThread<MessageView>("chat", chatId, history.data);
 
-  const [liveMessages, setLiveMessages] = useState<Map<string, MessageView>>(new Map());
   const [pending, setPending] = useState<Map<string, PendingMessage>>(new Map());
   const [otherIsTyping, setOtherIsTyping] = useState(false);
-  const [otherHasRead, setOtherHasRead] = useState(false);
+  const readPendingRef = useRef(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  const nameOf = (userId: string) => (userId === viewerId ? "You" : otherUser.name);
+  const interactions = useMessageInteractions({
+    kind: "chat",
+    viewerId,
+    canWrite: canMessage,
+    isGroupAdmin: false,
+    applyEvent: thread.applyEvent,
+    hideMessage: thread.hideMessage,
+    nameOf,
+  });
 
   useChatRealtime({
     chatId,
     onNewMessage: (message) => {
       if (message.senderId === viewerId) return; // our own sends arrive via the mutation response instead
-      setLiveMessages((prev) => {
-        if (prev.has(message.messageId)) return prev;
-        const next = new Map(prev);
-        next.set(message.messageId, message);
-        return next;
-      });
-      markReadMutation.mutate();
+      thread.addLiveMessage(message);
+      // Phase 10: a visible chat reads it; a background tab only acknowledges delivery until it's seen.
+      if (document.visibilityState === "visible") {
+        markReadMutation.mutate();
+      } else {
+        readPendingRef.current = true;
+        markDeliveredMutation.mutate([message.messageId]);
+      }
     },
-    onRead: (userId) => {
-      if (userId !== viewerId) setOtherHasRead(true);
-    },
+    onMessageEvent: thread.applyEvent,
     onTyping: (userId, isTyping) => {
       if (userId !== viewerId) setOtherIsTyping(isTyping);
     },
@@ -78,6 +96,14 @@ export function ChatWindow({ chatId, otherUser, canMessage }: ChatWindowProps) {
 
   useEffect(() => {
     if (chatId) markReadMutation.mutate();
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && readPendingRef.current) {
+        readPendingRef.current = false;
+        markReadMutation.mutate();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chatId]);
 
@@ -89,28 +115,15 @@ export function ChatWindow({ chatId, otherUser, canMessage }: ChatWindowProps) {
     }
   }, [topInView, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
-  const historyOldestFirst = useMemo(() => {
-    const pages = history.data?.pages ?? [];
-    // Pages arrive newest-page-first (page 0 = most recent N messages);
-    // within a page, items are also newest-first (server sort order).
-    // Reverse both levels to get oldest-to-newest for top-to-bottom display.
-    return [...pages].reverse().flatMap((page) => [...page.items].reverse());
-  }, [history.data]);
-
-  const combined = useMemo(() => {
-    const seen = new Set(historyOldestFirst.map((m) => m.messageId));
-    const live = Array.from(liveMessages.values())
-      .filter((m) => !seen.has(m.messageId))
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    return [...historyOldestFirst, ...live];
-  }, [historyOldestFirst, liveMessages]);
-
+  const messages = thread.messages;
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [combined.length, pending.size]);
+  }, [messages.length, pending.size]);
 
   const handleSend = (text: string, attachments?: UploadedAssetRef[]) => {
     const clientTempId = `pending-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const replyToMessageId = interactions.replyingTo?.messageId;
+    interactions.clearReply();
     // Pending bubbles show a label for media ("📷 Photo") until the server
     // returns the verified attachment — the optimistic entry never holds a URL.
     const firstAttachment = attachments?.[0];
@@ -126,19 +139,15 @@ export function ChatWindow({ chatId, otherUser, canMessage }: ChatWindowProps) {
       })
     );
 
-    sendMutation.mutate(attachments ? { text, attachments } : text, {
+    const body = attachments || replyToMessageId ? { text, attachments, replyToMessageId } : text;
+    sendMutation.mutate(body, {
       onSuccess: (result) => {
         setPending((prev) => {
           const next = new Map(prev);
           next.delete(clientTempId);
           return next;
         });
-        setLiveMessages((prev) => {
-          if (prev.has(result.message.messageId)) return prev;
-          const next = new Map(prev);
-          next.set(result.message.messageId, result.message);
-          return next;
-        });
+        thread.addLiveMessage(result.message);
       },
       onError: () => {
         setPending((prev) => {
@@ -191,17 +200,23 @@ export function ChatWindow({ chatId, otherUser, canMessage }: ChatWindowProps) {
           </div>
         )}
 
-        {combined.length === 0 && pending.size === 0 ? (
+        {messages.length === 0 && pending.size === 0 ? (
           <EmptyState title="No messages yet" description="Say hello 👋" />
         ) : (
           <div className="flex flex-col gap-2">
-            {combined.map((message) => (
-              <MessageBubble
+            {messages.map((message) => (
+              <MessageRow
                 key={message.messageId}
                 message={message}
+                viewerId={viewerId ?? ""}
                 isMine={message.senderId === viewerId}
-                status="sent"
-                isReadByOther={otherHasRead}
+                deliveryState={getDeliveryState(message, [otherUser.userId])}
+                replySenderName={message.replyTo?.senderId ? nameOf(message.replyTo.senderId) : undefined}
+                onQuoteClick={interactions.scrollToMessage}
+                reactionUserName={nameOf}
+                highlighted={interactions.highlightedId === message.messageId}
+                actions={interactions.actionsFor(message)}
+                handlers={interactions.handlersFor(message)}
               />
             ))}
             {Array.from(pending.values()).map((p) => (
@@ -218,13 +233,26 @@ export function ChatWindow({ chatId, otherUser, canMessage }: ChatWindowProps) {
         <div ref={bottomRef} />
       </div>
 
+      {interactions.actionError && (
+        <div role="alert" className="flex items-center gap-2 border-t border-border bg-error/10 px-3 py-2 text-sm text-error">
+          <span className="flex-1">{interactions.actionError}</span>
+          <button type="button" onClick={interactions.clearActionError} aria-label="Dismiss">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
       <MessageComposer
         chatId={chatId}
         onSend={handleSend}
         uploadContext={{ purpose: "chat_message", targetId: chatId }}
         disabled={!canMessage}
         disabledReason="You're no longer able to message this person."
+        {...interactions.composerProps}
       />
+
+      {interactions.forwardingId && <ForwardDialog onForward={interactions.forward} onClose={interactions.closeForward} />}
+      {interactions.infoId && <MessageInfoDialog messageId={interactions.infoId} onClose={interactions.closeInfo} />}
     </div>
   );
 }

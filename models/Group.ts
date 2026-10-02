@@ -14,10 +14,14 @@ export interface IGroup extends Document {
   };
   memberCount: number;
   lastMessage?: {
+    /** Phase 10 — lets edit/delete find out whether they touched the last message (absent on older previews). */
+    messageId?: Types.ObjectId;
     text?: string;
     type: "text" | "image" | "video" | "audio" | "file" | "system";
     senderId: Types.ObjectId;
     createdAt: Date;
+    /** Phase 10 — the last message was deleted for everyone. */
+    deleted?: boolean;
   };
   createdAt: Date;
   updatedAt: Date;
@@ -37,10 +41,12 @@ const groupSchema = new Schema<IGroup>(
     },
     memberCount: { type: Number, default: 1 },
     lastMessage: {
+      messageId: { type: Schema.Types.ObjectId, ref: "Message" },
       text: String,
       type: { type: String, enum: ["text", "image", "video", "audio", "file", "system"] },
       senderId: { type: Schema.Types.ObjectId, ref: "User" },
       createdAt: Date,
+      deleted: Boolean,
     },
   },
   { timestamps: true }

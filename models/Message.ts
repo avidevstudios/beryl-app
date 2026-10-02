@@ -17,6 +17,12 @@ export interface IReaction {
   emoji: string;
 }
 
+/** Phase 10 — when a user received / read a message (for Message info). */
+export interface IReceipt {
+  userId: Types.ObjectId;
+  at: Date;
+}
+
 export interface IMessage extends Document {
   _id: Types.ObjectId;
   chatId?: Types.ObjectId; // set for private chats
@@ -29,9 +35,16 @@ export interface IMessage extends Document {
   replyToMessageId?: Types.ObjectId;
   forwardedFromMessageId?: Types.ObjectId;
   editedAt?: Date;
+  /** "Delete for everyone": set together with clearing text/attachments/reactions. */
   deletedAt?: Date;
+  deletedBy?: Types.ObjectId;
+  /** "Delete for me": users who no longer see this message. */
+  hiddenFor: Types.ObjectId[];
   deliveredTo: Types.ObjectId[];
   readBy: Types.ObjectId[];
+  /** Timestamped twins of deliveredTo/readBy, appended once per user (messages before Phase 10 have none). */
+  deliveryReceipts: IReceipt[];
+  readReceipts: IReceipt[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -57,6 +70,14 @@ const reactionSchema = new Schema<IReaction>(
   { _id: false }
 );
 
+const receiptSchema = new Schema<IReceipt>(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    at: { type: Date, required: true },
+  },
+  { _id: false }
+);
+
 const messageSchema = new Schema<IMessage>(
   {
     chatId: { type: Schema.Types.ObjectId, ref: "Chat" },
@@ -74,8 +95,12 @@ const messageSchema = new Schema<IMessage>(
     forwardedFromMessageId: { type: Schema.Types.ObjectId, ref: "Message" },
     editedAt: { type: Date },
     deletedAt: { type: Date },
+    deletedBy: { type: Schema.Types.ObjectId, ref: "User" },
+    hiddenFor: { type: [{ type: Schema.Types.ObjectId, ref: "User" }], default: [] },
     deliveredTo: [{ type: Schema.Types.ObjectId, ref: "User" }],
     readBy: [{ type: Schema.Types.ObjectId, ref: "User" }],
+    deliveryReceipts: { type: [receiptSchema], default: [] },
+    readReceipts: { type: [receiptSchema], default: [] },
   },
   { timestamps: true }
 );

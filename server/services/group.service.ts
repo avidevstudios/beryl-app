@@ -15,6 +15,7 @@ import {
 } from "@/server/services/group-permission.service";
 import { encodeCursor, decodeCursor, cursorFilter } from "@/server/lib/cursor-pagination";
 import { verifyUploadedAsset } from "@/server/services/media.service";
+import { deliverLatestUnread } from "@/server/services/message-common.service";
 import { allowGroup, type GroupPermissionResult, type GroupDenialReason } from "@/types/group";
 import type { MediaRejectionReason, UploadedAssetRef } from "@/types/media";
 
@@ -479,6 +480,8 @@ export interface GroupListItemView {
     senderId: string;
     createdAt: string;
     isMine: boolean;
+    /** Phase 10 — deleted for everyone; text is null. */
+    isDeleted: boolean;
   } | null;
   unreadCount: number;
   updatedAt: string;
@@ -536,11 +539,19 @@ export async function getUserGroupList(
           senderId: group.lastMessage.senderId.toString(),
           createdAt: group.lastMessage.createdAt.toISOString(),
           isMine: group.lastMessage.senderId.equals(uid),
+          isDeleted: Boolean(group.lastMessage.deleted),
         }
       : null,
     unreadCount: unreadByGroupId.get(group._id.toString()) ?? 0,
     updatedAt: group.updatedAt.toISOString(),
   }));
+
+  // Phase 10: same list-delivery rule as the private chat list.
+  await Promise.all(
+    items.map((item) =>
+      deliverLatestUnread({ kind: "group", id: new Types.ObjectId(item.groupId) }, uid, item.unreadCount)
+    )
+  );
 
   const lastGroup = pageGroups[pageGroups.length - 1];
   const nextCursor = hasMore && lastGroup ? encodeCursor(lastGroup.updatedAt, lastGroup._id) : null;

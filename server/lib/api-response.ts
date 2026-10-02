@@ -41,3 +41,26 @@ export function mediaRejected(reason: MediaRejectionReason) {
   if (reason === "verification_failed") return jsonError(502, MEDIA_REJECTION_MESSAGES[reason], reason);
   return jsonError(400, MEDIA_REJECTION_MESSAGES[reason], reason);
 }
+
+const MESSAGE_ACTION_ERRORS: Record<string, { status: number; message: string }> = {
+  not_found: { status: 404, message: "Message not found." },
+  not_participant: { status: 403, message: "You're not part of this conversation." },
+  not_member: { status: 403, message: "You're not a member of this group." },
+  not_owner: { status: 403, message: "You can only do that with your own messages." },
+  message_deleted: { status: 409, message: "This message was deleted." },
+  edit_window_expired: { status: 403, message: "Messages can only be edited within 15 minutes of sending." },
+  delete_window_expired: { status: 403, message: "Messages can only be deleted for everyone within 1 hour of sending." },
+  not_editable: { status: 403, message: "This message can't be edited." },
+  not_forwardable: { status: 403, message: "This message can't be forwarded." },
+  empty_text: { status: 400, message: "Message can't be empty." },
+  invalid_reply: { status: 400, message: "The message you're replying to is no longer available." },
+  insufficient_role: { status: 403, message: "Only admins can send messages in this group." },
+};
+
+/** Phase 10 — a denied message action. The reason goes in `code`; the message is user-presentable. */
+export function messageActionDenied(result: { reason: string; resetAt?: Date }) {
+  if (result.reason === "rate_limited" && result.resetAt) return Errors.rateLimited(result.resetAt);
+  const known = MESSAGE_ACTION_ERRORS[result.reason];
+  if (known) return jsonError(known.status, known.message, result.reason);
+  return Errors.forbidden(result.reason);
+}

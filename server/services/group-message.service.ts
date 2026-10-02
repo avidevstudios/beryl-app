@@ -10,9 +10,17 @@ import {
   clampPaginationLimit,
   MAX_MESSAGE_TEXT_LENGTH,
   type BaseMessageView,
+  type ReplyTargetDoc,
 } from "@/server/lib/message-view";
+import {
+  deliverAndPublish,
+  fetchReplyTargets,
+  findReplyTarget,
+  recordDelivery,
+  recordRead,
+} from "@/server/services/message-common.service";
 import { verifyMessageAttachments } from "@/server/services/media.service";
-import type { SendMessageInput } from "@/server/services/message.service";
+import type { NewMessageFields, SendMessageInput } from "@/server/services/message.service";
 import type { MediaKind } from "@/lib/media-config";
 import type { GroupDenialReason } from "@/types/group";
 import type { MediaRejectionReason } from "@/types/media";
@@ -30,7 +38,7 @@ export interface GroupMessageView extends BaseMessageView {
 
 export type SendGroupMessageResult =
   | { ok: true; message: GroupMessageView }
-  | { ok: false; reason: GroupDenialReason | "empty_text" }
+  | { ok: false; reason: GroupDenialReason | "empty_text" | "invalid_reply" }
   | { ok: false; reason: "invalid_attachment"; attachmentReason: MediaRejectionReason };
 
 /**
@@ -40,7 +48,7 @@ export type SendGroupMessageResult =
  * event on group:{groupId}. Mirrors message.service.ts's sendMessage —
  * see server/lib/message-view.ts for the shared DTO logic between them.
  * Phase 7: same text-and/or-attachments input and verify-before-persist
- * ordering as sendMessage.
+ * ordering as sendMessage. Phase 10: same optional reply.
  */
 export async function sendGroupMessage(
   groupId: string | Types.ObjectId,
@@ -51,7 +59,7 @@ export async function sendGroupMessage(
   const sender = toId(senderId);
   const gid = toId(groupId);
 
-  const { text, attachments: attachmentRefs = [] } = typeof input === "string" ? { text: input } : input;
+  const { text, attachments: attachmentRefs = [], replyToMessageId }: SendMessageInput = typeof input === "string" ? { text: input } : input;
   const trimmed = (text ?? "").trim();
   if (trimmed.length > MAX_MESSAGE_TEXT_LENGTH || (trimmed.length === 0 && attachmentRefs.length === 0)) {
     return { ok: false, reason: "empty_text" };
@@ -59,6 +67,12 @@ export async function sendGroupMessage(
 
   const permission = await canSendGroupMessage(gid, sender);
   if (!permission.allowed) return { ok: false, reason: permission.reason ?? "not_member" };
+
+  let replyTo: ReplyTargetDoc | null = null;
+  if (replyToMessageId) {
+    replyTo = await findReplyTarget({ kind: "group", id: gid }, replyToMessageId, sender);
+    if (!replyTo) return { ok: false, reason: "invalid_reply" };
+  }
 
   let type: "text" | MediaKind = "text";
   let attachments: IMessage["attachments"] = [];
@@ -73,37 +87,68 @@ export async function sendGroupMessage(
     attachments = verified.attachments;
   }
 
+  const message = await createGroupMessage(gid, sender, {
+    type,
+    text: trimmed.length > 0 ? trimmed : undefined,
+    attachments,
+    replyTo,
+  });
+  return { ok: true, message };
+}
+
+/**
+ * Persists an already-authorized group message, updates lastMessage and
+ * the other members' unread counts, and publishes message:new. Shared by
+ * sendGroupMessage and forwarding — callers check permissions first.
+ */
+export async function createGroupMessage(
+  gid: Types.ObjectId,
+  sender: Types.ObjectId,
+  fields: NewMessageFields
+): Promise<GroupMessageView> {
   const message = await Message.create({
     groupId: gid,
     senderId: sender,
-    type,
-    ...(trimmed.length > 0 ? { text: trimmed } : {}),
-    attachments,
+    type: fields.type,
+    ...(fields.text ? { text: fields.text } : {}),
+    attachments: fields.attachments,
+    ...(fields.replyTo ? { replyToMessageId: fields.replyTo._id } : {}),
+    ...(fields.forwardedFromMessageId ? { forwardedFromMessageId: fields.forwardedFromMessageId } : {}),
     deliveredTo: [sender],
     readBy: [sender],
   });
 
-  const lastText = trimmed.length > 0 ? trimmed : undefined;
   await Promise.all([
     Group.updateOne(
       { _id: gid },
-      { $set: { lastMessage: { text: lastText, type, senderId: sender, createdAt: message.createdAt } } }
+      {
+        $set: {
+          lastMessage: {
+            messageId: message._id,
+            text: fields.text,
+            type: fields.type,
+            senderId: sender,
+            createdAt: message.createdAt,
+          },
+        },
+      }
     ),
     GroupMember.updateMany({ groupId: gid, userId: { $ne: sender } }, { $inc: { unreadCount: 1 } }),
   ]);
 
-  const view: GroupMessageView = { ...toBaseMessageView(message), groupId: gid.toString() };
+  const replyTargets = fields.replyTo ? new Map([[fields.replyTo._id.toString(), fields.replyTo]]) : undefined;
+  const view: GroupMessageView = { ...toBaseMessageView(message, replyTargets), groupId: gid.toString() };
 
   await realtimeProvider.publish(`group:${gid.toString()}`, "message:new", view);
 
-  return { ok: true, message: view };
+  return view;
 }
 
 export type GetGroupMessagesResult =
   | { ok: true; page: { items: GroupMessageView[]; nextCursor: string | null } }
   | { ok: false; reason: "not_member" };
 
-/** Cursor-paginated group message history — same pagination mechanics as message.service.ts's getMessages. */
+/** Cursor-paginated group message history — same pagination, delivery and hidden-for-me handling as message.service.ts's getMessages. */
 export async function getGroupMessages(
   groupId: string | Types.ObjectId,
   viewerId: string | Types.ObjectId,
@@ -117,7 +162,7 @@ export async function getGroupMessages(
   if (!membership.isMember) return { ok: false, reason: "not_member" };
 
   const take = clampPaginationLimit(options?.limit, DEFAULT_LIMIT, MAX_LIMIT);
-  const filter: Record<string, unknown> = { groupId: gid };
+  const filter: Record<string, unknown> = { groupId: gid, hiddenFor: { $ne: viewer } };
   if (options?.cursor) {
     const decoded = decodeCursor(options.cursor);
     if (decoded) Object.assign(filter, cursorFilter(decoded));
@@ -131,20 +176,16 @@ export async function getGroupMessages(
   const hasMore = rows.length > take;
   const pageRows = hasMore ? rows.slice(0, take) : rows;
 
+  const replyTargets = await fetchReplyTargets(pageRows);
   const items: GroupMessageView[] = pageRows.map((row) => ({
-    ...toBaseMessageView(row),
+    ...toBaseMessageView(row, replyTargets),
     groupId: gid.toString(),
   }));
 
   const lastRow = pageRows[pageRows.length - 1];
   const nextCursor = hasMore && lastRow ? encodeCursor(lastRow.createdAt, lastRow._id) : null;
 
-  const undeliveredIds = pageRows
-    .filter((row) => !row.deliveredTo.some((id) => id.equals(viewer)))
-    .map((row) => row._id);
-  if (undeliveredIds.length > 0) {
-    await Message.updateMany({ _id: { $in: undeliveredIds } }, { $addToSet: { deliveredTo: viewer } });
-  }
+  await deliverAndPublish({ kind: "group", id: gid }, { _id: { $in: pageRows.map((r) => r._id) } }, viewer);
 
   return { ok: true, page: { items, nextCursor } };
 }
@@ -163,13 +204,36 @@ export async function markGroupMessagesRead(
   const membership = await getGroupMembership(gid, viewer);
   if (!membership.isMember) return { ok: false, reason: "not_member" };
 
+  const at = new Date();
+  await recordDelivery({ groupId: gid }, viewer, at);
   await Promise.all([
-    Message.updateMany({ groupId: gid, readBy: { $ne: viewer } }, { $addToSet: { readBy: viewer, deliveredTo: viewer } }),
-    GroupMember.updateOne({ groupId: gid, userId: viewer }, { $set: { unreadCount: 0, lastReadAt: new Date() } }),
+    recordRead({ groupId: gid }, viewer, at),
+    GroupMember.updateOne({ groupId: gid, userId: viewer }, { $set: { unreadCount: 0, lastReadAt: at } }),
   ]);
 
-  await realtimeProvider.publish(`group:${gid.toString()}`, "message:read", { userId: viewer.toString() });
+  await realtimeProvider.publish(`group:${gid.toString()}`, "message:read", {
+    userId: viewer.toString(),
+    at: at.toISOString(),
+  });
 
+  return { ok: true };
+}
+
+export type MarkGroupDeliveredResult = { ok: true } | { ok: false; reason: "not_member" };
+
+/** Phase 10 — group counterpart of message.service.ts's markMessagesDelivered. */
+export async function markGroupMessagesDelivered(
+  groupId: string | Types.ObjectId,
+  viewerId: string | Types.ObjectId,
+  messageIds: string[]
+): Promise<MarkGroupDeliveredResult> {
+  await connectToDatabase();
+  const gid = toId(groupId);
+  const viewer = toId(viewerId);
+  const membership = await getGroupMembership(gid, viewer);
+  if (!membership.isMember) return { ok: false, reason: "not_member" };
+  const ids = messageIds.filter((id) => Types.ObjectId.isValid(id)).map((id) => new Types.ObjectId(id));
+  if (ids.length > 0) await deliverAndPublish({ kind: "group", id: gid }, { _id: { $in: ids } }, viewer);
   return { ok: true };
 }
 

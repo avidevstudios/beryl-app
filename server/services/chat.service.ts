@@ -11,6 +11,7 @@ import {
 } from "@/server/services/relationship.service";
 import { toPresenceView } from "@/server/services/presence.service";
 import { encodeCursor, decodeCursor, cursorFilter } from "@/server/lib/cursor-pagination";
+import { deliverLatestUnread } from "@/server/services/message-common.service";
 import type { DenialReason } from "@/types/relationship";
 
 const DEFAULT_LIMIT = 20;
@@ -104,6 +105,8 @@ export interface ChatListItemView {
     senderId: string;
     createdAt: string;
     isMine: boolean;
+    /** Phase 10 — deleted for everyone; text is null. */
+    isDeleted: boolean;
   } | null;
   unreadCount: number;
   canMessage: boolean;
@@ -200,6 +203,7 @@ export async function getUserChatList(
             senderId: chat.lastMessage.senderId.toString(),
             createdAt: chat.lastMessage.createdAt.toISOString(),
             isMine: chat.lastMessage.senderId.equals(uid),
+            isDeleted: Boolean(chat.lastMessage.deleted),
           }
         : null,
       unreadCount: unreadCounts?.[uid.toString()] ?? 0,
@@ -207,6 +211,13 @@ export async function getUserChatList(
       updatedAt: chat.updatedAt.toISOString(),
     });
   }
+
+  // Phase 10: the list reached this user's client, so their unread messages count as delivered.
+  await Promise.all(
+    items.map((item) =>
+      deliverLatestUnread({ kind: "chat", id: new Types.ObjectId(item.chatId) }, uid, item.unreadCount)
+    )
+  );
 
   const lastChat = pageChats[pageChats.length - 1];
   const nextCursor = hasMore && lastChat ? encodeCursor(lastChat.updatedAt, lastChat._id) : null;

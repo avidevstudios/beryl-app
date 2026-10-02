@@ -3,18 +3,29 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useInView } from "react-intersection-observer";
-import { ArrowLeft, Info } from "lucide-react";
+import { ArrowLeft, Info, X } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Spinner } from "@/components/ui/spinner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { MessageBubble, type MessageStatus } from "@/components/chat/message-bubble";
+import { MessageRow } from "@/components/chat/message-row";
 import { MessageComposer } from "@/components/chat/message-composer";
+import { ForwardDialog } from "@/components/chat/forward-dialog";
+import { MessageInfoDialog } from "@/components/chat/message-info-dialog";
 import { TypingIndicator } from "@/components/chat/typing-indicator";
 import { useGroupInfo, useGroupMembers } from "@/hooks/use-groups";
-import { useGroupMessages, useSendGroupMessage, useMarkGroupRead } from "@/hooks/use-group-messages";
+import {
+  useGroupMessages,
+  useSendGroupMessage,
+  useMarkGroupRead,
+  useMarkGroupDelivered,
+} from "@/hooks/use-group-messages";
 import { useGroupRealtime } from "@/hooks/use-group-realtime";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { useMessageThread } from "@/hooks/use-message-thread";
+import { useMessageInteractions } from "@/hooks/use-message-interactions";
 import { MEDIA_KIND_LABELS } from "@/lib/media-config";
+import { getDeliveryState } from "@/lib/message-actions";
 import type { UploadedAssetRef } from "@/types/media";
 import type { GroupMessageView } from "@/types/api";
 
@@ -35,7 +46,9 @@ interface PendingMessage {
  * that file's comment). The real differences here are group-specific:
  * sender-name labels (multiple possible senders, not just "the other
  * person"), a member-name lookup for those labels, and canSendMessages
- * coming from GroupInfo instead of a 1:1 relationship check.
+ * coming from GroupInfo instead of a 1:1 relationship check. Phase 10:
+ * ticks count against every other current member, and admins may delete
+ * anyone's message.
  */
 export function GroupChatWindow({ groupId }: GroupChatWindowProps) {
   const { data: currentUser } = useCurrentUser();
@@ -46,11 +59,12 @@ export function GroupChatWindow({ groupId }: GroupChatWindowProps) {
   const history = useGroupMessages(groupId);
   const sendMutation = useSendGroupMessage(groupId);
   const markReadMutation = useMarkGroupRead(groupId);
+  const markDeliveredMutation = useMarkGroupDelivered(groupId);
+  const thread = useMessageThread<GroupMessageView>("group", groupId, history.data);
 
-  const [liveMessages, setLiveMessages] = useState<Map<string, GroupMessageView>>(new Map());
   const [pending, setPending] = useState<Map<string, PendingMessage>>(new Map());
   const [typingUserIds, setTypingUserIds] = useState<Set<string>>(new Set());
-  const [readByOthers, setReadByOthers] = useState<Set<string>>(new Set());
+  const readPendingRef = useRef(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   const nameByUserId = useMemo(() => {
@@ -60,22 +74,32 @@ export function GroupChatWindow({ groupId }: GroupChatWindowProps) {
     }
     return map;
   }, [membersData]);
+  const memberIds = useMemo(() => (membersData?.members ?? []).map((m) => m.userId), [membersData]);
+
+  const nameOf = (userId: string) => (userId === viewerId ? "You" : nameByUserId.get(userId) ?? "Former member");
+  const interactions = useMessageInteractions({
+    kind: "group",
+    viewerId,
+    canWrite: info?.canSendMessages ?? false,
+    isGroupAdmin: info?.viewerRole === "admin",
+    applyEvent: thread.applyEvent,
+    hideMessage: thread.hideMessage,
+    nameOf,
+  });
 
   useGroupRealtime({
     groupId,
     onNewMessage: (message) => {
       if (message.senderId === viewerId) return;
-      setLiveMessages((prev) => {
-        if (prev.has(message.messageId)) return prev;
-        const next = new Map(prev);
-        next.set(message.messageId, message);
-        return next;
-      });
-      markReadMutation.mutate();
+      thread.addLiveMessage(message);
+      if (document.visibilityState === "visible") {
+        markReadMutation.mutate();
+      } else {
+        readPendingRef.current = true;
+        markDeliveredMutation.mutate([message.messageId]);
+      }
     },
-    onRead: (userId) => {
-      if (userId !== viewerId) setReadByOthers((prev) => new Set(prev).add(userId));
-    },
+    onMessageEvent: thread.applyEvent,
     onTyping: (userId, isTyping) => {
       if (userId === viewerId) return;
       setTypingUserIds((prev) => {
@@ -89,6 +113,14 @@ export function GroupChatWindow({ groupId }: GroupChatWindowProps) {
 
   useEffect(() => {
     if (groupId) markReadMutation.mutate();
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && readPendingRef.current) {
+        readPendingRef.current = false;
+        markReadMutation.mutate();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groupId]);
 
@@ -100,25 +132,15 @@ export function GroupChatWindow({ groupId }: GroupChatWindowProps) {
     }
   }, [topInView, hasNextPage, isFetchingNextPage, fetchNextPage]);
 
-  const historyOldestFirst = useMemo(() => {
-    const pages = history.data?.pages ?? [];
-    return [...pages].reverse().flatMap((page) => [...page.items].reverse());
-  }, [history.data]);
-
-  const combined = useMemo(() => {
-    const seen = new Set(historyOldestFirst.map((m) => m.messageId));
-    const live = Array.from(liveMessages.values())
-      .filter((m) => !seen.has(m.messageId))
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    return [...historyOldestFirst, ...live];
-  }, [historyOldestFirst, liveMessages]);
-
+  const messages = thread.messages;
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [combined.length, pending.size]);
+  }, [messages.length, pending.size]);
 
   const handleSend = (text: string, attachments?: UploadedAssetRef[]) => {
     const clientTempId = `pending-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const replyToMessageId = interactions.replyingTo?.messageId;
+    interactions.clearReply();
     // Pending bubbles show a label for media ("📷 Photo") until the server
     // returns the verified attachment — the optimistic entry never holds a URL.
     const firstAttachment = attachments?.[0];
@@ -134,19 +156,15 @@ export function GroupChatWindow({ groupId }: GroupChatWindowProps) {
       })
     );
 
-    sendMutation.mutate(attachments ? { text, attachments } : text, {
+    const body = attachments || replyToMessageId ? { text, attachments, replyToMessageId } : text;
+    sendMutation.mutate(body, {
       onSuccess: (result) => {
         setPending((prev) => {
           const next = new Map(prev);
           next.delete(clientTempId);
           return next;
         });
-        setLiveMessages((prev) => {
-          if (prev.has(result.message.messageId)) return prev;
-          const next = new Map(prev);
-          next.set(result.message.messageId, result.message);
-          return next;
-        });
+        thread.addLiveMessage(result.message);
       },
       onError: () => {
         setPending((prev) => {
@@ -202,18 +220,24 @@ export function GroupChatWindow({ groupId }: GroupChatWindowProps) {
           </div>
         )}
 
-        {combined.length === 0 && pending.size === 0 ? (
+        {messages.length === 0 && pending.size === 0 ? (
           <EmptyState title="No messages yet" description="Say hello 👋" />
         ) : (
           <div className="flex flex-col gap-2">
-            {combined.map((message) => (
-              <MessageBubble
+            {messages.map((message) => (
+              <MessageRow
                 key={message.messageId}
                 message={message}
+                viewerId={viewerId ?? ""}
                 isMine={message.senderId === viewerId}
-                status="sent"
-                isReadByOther={readByOthers.size > 0}
+                deliveryState={getDeliveryState(message, memberIds)}
                 senderName={message.senderId === viewerId ? undefined : nameByUserId.get(message.senderId)}
+                replySenderName={message.replyTo?.senderId ? nameOf(message.replyTo.senderId) : undefined}
+                onQuoteClick={interactions.scrollToMessage}
+                reactionUserName={nameOf}
+                highlighted={interactions.highlightedId === message.messageId}
+                actions={interactions.actionsFor(message)}
+                handlers={interactions.handlersFor(message)}
               />
             ))}
             {Array.from(pending.values()).map((p) => (
@@ -230,6 +254,15 @@ export function GroupChatWindow({ groupId }: GroupChatWindowProps) {
         <div ref={bottomRef} />
       </div>
 
+      {interactions.actionError && (
+        <div role="alert" className="flex items-center gap-2 border-t border-border bg-error/10 px-3 py-2 text-sm text-error">
+          <span className="flex-1">{interactions.actionError}</span>
+          <button type="button" onClick={interactions.clearActionError} aria-label="Dismiss">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
       <MessageComposer
         chatId={groupId}
         typingEndpoint={`/api/groups/${groupId}/typing`}
@@ -237,7 +270,11 @@ export function GroupChatWindow({ groupId }: GroupChatWindowProps) {
         uploadContext={{ purpose: "group_message", targetId: groupId }}
         disabled={!info.canSendMessages}
         disabledReason="Only admins can send messages in this group."
+        {...interactions.composerProps}
       />
+
+      {interactions.forwardingId && <ForwardDialog onForward={interactions.forward} onClose={interactions.closeForward} />}
+      {interactions.infoId && <MessageInfoDialog messageId={interactions.infoId} onClose={interactions.closeInfo} />}
     </div>
   );
 }

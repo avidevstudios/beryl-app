@@ -17,10 +17,14 @@ export interface IChat extends Document {
   participantIds: Types.ObjectId[]; // exactly 2 for a private chat
   participantsKey: string;
   lastMessage?: {
+    /** Phase 10 — lets edit/delete find out whether they touched the last message (absent on older previews). */
+    messageId?: Types.ObjectId;
     text?: string;
     type: "text" | "image" | "video" | "audio" | "file" | "system";
     senderId: Types.ObjectId;
     createdAt: Date;
+    /** Phase 10 — the last message was deleted for everyone. */
+    deleted?: boolean;
   };
   mutedBy: Types.ObjectId[];
   unreadCounts: Map<string, number>; // userId -> unread count
@@ -43,10 +47,12 @@ const chatSchema = new Schema<IChat>(
     // unique index can enforce dedup at the database level.
     participantsKey: { type: String, required: true, unique: true },
     lastMessage: {
+      messageId: { type: Schema.Types.ObjectId, ref: "Message" },
       text: String,
       type: { type: String, enum: ["text", "image", "video", "audio", "file", "system"] },
       senderId: { type: Schema.Types.ObjectId, ref: "User" },
       createdAt: Date,
+      deleted: Boolean,
     },
     mutedBy: [{ type: Schema.Types.ObjectId, ref: "User" }],
     unreadCounts: { type: Map, of: Number, default: {} },

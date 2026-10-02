@@ -109,6 +109,20 @@ export interface FollowResponse {
   isFriend?: boolean;
 }
 
+/** Phase 10 — the quote above a reply. A deleted original keeps only its id. */
+export interface ReplyPreview {
+  messageId: string;
+  senderId: string | null;
+  type: string | null;
+  text: string | null;
+  isDeleted: boolean;
+}
+
+export interface Reaction {
+  userId: string;
+  emoji: string;
+}
+
 export interface MessageView {
   messageId: string;
   chatId: string;
@@ -120,6 +134,11 @@ export interface MessageView {
   editedAt: string | null;
   deliveredTo: string[];
   readBy: string[];
+  /** Phase 10 — deleted for everyone: text/attachments/reactions/replyTo are emptied by the server. */
+  isDeleted: boolean;
+  isForwarded: boolean;
+  replyTo: ReplyPreview | null;
+  reactions: Reaction[];
 }
 
 export interface MessagePage {
@@ -144,6 +163,8 @@ export interface ChatListItem {
     senderId: string;
     createdAt: string;
     isMine: boolean;
+    /** Phase 10 — deleted for everyone (absent = false). */
+    isDeleted?: boolean;
   } | null;
   unreadCount: number;
   canMessage: boolean;
@@ -172,6 +193,11 @@ export interface GroupMessageView {
   editedAt: string | null;
   deliveredTo: string[];
   readBy: string[];
+  /** Phase 10 — deleted for everyone: text/attachments/reactions/replyTo are emptied by the server. */
+  isDeleted: boolean;
+  isForwarded: boolean;
+  replyTo: ReplyPreview | null;
+  reactions: Reaction[];
 }
 
 export interface GroupMessagePage {
@@ -190,6 +216,8 @@ export interface GroupListItem {
     senderId: string;
     createdAt: string;
     isMine: boolean;
+    /** Phase 10 — deleted for everyone (absent = false). */
+    isDeleted?: boolean;
   } | null;
   unreadCount: number;
   updatedAt: string;
@@ -231,3 +259,35 @@ export interface GroupMember {
   isSelf: boolean;
   joinedAt: string;
 }
+
+// Phase 10 — message actions (mirrors server/services/message-actions.service.ts).
+
+export interface ReceiptPerson {
+  userId: string;
+  name: string;
+  avatarUrl: string | null;
+  /** null for receipts recorded before Phase 10 (known, but untimed). */
+  at: string | null;
+}
+
+export type MessageInfo =
+  | {
+      kind: "chat";
+      messageId: string;
+      sentAt: string;
+      deliveredAt: string | null;
+      readAt: string | null;
+      delivered: boolean;
+      read: boolean;
+    }
+  | {
+      kind: "group";
+      messageId: string;
+      sentAt: string;
+      readBy: ReceiptPerson[];
+      deliveredTo: ReceiptPerson[];
+    };
+
+export type ForwardTargetResult =
+  | { kind: "chat" | "group"; id: string; ok: true; messageId: string }
+  | { kind: "chat" | "group"; id: string; ok: false; reason: string };

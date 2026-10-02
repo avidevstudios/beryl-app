@@ -1,21 +1,37 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
 import Image from "next/image";
-import { Check, CheckCheck, Clock, AlertCircle, FileText } from "lucide-react";
+import { Check, CheckCheck, Clock, AlertCircle, FileText, Ban, Forward } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatBytes } from "@/lib/media-config";
+import { describeReply, summarizeReactions, type DeliveryState } from "@/lib/message-actions";
 import type { MessageView } from "@/types/api";
 import type { AttachmentView } from "@/types/media";
 
 export type MessageStatus = "sent" | "pending" | "failed";
 
 interface MessageBubbleProps {
-  /** attachments is optional so pending (optimistic) bubbles and Phase 5/6 callers can omit it. */
-  message: Pick<MessageView, "text" | "createdAt"> & { attachments?: AttachmentView[] };
+  /** Everything but text/createdAt is optional so pending (optimistic) bubbles and older callers can omit it. */
+  message: Pick<MessageView, "text" | "createdAt"> &
+    Partial<Pick<MessageView, "attachments" | "editedAt" | "isDeleted" | "isForwarded" | "replyTo" | "reactions">>;
   isMine: boolean;
   status: MessageStatus;
-  /** Only meaningful for isMine messages — whether the other participant has read it. */
+  /** Only meaningful for isMine messages — whether the other participant has read it. Superseded by deliveryState when given. */
   isReadByOther?: boolean;
+  /** Phase 10 — sent ✓ / delivered ✓✓ / read ✓✓ (blue), for isMine messages with status "sent". */
+  deliveryState?: DeliveryState;
   /** Group chat only — the sender's display name, shown above a non-mine bubble. Omitted entirely in private chat (identity is implied by the chat itself). */
   senderName?: string;
+  /** Phase 10 — name shown in the reply quote ("You", the other person, a group member). */
+  replySenderName?: string;
+  onQuoteClick?: (messageId: string) => void;
+  /** Phase 10 — resolves reactor ids to names for "who reacted". */
+  reactionUserName?: (userId: string) => string;
+  /** Phase 10 — briefly highlights the bubble (after jumping to it from a quote). */
+  highlighted?: boolean;
+  /** Phase 10 — rendered beside the bubble (the hover "more" button). */
+  toolbar?: ReactNode;
 }
 
 function formatTime(iso: string): string {
@@ -68,41 +84,154 @@ function AttachmentContent({ attachment, isMine }: { attachment: AttachmentView;
   }
 }
 
-export function MessageBubble({ message, isMine, status, isReadByOther, senderName }: MessageBubbleProps) {
+function DeliveryTicks({ status, state }: { status: MessageStatus; state: DeliveryState }) {
+  if (status === "pending") return <Clock className="h-3 w-3" aria-label="Sending" />;
+  if (status === "failed") return <AlertCircle className="h-3 w-3 text-error" aria-label="Failed to send" />;
+  if (state === "read") return <CheckCheck className="h-3.5 w-3.5 text-sky-300" aria-label="Read" />;
+  if (state === "delivered") return <CheckCheck className="h-3.5 w-3.5" aria-label="Delivered" />;
+  return <Check className="h-3.5 w-3.5" aria-label="Sent" />;
+}
+
+/** Counts under the bubble; hover (title) or tap a count to see who reacted. */
+function ReactionChips({
+  reactions,
+  isMine,
+  userName,
+}: {
+  reactions: NonNullable<MessageView["reactions"]>;
+  isMine: boolean;
+  userName?: (userId: string) => string;
+}) {
+  const [openEmoji, setOpenEmoji] = useState<string | null>(null);
+  const summary = summarizeReactions(reactions);
+  if (summary.length === 0) return null;
+  const names = (ids: string[]) => ids.map((id) => userName?.(id) ?? "Someone");
+
+  return (
+    <div className={cn("relative -mt-1 flex flex-wrap gap-1", isMine ? "justify-end" : "justify-start")}>
+      {summary.map((r) => (
+        <button
+          key={r.emoji}
+          type="button"
+          title={names(r.userIds).join(", ")}
+          aria-label={`${r.emoji} ${r.count}: ${names(r.userIds).join(", ")}`}
+          aria-expanded={openEmoji === r.emoji}
+          onClick={() => setOpenEmoji((current) => (current === r.emoji ? null : r.emoji))}
+          className="flex items-center gap-1 rounded-full border border-border bg-surface px-1.5 py-0.5 text-xs text-text shadow-sm"
+        >
+          <span>{r.emoji}</span>
+          {r.count > 1 && <span>{r.count}</span>}
+        </button>
+      ))}
+      {openEmoji && (
+        <div
+          role="list"
+          aria-label={`Reacted with ${openEmoji}`}
+          className={cn(
+            "absolute top-full z-10 mt-1 min-w-32 rounded-md border border-border bg-surface p-2 text-xs text-text shadow-lg",
+            isMine ? "right-0" : "left-0"
+          )}
+        >
+          {names(summary.find((r) => r.emoji === openEmoji)?.userIds ?? []).map((name, i) => (
+            <p role="listitem" key={`${name}-${i}`} className="py-0.5">
+              {openEmoji} {name}
+            </p>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function MessageBubble({
+  message,
+  isMine,
+  status,
+  isReadByOther,
+  deliveryState,
+  senderName,
+  replySenderName,
+  onQuoteClick,
+  reactionUserName,
+  highlighted,
+  toolbar,
+}: MessageBubbleProps) {
+  const state: DeliveryState = deliveryState ?? (isReadByOther ? "read" : "sent");
+
+  if (message.isDeleted) {
+    return (
+      <div className={cn("flex flex-col", isMine ? "items-end" : "items-start")}>
+        {!isMine && senderName && <span className="mb-0.5 px-1 text-xs font-medium text-text-muted">{senderName}</span>}
+        <div className={cn("flex max-w-[85%] items-center gap-1", isMine && "flex-row-reverse")}>
+          <div className="flex min-w-0 items-center gap-2 rounded-bubble border border-border px-3 py-2 text-sm italic text-text-muted">
+            <Ban className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span>{isMine ? "You deleted this message" : "This message was deleted"}</span>
+            <span className="text-[11px] not-italic">{formatTime(message.createdAt)}</span>
+          </div>
+          {toolbar}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={cn("flex flex-col", isMine ? "items-end" : "items-start")}>
       {!isMine && senderName && <span className="mb-0.5 px-1 text-xs font-medium text-text-muted">{senderName}</span>}
-      <div
-        className={cn(
-          "max-w-[75%] rounded-bubble px-3 py-2",
-          isMine ? "bg-primary text-primary-foreground" : "bg-surface-elevated text-text",
-          status === "failed" && "opacity-60"
-        )}
-      >
-        {message.attachments && message.attachments.length > 0 && (
-          <div className="mb-1 flex flex-col gap-1">
-            {message.attachments.map((attachment, index) => (
-              <AttachmentContent key={`${attachment.url}-${index}`} attachment={attachment} isMine={isMine} />
-            ))}
-          </div>
-        )}
-        {message.text && <p className="whitespace-pre-wrap break-words text-sm">{message.text}</p>}
+      <div className={cn("flex max-w-[85%] items-center gap-1", isMine && "flex-row-reverse")}>
         <div
           className={cn(
-            "mt-1 flex items-center justify-end gap-1 text-[11px]",
-            isMine ? "text-primary-foreground/70" : "text-text-muted"
+            "min-w-0 rounded-bubble px-3 py-2 transition-shadow",
+            isMine ? "bg-primary text-primary-foreground" : "bg-surface-elevated text-text",
+            status === "failed" && "opacity-60",
+            highlighted && "ring-2 ring-sky-300"
           )}
         >
-          <span>{formatTime(message.createdAt)}</span>
-          {isMine && status === "pending" && <Clock className="h-3 w-3" aria-label="Sending" />}
-          {isMine && status === "failed" && <AlertCircle className="h-3 w-3 text-error" aria-label="Failed to send" />}
-          {isMine && status === "sent" && (isReadByOther ? (
-            <CheckCheck className="h-3.5 w-3.5" aria-label="Read" />
-          ) : (
-            <Check className="h-3.5 w-3.5" aria-label="Sent" />
-          ))}
+          {message.isForwarded && (
+            <p className={cn("mb-1 flex items-center gap-1 text-[11px] italic", isMine ? "text-primary-foreground/70" : "text-text-muted")}>
+              <Forward className="h-3 w-3" aria-hidden />
+              Forwarded
+            </p>
+          )}
+          {message.replyTo && (
+            <button
+              type="button"
+              onClick={() => message.replyTo && onQuoteClick?.(message.replyTo.messageId)}
+              disabled={message.replyTo.isDeleted || !onQuoteClick}
+              className={cn(
+                "mb-1 block w-full rounded border-l-4 px-2 py-1 text-left text-xs",
+                isMine ? "border-primary-foreground/60 bg-primary-foreground/15" : "border-primary bg-background/60"
+              )}
+            >
+              {!message.replyTo.isDeleted && replySenderName && <span className="block font-medium">{replySenderName}</span>}
+              <span className={cn("block truncate", message.replyTo.isDeleted && "italic opacity-80")}>
+                {describeReply(message.replyTo)}
+              </span>
+            </button>
+          )}
+          {message.attachments && message.attachments.length > 0 && (
+            <div className="mb-1 flex flex-col gap-1">
+              {message.attachments.map((attachment, index) => (
+                <AttachmentContent key={`${attachment.url}-${index}`} attachment={attachment} isMine={isMine} />
+              ))}
+            </div>
+          )}
+          {message.text && <p className="whitespace-pre-wrap break-words text-sm">{message.text}</p>}
+          <div
+            className={cn(
+              "mt-1 flex items-center justify-end gap-1 text-[11px]",
+              isMine ? "text-primary-foreground/70" : "text-text-muted"
+            )}
+          >
+            {message.editedAt && <span>(edited)</span>}
+            <span>{formatTime(message.createdAt)}</span>
+            {isMine && <DeliveryTicks status={status} state={state} />}
+          </div>
         </div>
+        {toolbar}
       </div>
+      {message.reactions && message.reactions.length > 0 && (
+        <ReactionChips reactions={message.reactions} isMine={isMine} userName={reactionUserName} />
+      )}
     </div>
   );
 }

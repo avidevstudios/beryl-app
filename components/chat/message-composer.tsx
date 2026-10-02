@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Send, Paperclip, X, FileText, Film, Music } from "lucide-react";
+import { Send, Paperclip, X, FileText, Film, Music, Reply, Pencil, Check } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -19,6 +19,13 @@ interface MessageComposerProps {
   typingEndpoint?: string;
   /** Phase 7 — enables the attachment picker. Omitted → text-only composer, exactly as before. */
   uploadContext?: { purpose: "chat_message" | "group_message"; targetId: string };
+  /** Phase 10 — shows the "Replying to …" strip above the input; the parent attaches the reply to onSend. */
+  replyingTo?: { senderName: string; snippet: string } | null;
+  onCancelReply?: () => void;
+  /** Phase 10 — edit mode: the input holds the message's text and submits through onSubmitEdit. `key` identifies the message. */
+  editing?: { key: string; text: string; allowEmpty: boolean } | null;
+  onSubmitEdit?: (text: string) => void;
+  onCancelEdit?: () => void;
 }
 
 const ACCEPT = Object.keys(ALLOWED_MIME_TYPES).join(",");
@@ -36,8 +43,27 @@ export function MessageComposer({
   disabledReason,
   typingEndpoint,
   uploadContext,
+  replyingTo,
+  onCancelReply,
+  editing,
+  onSubmitEdit,
+  onCancelEdit,
 }: MessageComposerProps) {
   const [value, setValue] = useState("");
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  // Entering edit mode loads the message's text; leaving it clears the input.
+  const editingKey = editing?.key ?? null;
+  useEffect(() => {
+    setValue(editingKey ? editing?.text ?? "" : "");
+    if (editingKey) inputRef.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingKey]);
+
+  const replyKey = replyingTo ? `${replyingTo.senderName}:${replyingTo.snippet}` : null;
+  useEffect(() => {
+    if (replyKey) inputRef.current?.focus();
+  }, [replyKey]);
   const { notifyTyping, stopTyping } = useTypingIndicator(typingEndpoint ?? `/api/chats/${chatId}/typing`);
   const { state: upload, upload: startUpload, reset: resetUpload } = useMediaUpload(
     uploadContext?.purpose ?? "chat_message",
@@ -57,11 +83,17 @@ export function MessageComposer({
 
   const isUploading = upload.status === "uploading";
   const readyAsset = upload.status === "ready" ? upload.asset : null;
-  const canSubmit = !isUploading && (value.trim().length > 0 || readyAsset !== null);
+  const canSubmit = editing
+    ? value.trim().length > 0 || editing.allowEmpty
+    : !isUploading && (value.trim().length > 0 || readyAsset !== null);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!canSubmit || disabled) return;
+    if (editing) {
+      onSubmitEdit?.(value.trim());
+      return;
+    }
     const trimmed = value.trim();
     if (readyAsset) {
       onSend(trimmed, [readyAsset]);
@@ -83,7 +115,26 @@ export function MessageComposer({
 
   return (
     <div className="border-t border-border">
-      {upload.status !== "idle" && (
+      {(editing || replyingTo) && (
+        <div className="flex items-center gap-3 px-3 pt-3">
+          {editing ? <Pencil className="h-4 w-4 shrink-0 text-primary" aria-hidden /> : <Reply className="h-4 w-4 shrink-0 text-primary" aria-hidden />}
+          <div className="min-w-0 flex-1 border-l-4 border-primary pl-2 text-sm">
+            <p className="font-medium text-primary">{editing ? "Editing message" : `Replying to ${replyingTo?.senderName}`}</p>
+            {!editing && replyingTo && <p className="truncate text-text-muted">{replyingTo.snippet}</p>}
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={editing ? onCancelEdit : onCancelReply}
+            aria-label={editing ? "Cancel editing" : "Cancel reply"}
+          >
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
+
+      {!editing && upload.status !== "idle" && (
         <div className="flex items-center gap-3 px-3 pt-3" aria-live="polite">
           {previewUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- local blob: preview, not a remote image
@@ -115,7 +166,7 @@ export function MessageComposer({
       )}
 
       <form onSubmit={handleSubmit} className="flex items-center gap-2 p-3">
-        {uploadContext && (
+        {uploadContext && !editing && (
           <>
             <input
               ref={fileInputRef}
@@ -142,17 +193,23 @@ export function MessageComposer({
           </>
         )}
         <Input
+          ref={inputRef}
           value={value}
           onChange={(e) => {
             setValue(e.target.value);
-            if (e.target.value.length > 0) notifyTyping();
+            if (e.target.value.length > 0 && !editing) notifyTyping();
           }}
-          placeholder={readyAsset ? "Add a caption…" : "Type a message…"}
+          onKeyDown={(e) => {
+            if (e.key !== "Escape") return;
+            if (editing) onCancelEdit?.();
+            else if (replyingTo) onCancelReply?.();
+          }}
+          placeholder={editing ? "Edit message…" : readyAsset ? "Add a caption…" : "Type a message…"}
           aria-label="Type a message"
           autoComplete="off"
         />
-        <Button type="submit" size="icon" disabled={!canSubmit} aria-label="Send message">
-          <Send className="h-4 w-4" />
+        <Button type="submit" size="icon" disabled={!canSubmit} aria-label={editing ? "Save edit" : "Send message"}>
+          {editing ? <Check className="h-4 w-4" /> : <Send className="h-4 w-4" />}
         </Button>
       </form>
     </div>

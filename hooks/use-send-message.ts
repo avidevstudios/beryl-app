@@ -3,14 +3,19 @@ import { api } from "@/lib/api-client";
 import type { MessageView } from "@/types/api";
 import type { UploadedAssetRef } from "@/types/media";
 
-/** A bare string is still accepted (text-only, Phase 5 shape); Phase 7 adds verified attachment references. */
-export type SendMessageBody = string | { text?: string; attachments?: UploadedAssetRef[] };
+/** A bare string is still accepted (text-only, Phase 5 shape); Phase 7 adds verified attachment references; Phase 10 a reply. */
+export type SendMessageBody = string | { text?: string; attachments?: UploadedAssetRef[]; replyToMessageId?: string };
 
-export function toSendMessagePayload(body: SendMessageBody): { text?: string; attachments?: UploadedAssetRef[] } {
+export function toSendMessagePayload(body: SendMessageBody): {
+  text?: string;
+  attachments?: UploadedAssetRef[];
+  replyToMessageId?: string;
+} {
   if (typeof body === "string") return { text: body };
   return {
     ...(body.text ? { text: body.text } : {}),
     ...(body.attachments && body.attachments.length > 0 ? { attachments: body.attachments } : {}),
+    ...(body.replyToMessageId ? { replyToMessageId: body.replyToMessageId } : {}),
   };
 }
 
@@ -35,5 +40,12 @@ export function useMarkChatRead(chatId: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["chats"] });
     },
+  });
+}
+
+/** Phase 10 — a live message arrived while this tab wasn't visible: delivered, not read. */
+export function useMarkChatDelivered(chatId: string) {
+  return useMutation({
+    mutationFn: (messageIds: string[]) => api.post<{ delivered: boolean }>(`/api/chats/${chatId}/delivered`, { messageIds }),
   });
 }

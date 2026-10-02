@@ -40,3 +40,10 @@ export function useMarkGroupRead(groupId: string) {
     },
   });
 }
+
+/** Phase 10 — group counterpart of useMarkChatDelivered. */
+export function useMarkGroupDelivered(groupId: string) {
+  return useMutation({
+    mutationFn: (messageIds: string[]) => api.post<{ delivered: boolean }>(`/api/groups/${groupId}/delivered`, { messageIds }),
+  });
+}

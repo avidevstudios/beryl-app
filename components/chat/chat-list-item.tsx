@@ -10,6 +10,8 @@ interface ChatListItemProps {
 
 function formatPreview(lastMessage: ChatListItemType["lastMessage"]): string {
   if (!lastMessage) return "No messages yet";
+  // Phase 10: deleted for everyone.
+  if (lastMessage.isDeleted) return lastMessage.isMine ? "🚫 You deleted this message" : "🚫 This message was deleted";
   const prefix = lastMessage.isMine ? "You: " : "";
   // Phase 7: a caption-less media message has no text — label it by type.
   const fallback = isMediaKind(lastMessage.type) ? MEDIA_KIND_LABELS[lastMessage.type] : "[Message]";

@@ -14,6 +14,8 @@ export const sendMessageSchema = z
   .object({
     text: z.string().trim().max(4000, "Message is too long.").optional(),
     attachments: attachmentsSchema.optional(),
+    /** Phase 10 — reply to a message in the same conversation. */
+    replyToMessageId: z.string().regex(/^[0-9a-f]{24}$/i, "Invalid reply.").optional(),
   })
   .refine((body) => (body.text?.length ?? 0) > 0 || (body.attachments?.length ?? 0) > 0, {
     message: "Message can't be empty.",
