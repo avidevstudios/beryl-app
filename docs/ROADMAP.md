@@ -13,12 +13,12 @@ Read this (and `docs/design/`) before starting any phase.
 | fix | Chat list shows the viewing user's own unread count | `ffa7e30` |
 | 8 | Discovery & onboarding (optional phone verification with dev SMS console fallback, channel setup, Follow / Following / Friends / Blocked profile states, Message only when `canMessage` allows) + group management UI (add members, edit name/description, admin-only group settings, inline error feedback) | `9982f24` |
 | 9 | Realtime security + presence: private `chat:{id}` / `group:{id}` channels gated by server-minted ES256 tokens (MongoDB membership checks) and an RLS policy, public access off; REST broadcast publishing; channel join retry with backoff; presence heartbeat writing `isOnline` / `lastSeenAt`. Setup: `docs/realtime-setup.md` | `f77966a` |
+| 10 | Message actions for chats and groups: reply (quotes, jump to original), edit (own text/captions, 15 min, "(edited)"), delete for me / for everyone (own within 1 h; group admins any), forward (up to 5 targets, attachments copied server-side, "Forwarded"), one-emoji reactions with who-reacted, copy, message info (delivered/read times; group readers), sending → sent → delivered → read ticks with live `message:edited/deleted/reaction/delivered` events; rate-limited edits, reactions and forwards | `4d210e8` |
 
 ## Planned
 
 | Phase | Scope |
 |---|---|
-| 10 | Message actions (edit, delete, react, reply, forward) |
 | 11 | Unified chats list + notifications |
 | 12 | Group extras: invite links, join approvals, group calls |
 | 13 | Channels/status media + comments |
@@ -30,4 +30,9 @@ Read this (and `docs/design/`) before starting any phase.
 
 - **No real SMS provider.** Phone verification prints codes to the server console in development and fails in production until a provider is wired into `server/services/sms/sms-provider.ts`.
 - **"Approve new members" is only a stored setting.** The approval flow arrives with Phase 12.
+- **"Delete for me" doesn't update your own list preview,** and isn't synced to your other open tabs/devices until they reload.
+- **"Delete for everyone" doesn't remove media from Cloudinary** (forwarded copies share the asset URL) — the stored message loses its references, but the file stays on the CDN.
+- **No edit history** — only the latest text and an "(edited)" label are kept.
+- **Delivered ticks from the chat/group list lag:** a message counts as delivered when the recipient's list loads it, and the lists only refresh periodically (chats every 60 s, groups on navigation). → Phase 11 (live `user:{id}` topic).
+- **Jumping to a quoted message only works if it's loaded;** otherwise the user is told to scroll up.
 - **Cloudinary free plan blocks PDF/ZIP delivery by default.** Enable "Allow delivery of PDF and ZIP files" in Cloudinary Settings → Security for file attachments to open.
