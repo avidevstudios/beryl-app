@@ -30,5 +30,4 @@ Read this (and `docs/design/`) before starting any phase.
 
 - **No real SMS provider.** Phone verification prints codes to the server console in development and fails in production until a provider is wired into `server/services/sms/sms-provider.ts`.
 - **"Approve new members" is only a stored setting.** The approval flow arrives with Phase 12.
-- **Production returns 500 when Supabase is missing,** even though the message was already saved (realtime publish throws after persistence). → Phase 9 / 16.
 - **Cloudinary free plan blocks PDF/ZIP delivery by default.** Enable "Allow delivery of PDF and ZIP files" in Cloudinary Settings → Security for file attachments to open.
