@@ -2,7 +2,14 @@ import { Types, type FilterQuery } from "mongoose";
 import { connectToDatabase } from "@/lib/mongodb";
 import { Chat, computeParticipantsKey, type IChat } from "@/models/Chat";
 import { User } from "@/models/User";
-import { canMessage, getRelationshipStates, resolveCanMessage } from "@/server/services/relationship.service";
+import {
+  canMessage,
+  getRelationshipState,
+  getRelationshipStates,
+  resolveCanMessage,
+  resolveCanSeePresence,
+} from "@/server/services/relationship.service";
+import { toPresenceView } from "@/server/services/presence.service";
 import { encodeCursor, decodeCursor, cursorFilter } from "@/server/lib/cursor-pagination";
 import type { DenialReason } from "@/types/relationship";
 
@@ -89,6 +96,7 @@ export interface ChatListItemView {
     username: string;
     avatarUrl: string | null;
     isOnline: boolean | null;
+    lastSeenAt: string | null;
   };
   lastMessage: {
     text: string | null;
@@ -146,7 +154,9 @@ export async function getUserChatList(
     .filter((id): id is Types.ObjectId => Boolean(id));
 
   const [users, states] = await Promise.all([
-    User.find({ _id: { $in: otherUserIds } }).select("name username avatarUrl isOnline privacy.whoCanMessage").lean(),
+    User.find({ _id: { $in: otherUserIds } })
+      .select("name username avatarUrl isOnline lastSeenAt privacy.whoCanMessage privacy.whoCanSeeLastSeen")
+      .lean(),
     getRelationshipStates(uid, otherUserIds),
   ]);
   const userById = new Map(users.map((u) => [u._id.toString(), u]));
@@ -160,7 +170,6 @@ export async function getUserChatList(
     if (!user) continue;
 
     const state = states.get(key);
-    const isBlocked = Boolean(state && (state.isBlockedByViewer || state.isBlockedByTarget));
     const messagePermission = state
       ? resolveCanMessage(state, user.privacy?.whoCanMessage ?? "friends")
       : { allowed: false };
@@ -178,7 +187,11 @@ export async function getUserChatList(
         name: user.name,
         username: user.username,
         avatarUrl: user.avatarUrl ?? null,
-        isOnline: isBlocked ? null : user.isOnline,
+        // Phase 9: presence only for permitted viewers (resolveCanSeePresence), derived from the heartbeat.
+        ...toPresenceView(
+          user,
+          state ? resolveCanSeePresence(state, user.privacy?.whoCanSeeLastSeen ?? "everyone").allowed : false
+        ),
       },
       lastMessage: chat.lastMessage
         ? {
@@ -209,6 +222,7 @@ export interface ChatMetadata {
     username: string;
     avatarUrl: string | null;
     isOnline: boolean | null;
+    lastSeenAt: string | null;
   };
   canMessage: boolean;
 }
@@ -232,9 +246,10 @@ export async function getChatMetadata(
   const otherId = chat.participantIds.find((p) => !p.equals(uid));
   if (!otherId) return { ok: false, reason: "not_participant" };
 
-  const [user, permission] = await Promise.all([
-    User.findById(otherId).select("name username avatarUrl isOnline"),
+  const [user, permission, state] = await Promise.all([
+    User.findById(otherId).select("name username avatarUrl isOnline lastSeenAt privacy.whoCanSeeLastSeen"),
     canMessage(uid, otherId),
+    getRelationshipState(uid, otherId),
   ]);
   if (!user) return { ok: false, reason: "not_participant" };
 
@@ -247,7 +262,7 @@ export async function getChatMetadata(
         name: user.name,
         username: user.username,
         avatarUrl: user.avatarUrl ?? null,
-        isOnline: permission.allowed ? user.isOnline : null,
+        ...toPresenceView(user, resolveCanSeePresence(state, user.privacy?.whoCanSeeLastSeen ?? "everyone").allowed),
       },
       canMessage: permission.allowed,
     },

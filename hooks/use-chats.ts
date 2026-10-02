@@ -13,5 +13,7 @@ export function useChats() {
     queryFn: ({ pageParam }: { pageParam: string | null }) => api.get<ChatListPage>(buildUrl(pageParam)),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
+    // Phase 9: refreshes online dots (heartbeat presence) without a global presence broadcast.
+    refetchInterval: 60_000,
   });
 }

@@ -15,6 +15,7 @@ import { useSendMessage, useMarkChatRead } from "@/hooks/use-send-message";
 import { useChatRealtime } from "@/hooks/use-chat-realtime";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { MEDIA_KIND_LABELS } from "@/lib/media-config";
+import { formatLastSeen } from "@/lib/presence-config";
 import type { UploadedAssetRef } from "@/types/media";
 import type { ChatListItem, MessageView } from "@/types/api";
 
@@ -169,7 +170,13 @@ export function ChatWindow({ chatId, otherUser, canMessage }: ChatWindowProps) {
           <div>
             <p className="font-medium text-text">{otherUser.name}</p>
             <p className="text-xs text-text-muted">
-              {otherIsTyping ? "typing…" : otherUser.isOnline ? "Online" : `@${otherUser.username}`}
+              {otherIsTyping
+                ? "typing…"
+                : otherUser.isOnline
+                  ? "Online"
+                  : otherUser.lastSeenAt
+                    ? formatLastSeen(otherUser.lastSeenAt)
+                    : `@${otherUser.username}`}
             </p>
           </div>
         </Link>

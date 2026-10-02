@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { getSupabaseClient } from "@/lib/supabase-client";
+import { useRef } from "react";
+import { useRealtimeChannel } from "@/hooks/use-realtime-channel";
 import type { GroupMessageView } from "@/types/api";
 
 interface UseGroupRealtimeOptions {
@@ -23,27 +23,14 @@ export function useGroupRealtime(options: UseGroupRealtimeOptions): void {
   const optionsRef = useRef(options);
   optionsRef.current = options;
 
-  useEffect(() => {
-    const client = getSupabaseClient();
-    if (!client || !options.groupId) return;
-
-    const channel = client.channel(`group:${options.groupId}`);
-    channel
-      .on("broadcast", { event: "message:new" }, ({ payload }) => {
-        optionsRef.current.onNewMessage?.(payload as GroupMessageView);
-      })
-      .on("broadcast", { event: "message:read" }, ({ payload }) => {
-        optionsRef.current.onRead?.((payload as { userId: string }).userId);
-      })
-      .on("broadcast", { event: "typing" }, ({ payload }) => {
-        const p = payload as { userId: string; isTyping: boolean };
-        optionsRef.current.onTyping?.(p.userId, p.isTyping);
-      })
-      .subscribe();
-
-    return () => {
-      client.removeChannel(channel);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [options.groupId]);
+  // Phase 9: a PRIVATE channel, joined only with a server-minted token that
+  // permits this topic (see hooks/use-realtime-channel.ts).
+  useRealtimeChannel(options.groupId ? `group:${options.groupId}` : null, {
+    "message:new": (payload) => optionsRef.current.onNewMessage?.(payload as GroupMessageView),
+    "message:read": (payload) => optionsRef.current.onRead?.((payload as { userId: string }).userId),
+    typing: (payload) => {
+      const p = payload as { userId: string; isTyping: boolean };
+      optionsRef.current.onTyping?.(p.userId, p.isTyping);
+    },
+  });
 }

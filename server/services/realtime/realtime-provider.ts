@@ -1,42 +1,46 @@
-import { createClient } from "@supabase/supabase-js";
-
 export interface RealtimeProvider {
   /** Broadcasts an event to everyone currently subscribed to `channel`. Fire-and-forget from the caller's perspective — MongoDB is the durable record; this is fan-out only. */
   publish(channel: string, event: string, payload: unknown): Promise<void>;
 }
 
+const PUBLISH_TIMEOUT_MS = 5_000;
+
 /**
  * Supabase Realtime (free tier) used purely as a broadcast bus — chosen
  * over a dedicated WebSocket server because Vercel serverless functions
- * can't hold persistent connections (see docs/architecture.md §2). The
- * client subscribes directly to Supabase using the anon key; the server
- * publishes using the service-role key. Content is never written TO
- * Supabase — only "something changed" events, after MongoDB has already
+ * can't hold persistent connections (see docs/architecture.md §2).
+ *
+ * Phase 9: publishes through Supabase's REST broadcast endpoint
+ * (POST /realtime/v1/api/broadcast) to PRIVATE channels — a private
+ * broadcast only reaches private subscribers, and those are gated by the
+ * RLS policy in supabase/realtime-policies.sql plus Beryl-minted tokens
+ * (realtime-token.service.ts). The server key bypasses RLS. One HTTP call
+ * per event, instead of opening a websocket per publish as before.
+ * Content is never stored in Supabase — only fan-out after MongoDB has
  * persisted the real record.
  */
-class SupabaseRealtimeProvider implements RealtimeProvider {
+export class SupabaseRealtimeProvider implements RealtimeProvider {
   async publish(channel: string, event: string, payload: unknown): Promise<void> {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!url || !key) {
       throw new Error("NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set. See .env.example.");
     }
-    const client = createClient(url, key, { realtime: { params: { eventsPerSecond: 10 } } });
-    const ch = client.channel(channel);
-    await new Promise<void>((resolve, reject) => {
-      ch.subscribe((status) => {
-        if (status === "SUBSCRIBED") {
-          ch.send({ type: "broadcast", event, payload })
-            .then(() => {
-              client.removeChannel(ch);
-              resolve();
-            })
-            .catch(reject);
-        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-          reject(new Error(`Supabase channel subscribe failed: ${status}`));
-        }
-      });
+
+    const headers: Record<string, string> = { apikey: key, "Content-Type": "application/json" };
+    // Legacy service_role keys are JWTs and also go in Authorization; new
+    // sb_secret_ keys are sent as the apikey only.
+    if (key.startsWith("eyJ")) headers.Authorization = `Bearer ${key}`;
+
+    const res = await fetch(`${url.replace(/\/$/, "")}/realtime/v1/api/broadcast`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ messages: [{ topic: channel, event, payload, private: true }] }),
+      signal: AbortSignal.timeout(PUBLISH_TIMEOUT_MS),
     });
+    if (!res.ok) {
+      throw new Error(`Supabase broadcast failed with HTTP ${res.status} for ${channel} :: ${event}`);
+    }
   }
 }
 
@@ -83,6 +87,35 @@ export function clearCapturedRealtimeEvents(): void {
   capturedEvents.length = 0;
 }
 
-export const realtimeProvider: RealtimeProvider = isSupabaseConfigured()
-  ? new SupabaseRealtimeProvider()
-  : new ConsoleRealtimeProvider();
+function defaultTransport(): RealtimeProvider {
+  return isSupabaseConfigured() ? new SupabaseRealtimeProvider() : new ConsoleRealtimeProvider();
+}
+
+let transport: RealtimeProvider = defaultTransport();
+
+/**
+ * Phase 9 — what every service publishes through. Realtime is best-effort
+ * fan-out AFTER the write is durable in MongoDB, so a failed publish (e.g.
+ * Supabase unreachable, or misconfigured in production) is logged and
+ * swallowed — it must never turn an already-saved message, read receipt
+ * or typing signal into a failed request.
+ */
+export const realtimeProvider: RealtimeProvider = {
+  async publish(channel: string, event: string, payload: unknown): Promise<void> {
+    try {
+      await transport.publish(channel, event, payload);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error(
+        `[realtime] publish failed for ${channel} :: ${event} — the write itself succeeded.`,
+        err instanceof Error ? err.message : err
+      );
+    }
+  },
+};
+
+/** Test-only: swap the underlying transport (e.g. one that throws). Pass null to restore the default. */
+export function __setRealtimeTransportForTests(next: RealtimeProvider | null): void {
+  if (process.env.NODE_ENV === "production") throw new Error("Not available in production.");
+  transport = next ?? defaultTransport();
+}

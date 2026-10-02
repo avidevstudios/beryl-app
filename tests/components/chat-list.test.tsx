@@ -46,7 +46,7 @@ describe("ChatList", () => {
       items: [
         {
           chatId: "chat-1",
-          otherUser: { userId: "u1", name: "Jamie Fox", username: "jamie", avatarUrl: null, isOnline: true },
+          otherUser: { userId: "u1", name: "Jamie Fox", username: "jamie", avatarUrl: null, isOnline: true, lastSeenAt: null },
           lastMessage: { text: "See you soon", type: "text", senderId: "u1", createdAt: new Date().toISOString(), isMine: false },
           unreadCount: 2,
           canMessage: true,
@@ -69,7 +69,7 @@ describe("ChatList", () => {
       items: [
         {
           chatId: "chat-2",
-          otherUser: { userId: "u2", name: "Alex Rivera", username: "alex", avatarUrl: null, isOnline: false },
+          otherUser: { userId: "u2", name: "Alex Rivera", username: "alex", avatarUrl: null, isOnline: false, lastSeenAt: null },
           lastMessage: { text: "Sounds good", type: "text", senderId: "me", createdAt: new Date().toISOString(), isMine: true },
           unreadCount: 0,
           canMessage: true,

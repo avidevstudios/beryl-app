@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { getSupabaseClient } from "@/lib/supabase-client";
+import { useRef } from "react";
+import { useRealtimeChannel } from "@/hooks/use-realtime-channel";
 import type { MessageView } from "@/types/api";
 
 interface UseChatRealtimeOptions {
@@ -23,27 +23,14 @@ export function useChatRealtime(options: UseChatRealtimeOptions): void {
   const optionsRef = useRef(options);
   optionsRef.current = options;
 
-  useEffect(() => {
-    const client = getSupabaseClient();
-    if (!client || !options.chatId) return;
-
-    const channel = client.channel(`chat:${options.chatId}`);
-    channel
-      .on("broadcast", { event: "message:new" }, ({ payload }) => {
-        optionsRef.current.onNewMessage?.(payload as MessageView);
-      })
-      .on("broadcast", { event: "message:read" }, ({ payload }) => {
-        optionsRef.current.onRead?.((payload as { userId: string }).userId);
-      })
-      .on("broadcast", { event: "typing" }, ({ payload }) => {
-        const p = payload as { userId: string; isTyping: boolean };
-        optionsRef.current.onTyping?.(p.userId, p.isTyping);
-      })
-      .subscribe();
-
-    return () => {
-      client.removeChannel(channel);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [options.chatId]);
+  // Phase 9: a PRIVATE channel, joined only with a server-minted token that
+  // permits this topic (see hooks/use-realtime-channel.ts).
+  useRealtimeChannel(options.chatId ? `chat:${options.chatId}` : null, {
+    "message:new": (payload) => optionsRef.current.onNewMessage?.(payload as MessageView),
+    "message:read": (payload) => optionsRef.current.onRead?.((payload as { userId: string }).userId),
+    typing: (payload) => {
+      const p = payload as { userId: string; isTyping: boolean };
+      optionsRef.current.onTyping?.(p.userId, p.isTyping);
+    },
+  });
 }

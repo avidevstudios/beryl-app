@@ -264,6 +264,36 @@ export async function canSeeLastSeen(
   return deny("last_seen_hidden");
 }
 
+/**
+ * Phase 9 — presence (online dot + last seen) is only ever shown to the
+ * user's friends or chat participants (never strangers, never across a
+ * block), AND only when the target's existing whoCanSeeLastSeen setting
+ * allows it: "nobody" hides it from everyone; "everyone"/"contacts" both
+ * mean "friends and chat participants" here, since presence is never
+ * exposed beyond that circle. Pure, so batch callers (chat list) reuse
+ * the exact same rule.
+ */
+export function resolveCanSeePresence(
+  state: RelationshipState,
+  whoCanSeeLastSeen: "everyone" | "contacts" | "nobody"
+): PermissionResult {
+  if (state.isSelf) return allow();
+  if (state.isBlockedByViewer || state.isBlockedByTarget) return deny("blocked");
+  if (!state.isFriend && !state.hasExistingChat) return deny("last_seen_hidden");
+  if (whoCanSeeLastSeen === "nobody") return deny("last_seen_hidden");
+  return allow();
+}
+
+export async function canSeePresence(
+  viewerId: string | Types.ObjectId,
+  targetId: string | Types.ObjectId
+): Promise<PermissionResult> {
+  const state = await getRelationshipState(viewerId, targetId);
+  await connectToDatabase();
+  const target = await User.findById(toId(targetId)).select("privacy.whoCanSeeLastSeen").lean();
+  return resolveCanSeePresence(state, target?.privacy?.whoCanSeeLastSeen ?? "everyone");
+}
+
 export async function canViewProfile(
   viewerId: string | Types.ObjectId,
   targetId: string | Types.ObjectId

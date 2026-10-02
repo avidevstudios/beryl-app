@@ -2,10 +2,11 @@ import { Types } from "mongoose";
 import { connectToDatabase } from "@/lib/mongodb";
 import { User } from "@/models/User";
 import { ChannelProfile } from "@/models/ChannelProfile";
+import { toPresenceView } from "@/server/services/presence.service";
 import {
   canViewProfile,
-  canSeeLastSeen,
   canMessage,
+  resolveCanSeePresence,
   getRelationshipState,
   resolveCanMessage,
 } from "@/server/services/relationship.service";
@@ -54,13 +55,17 @@ export async function getPersonalProfileView(
     return { ok: false, reason: "blocked" };
   }
 
-  const user = await User.findById(targetUserId).select("name username avatarUrl bio isOnline lastSeenAt privacy.whoCanMessage");
+  const user = await User.findById(targetUserId).select(
+    "name username avatarUrl bio isOnline lastSeenAt privacy.whoCanMessage privacy.whoCanSeeLastSeen"
+  );
   if (!user) return { ok: false, reason: "not_found" };
 
-  const [relationship, lastSeenPermission] = await Promise.all([
-    getRelationshipState(viewerId, targetUserId),
-    canSeeLastSeen(viewerId, targetUserId),
-  ]);
+  const relationship = await getRelationshipState(viewerId, targetUserId);
+  // Phase 9: friends / chat participants only, and only if whoCanSeeLastSeen allows.
+  const presence = toPresenceView(
+    user,
+    resolveCanSeePresence(relationship, user.privacy?.whoCanSeeLastSeen ?? "everyone").allowed
+  );
 
   return {
     ok: true,
@@ -70,8 +75,8 @@ export async function getPersonalProfileView(
       username: user.username,
       avatarUrl: user.avatarUrl ?? null,
       bio: user.bio ?? null,
-      isOnline: lastSeenPermission.allowed ? user.isOnline : null,
-      lastSeenAt: lastSeenPermission.allowed && user.lastSeenAt ? user.lastSeenAt.toISOString() : null,
+      isOnline: presence.isOnline,
+      lastSeenAt: presence.lastSeenAt,
       relationship: {
         isSelf: relationship.isSelf,
         isFollowing: relationship.isFollowingTarget,

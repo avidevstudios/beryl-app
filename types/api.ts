@@ -135,6 +135,8 @@ export interface ChatListItem {
     username: string;
     avatarUrl: string | null;
     isOnline: boolean | null;
+    /** Phase 9 — null when hidden from this viewer. */
+    lastSeenAt: string | null;
   };
   lastMessage: {
     text: string | null;
