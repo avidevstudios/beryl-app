@@ -16,6 +16,13 @@ import {
 import { encodeCursor, decodeCursor, cursorFilter } from "@/server/lib/cursor-pagination";
 import { verifyUploadedAsset } from "@/server/services/media.service";
 import { deliverLatestUnread } from "@/server/services/message-common.service";
+import { publishInboxUpdate } from "@/server/services/realtime/user-topic.service";
+import {
+  createNotifications,
+  createNotification,
+  removeGroupNotifications,
+  removeNotificationsForGroup,
+} from "@/server/services/notification.service";
 import { allowGroup, type GroupPermissionResult, type GroupDenialReason } from "@/types/group";
 import type { MediaRejectionReason, UploadedAssetRef } from "@/types/media";
 
@@ -108,6 +115,10 @@ export async function createGroup(
     { groupId: group._id, userId: creator, role: "admin" },
     ...addable.map((id) => ({ groupId: group._id, userId: id, role: "member" as const })),
   ]);
+
+  // Phase 11: the group appears in everyone's list live; added members get a notification.
+  await publishInboxUpdate([creator, ...addable], { kind: "group", id: group._id.toString(), reason: "added" });
+  await createNotifications(addable, { actorId: creator, type: "group_added", groupId: group._id });
 
   return {
     ok: true,
@@ -291,6 +302,8 @@ export async function addGroupMembers(
       GroupMember.insertMany(addable.map((id) => ({ groupId: gid, userId: id, role: "member" as const }))),
       Group.updateOne({ _id: gid }, { $inc: { memberCount: addable.length } }),
     ]);
+    await publishInboxUpdate(addable, { kind: "group", id: gid.toString(), reason: "added" });
+    await createNotifications(addable, { actorId: acting, type: "group_added", groupId: gid });
   }
 
   return {
@@ -316,6 +329,9 @@ export async function removeGroupMember(
     GroupMember.deleteOne({ groupId: gid, userId: target }),
     Group.updateOne({ _id: gid }, { $inc: { memberCount: -1 } }),
   ]);
+  // Phase 11: the group leaves the removed member's list live, and its added/admin notifications go.
+  await publishInboxUpdate([target], { kind: "group", id: gid.toString(), reason: "removed" });
+  await removeGroupNotifications(gid, [target]);
 
   return allowGroup();
 }
@@ -344,11 +360,14 @@ export async function leaveGroup(
   if (!membership.isMember) return { ok: false, reason: "not_member" };
 
   await GroupMember.deleteOne({ groupId: gid, userId: uid });
+  await publishInboxUpdate([uid], { kind: "group", id: gid.toString(), reason: "removed" });
+  await removeGroupNotifications(gid, [uid]);
 
   const remainingCount = await GroupMember.countDocuments({ groupId: gid });
 
   if (remainingCount === 0) {
     await Promise.all([Group.deleteOne({ _id: gid }), Message.deleteMany({ groupId: gid })]);
+    await removeNotificationsForGroup(gid);
     return { ok: true, groupDeleted: true };
   }
 
@@ -376,7 +395,9 @@ export async function promoteToAdmin(
   if (!permission.allowed) return permission;
 
   await connectToDatabase();
-  await GroupMember.updateOne({ groupId: toId(groupId), userId: toId(targetUserId) }, { $set: { role: "admin" } });
+  const gid = toId(groupId);
+  await GroupMember.updateOne({ groupId: gid, userId: toId(targetUserId) }, { $set: { role: "admin" } });
+  await createNotification({ recipientId: targetUserId, actorId: actingUserId, type: "group_admin", groupId: gid });
   return allowGroup();
 }
 
@@ -401,6 +422,7 @@ export async function demoteAdmin(
   const target = toId(targetUserId);
 
   await GroupMember.updateOne({ groupId: gid, userId: target }, { $set: { role: "member" } });
+  await removeGroupNotifications(gid, [target], ["group_admin"]);
   return allowGroup();
 }
 
@@ -413,11 +435,17 @@ export async function deleteGroup(
 
   await connectToDatabase();
   const gid = toId(groupId);
+  const members = await GroupMember.find({ groupId: gid }).select("userId").lean();
   await Promise.all([
     Group.deleteOne({ _id: gid }),
     GroupMember.deleteMany({ groupId: gid }),
     Message.deleteMany({ groupId: gid }),
   ]);
+  await removeNotificationsForGroup(gid);
+  await publishInboxUpdate(
+    members.map((m) => m.userId),
+    { kind: "group", id: gid.toString(), reason: "removed" }
+  );
   return allowGroup();
 }
 
@@ -484,6 +512,8 @@ export interface GroupListItemView {
     isDeleted: boolean;
   } | null;
   unreadCount: number;
+  /** Phase 11 — the viewer muted this group. */
+  isMuted: boolean;
   updatedAt: string;
 }
 
@@ -501,19 +531,33 @@ export interface GroupListPage {
  */
 export async function getUserGroupList(
   userId: string | Types.ObjectId,
-  options?: { cursor?: string | null; limit?: number }
+  options?: {
+    cursor?: string | null;
+    limit?: number;
+    /** Phase 11 — only groups with unread messages for this user. */
+    onlyUnread?: boolean;
+    /** Phase 11 — case-insensitive group-name filter (already regex-escaped by the caller). */
+    namePattern?: RegExp;
+  }
 ): Promise<GroupListPage> {
   await connectToDatabase();
   const uid = toId(userId);
   const take = clampLimit(options?.limit);
 
-  const memberships = await GroupMember.find({ userId: uid }).select("groupId unreadCount").lean();
+  const memberships = await GroupMember.find({ userId: uid, ...(options?.onlyUnread ? { unreadCount: { $gt: 0 } } : {}) })
+    .select("groupId unreadCount mutedUntil")
+    .lean();
   if (memberships.length === 0) return { items: [], nextCursor: null };
 
   const groupIds = memberships.map((m) => m.groupId);
   const unreadByGroupId = new Map(memberships.map((m) => [m.groupId.toString(), m.unreadCount]));
+  const now = Date.now();
+  const mutedGroupIds = new Set(
+    memberships.filter((m) => m.mutedUntil && m.mutedUntil.getTime() > now).map((m) => m.groupId.toString())
+  );
 
   const filter: Record<string, unknown> = { _id: { $in: groupIds } };
+  if (options?.namePattern) filter.name = options.namePattern;
   if (options?.cursor) {
     const decoded = decodeCursor(options.cursor);
     if (decoded) Object.assign(filter, cursorFilter(decoded, "updatedAt"));
@@ -543,6 +587,7 @@ export async function getUserGroupList(
         }
       : null,
     unreadCount: unreadByGroupId.get(group._id.toString()) ?? 0,
+    isMuted: mutedGroupIds.has(group._id.toString()),
     updatedAt: group.updatedAt.toISOString(),
   }));
 

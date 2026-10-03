@@ -138,6 +138,17 @@ describe("issueRealtimeToken", () => {
     expect(await issueRealtimeToken(member, [topic])).toEqual({ ok: false, reason: "forbidden", denied: [topic] });
   });
 
+  it("grants your own user:{id} topic and denies anyone else's (Phase 11)", async () => {
+    const me = await makeUser();
+    const other = await makeUser();
+    const own = await issueRealtimeToken(me, [`user:${me}`]);
+    expect(own.ok && own.topics).toEqual([`user:${me}`]);
+
+    expect(await issueRealtimeToken(me, [`user:${other}`])).toEqual({ ok: false, reason: "forbidden", denied: [`user:${other}`] });
+    const mixed = await authorizeRealtimeTopics(me, [`user:${me}`, `user:${other}`]);
+    expect(mixed).toEqual({ granted: [`user:${me}`], denied: [`user:${other}`] });
+  });
+
   it("rejects malformed topics and empty / oversized topic lists", async () => {
     const user = await makeUser();
     expect(await issueRealtimeToken(user, [])).toEqual({ ok: false, reason: "invalid_topics" });

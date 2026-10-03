@@ -8,9 +8,12 @@
 -- How it works: Beryl's server mints a short-lived JWT for each signed-in
 -- user (role = authenticated) whose `beryl_topics` claim lists exactly the
 -- channels that user may join right now — e.g. ["chat:6abe…", "group:6abf…"]
--- — after checking membership in MongoDB. Realtime evaluates the policy
--- below when a socket joins a private channel (and again whenever the
--- client sends a refreshed token), with realtime.topic() = the channel name.
+-- — after checking membership in MongoDB. Phase 11 adds "user:{id}" (your
+-- own list updates + notifications), granted only for your own id; the
+-- policy below covers it unchanged, so there is nothing to re-run.
+-- Realtime evaluates the policy below when a socket joins a private channel
+-- (and again whenever the client sends a refreshed token), with
+-- realtime.topic() = the channel name.
 --
 -- Sending: there is deliberately NO insert policy. Browsers can never send
 -- broadcasts on any channel; every event (message:new, message:read, typing)

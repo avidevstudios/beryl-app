@@ -20,6 +20,7 @@ import {
   recordRead,
 } from "@/server/services/message-common.service";
 import { verifyMessageAttachments } from "@/server/services/media.service";
+import { publishInboxUpdate, publishNewMessageToInboxes } from "@/server/services/realtime/user-topic.service";
 import type { NewMessageFields, SendMessageInput } from "@/server/services/message.service";
 import type { MediaKind } from "@/lib/media-config";
 import type { GroupDenialReason } from "@/types/group";
@@ -139,6 +140,8 @@ export async function createGroupMessage(
   const replyTargets = fields.replyTo ? new Map([[fields.replyTo._id.toString(), fields.replyTo]]) : undefined;
   const view: GroupMessageView = { ...toBaseMessageView(message, replyTargets), groupId: gid.toString() };
 
+  // Phase 11: every member's unified list updates live (one batched broadcast).
+  await publishNewMessageToInboxes({ kind: "group", id: gid }, message);
   await realtimeProvider.publish(`group:${gid.toString()}`, "message:new", view);
 
   return view;
@@ -211,6 +214,7 @@ export async function markGroupMessagesRead(
     GroupMember.updateOne({ groupId: gid, userId: viewer }, { $set: { unreadCount: 0, lastReadAt: at } }),
   ]);
 
+  await publishInboxUpdate([viewer], { kind: "group", id: gid.toString(), reason: "read" });
   await realtimeProvider.publish(`group:${gid.toString()}`, "message:read", {
     userId: viewer.toString(),
     at: at.toISOString(),

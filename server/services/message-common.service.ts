@@ -70,13 +70,15 @@ export async function recordRead(filter: FilterQuery<IMessage>, viewer: Types.Ob
  * Updates the chat/group list preview only if it still shows `message`.
  * Previews written before Phase 10 have no messageId, so those are matched
  * on sender + timestamp instead. Not list activity: updatedAt isn't bumped.
+ * Phase 11: returns whether the preview changed, so callers can tell the
+ * members' lists (user:{id} topics).
  */
 export async function updateLastMessageIfShowing(
   conversation: ConversationRef,
   message: Pick<IMessage, "_id" | "senderId" | "createdAt">,
   set: Record<string, unknown>,
   unset: Record<string, ""> = {}
-): Promise<void> {
+): Promise<boolean> {
   const filter = {
     _id: conversation.id,
     $or: [
@@ -92,8 +94,11 @@ export async function updateLastMessageIfShowing(
     ...(Object.keys(set).length > 0 ? { $set: set } : {}),
     ...(Object.keys(unset).length > 0 ? { $unset: unset } : {}),
   };
-  if (conversation.kind === "chat") await Chat.updateOne(filter, update, { timestamps: false });
-  else await Group.updateOne(filter, update, { timestamps: false });
+  const result =
+    conversation.kind === "chat"
+      ? await Chat.updateOne(filter, update, { timestamps: false })
+      : await Group.updateOne(filter, update, { timestamps: false });
+  return result.matchedCount > 0;
 }
 
 /**

@@ -42,7 +42,11 @@ export type NotificationType =
   | "video_comment"
   | "video_like"
   | "call"
-  | "missed_call";
+  | "missed_call"
+  // Phase 11
+  | "group_added"
+  | "group_admin"
+  | "message_reaction";
 
 export interface INotification extends Document {
   _id: Types.ObjectId;
@@ -51,6 +55,13 @@ export interface INotification extends Document {
   type: NotificationType;
   entityId?: Types.ObjectId; // message/status/video/call id, etc.
   entityType?: string;
+  /** Phase 11 — the group (group_added / group_admin / a group reaction) or private chat (a chat reaction) it links to. */
+  groupId?: Types.ObjectId;
+  chatId?: Types.ObjectId;
+  /** Phase 11 — the reaction emoji for message_reaction. */
+  emoji?: string;
+  /** Phase 11 — one row per (recipient, source): see notification.service.ts dedupeKey(). Unique, so concurrent creates upsert into one row. */
+  dedupeKey?: string;
   read: boolean;
   createdAt: Date;
 }
@@ -72,11 +83,18 @@ const notificationSchema = new Schema<INotification>(
         "video_like",
         "call",
         "missed_call",
+        "group_added",
+        "group_admin",
+        "message_reaction",
       ],
       required: true,
     },
     entityId: { type: Schema.Types.ObjectId },
     entityType: { type: String },
+    groupId: { type: Schema.Types.ObjectId, ref: "Group" },
+    chatId: { type: Schema.Types.ObjectId, ref: "Chat" },
+    emoji: { type: String },
+    dedupeKey: { type: String },
     read: { type: Boolean, default: false },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
@@ -84,6 +102,9 @@ const notificationSchema = new Schema<INotification>(
 
 notificationSchema.index({ userId: 1, createdAt: -1 });
 notificationSchema.index({ userId: 1, read: 1 });
+notificationSchema.index({ dedupeKey: 1 }, { unique: true, partialFilterExpression: { dedupeKey: { $exists: true } } });
+// removeNotificationsForMessage: a message deleted for everyone takes its reaction notifications with it.
+notificationSchema.index({ type: 1, entityId: 1 });
 
 export const Notification: Model<INotification> =
   models.Notification || model<INotification>("Notification", notificationSchema);

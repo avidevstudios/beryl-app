@@ -168,6 +168,8 @@ export interface ChatListItem {
   } | null;
   unreadCount: number;
   canMessage: boolean;
+  /** Phase 11 (absent = false). */
+  isMuted?: boolean;
   updatedAt: string;
 }
 
@@ -220,6 +222,8 @@ export interface GroupListItem {
     isDeleted?: boolean;
   } | null;
   unreadCount: number;
+  /** Phase 11 (absent = false). */
+  isMuted?: boolean;
   updatedAt: string;
 }
 
@@ -291,3 +295,63 @@ export type MessageInfo =
 export type ForwardTargetResult =
   | { kind: "chat" | "group"; id: string; ok: true; messageId: string }
   | { kind: "chat" | "group"; id: string; ok: false; reason: string };
+
+// Phase 11 — unified chats list + notifications (mirrors inbox.service.ts / notification.service.ts).
+
+export type InboxFilter = "all" | "unread" | "groups";
+
+export interface InboxItem {
+  kind: "chat" | "group";
+  id: string;
+  name: string;
+  avatarUrl: string | null;
+  isOnline: boolean | null;
+  lastMessage: ChatListItem["lastMessage"];
+  unreadCount: number;
+  isMuted: boolean;
+  canMessage: boolean | null;
+  memberCount: number | null;
+  otherUserId: string | null;
+  updatedAt: string;
+  href: string;
+}
+
+export interface InboxPage {
+  items: InboxItem[];
+  nextCursor: string | null;
+}
+
+/** Payload of inbox:update on user:{id}. */
+export interface InboxUpdate {
+  kind: "chat" | "group";
+  id: string;
+  reason: "message" | "read" | "created" | "added" | "removed" | "updated" | "muted";
+  message?: {
+    messageId: string;
+    senderId: string;
+    senderName: string;
+    conversationName: string;
+    preview: string;
+    muted: boolean;
+  };
+}
+
+export type AppNotificationType = "follow" | "friendship" | "group_added" | "group_admin" | "message_reaction";
+
+export interface AppNotification {
+  notificationId: string;
+  type: AppNotificationType;
+  read: boolean;
+  createdAt: string;
+  actor: { userId: string; name: string; username: string; avatarUrl: string | null } | null;
+  group: { groupId: string; name: string } | null;
+  chatId: string | null;
+  emoji: string | null;
+  href: string | null;
+}
+
+export interface NotificationPage {
+  items: AppNotification[];
+  nextCursor: string | null;
+  unreadCount: number;
+}

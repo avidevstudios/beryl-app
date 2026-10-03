@@ -3,9 +3,9 @@ import { z } from "zod";
 import { connectToDatabase } from "@/lib/mongodb";
 import { Follow } from "@/models/Relationship";
 import { ChannelProfile } from "@/models/ChannelProfile";
-import { Notification } from "@/models/Misc";
 import { getCurrentUserId } from "@/server/lib/session";
 import { canFollow, syncFriendship, getRelationshipState } from "@/server/services/relationship.service";
+import { createNotification, removeFollowNotifications } from "@/server/services/notification.service";
 import { Errors, jsonOk } from "@/server/lib/api-response";
 
 const paramsSchema = z.object({ targetUserId: z.string().length(24) });
@@ -37,8 +37,10 @@ export async function POST(req: NextRequest, { params }: { params: { targetUserI
   await syncFriendship(viewerId, targetUserId);
   const state = await getRelationshipState(viewerId, targetUserId);
 
-  await Notification.create({
-    userId: targetUserId,
+  // Phase 11: "started following you", or "followed you back" once it's mutual. One row per
+  // follower, never across a block; a re-follow inside the cooldown doesn't re-notify. Never throws.
+  await createNotification({
+    recipientId: targetUserId,
     actorId: viewerId,
     type: state.isFriend ? "friendship" : "follow",
   });
@@ -63,6 +65,8 @@ export async function DELETE(req: NextRequest, { params }: { params: { targetUse
       ChannelProfile.updateOne({ userId: viewerId }, { $inc: { followingCount: -1 } }),
     ]);
     await syncFriendship(viewerId, targetUserId);
+    // Phase 11: their "started following you" / "followed you back" no longer holds.
+    await removeFollowNotifications(targetUserId, viewerId);
   }
 
   return jsonOk({ isFollowing: false });

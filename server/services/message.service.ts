@@ -21,6 +21,7 @@ import {
   recordRead,
 } from "@/server/services/message-common.service";
 import { verifyMessageAttachments } from "@/server/services/media.service";
+import { publishInboxUpdate, publishNewMessageToInboxes } from "@/server/services/realtime/user-topic.service";
 import type { MediaKind } from "@/lib/media-config";
 import type { DenialReason } from "@/types/relationship";
 import type { MediaRejectionReason, UploadedAssetRef } from "@/types/media";
@@ -168,6 +169,8 @@ export async function createChatMessage(
   const replyTargets = fields.replyTo ? new Map([[fields.replyTo._id.toString(), fields.replyTo]]) : undefined;
   const view: MessageView = { ...toBaseMessageView(message, replyTargets), chatId: chat._id.toString() };
 
+  // Phase 11: both users' unified lists (and browser notifications) update live.
+  await publishNewMessageToInboxes({ kind: "chat", id: chat._id }, message);
   await realtimeProvider.publish(`chat:${chat._id.toString()}`, "message:new", view);
 
   return view;
@@ -241,6 +244,8 @@ export async function markMessagesRead(
   await markChatRead(chat._id, viewer);
 
   // Reading implies delivery, so clients treat message:read as both.
+  // Phase 11: the reader's unread badge clears in their other tabs too.
+  await publishInboxUpdate([viewer], { kind: "chat", id: chat._id.toString(), reason: "read" });
   await realtimeProvider.publish(`chat:${chat._id.toString()}`, "message:read", {
     userId: viewer.toString(),
     at: at.toISOString(),

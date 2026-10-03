@@ -18,6 +18,12 @@ import {
   type ConversationRef,
 } from "@/server/services/message-common.service";
 import { realtimeProvider } from "@/server/services/realtime/realtime-provider";
+import { conversationUserIds, publishInboxUpdate } from "@/server/services/realtime/user-topic.service";
+import {
+  createNotification,
+  removeNotificationsForMessage,
+  removeReactionNotification,
+} from "@/server/services/notification.service";
 import { rateLimiter } from "@/server/lib/rate-limit";
 import { toBaseMessageView, MAX_MESSAGE_TEXT_LENGTH, type MessageLikeDoc, type ReactionView } from "@/server/lib/message-view";
 import { isMediaKind } from "@/lib/media-config";
@@ -131,6 +137,12 @@ async function toConversationView(scope: Scope, message: LeanMessage): Promise<C
     : { ...base, groupId: scope.conversation.id.toString() };
 }
 
+/** Phase 11 — the list preview changed (edited/deleted last message): refresh everyone's list row. */
+async function publishPreviewChange(conversation: ConversationRef): Promise<void> {
+  const userIds = await conversationUserIds(conversation);
+  await publishInboxUpdate(userIds, { kind: conversation.kind, id: conversation.id.toString(), reason: "updated" });
+}
+
 // ---------------------------------------------------------------------------
 // Edit
 // ---------------------------------------------------------------------------
@@ -176,12 +188,13 @@ export async function editMessage(
   ).lean<LeanMessage>();
   if (!updated) return { ok: false, reason: "message_deleted" };
 
-  await updateLastMessageIfShowing(
+  const previewChanged = await updateLastMessageIfShowing(
     scope.conversation,
     updated,
     trimmed.length > 0 ? { "lastMessage.text": trimmed } : {},
     trimmed.length > 0 ? {} : { "lastMessage.text": "" }
   );
+  if (previewChanged) await publishPreviewChange(scope.conversation);
 
   await realtimeProvider.publish(topicFor(scope.conversation), "message:edited", {
     messageId: updated._id.toString(),
@@ -248,7 +261,14 @@ export async function deleteMessageForEveryone(
     ).lean<LeanMessage>()) ?? (await Message.findById(message._id).lean<LeanMessage>());
   if (!updated) return { ok: false, reason: "not_found" };
 
-  await updateLastMessageIfShowing(scope.conversation, message, { "lastMessage.deleted": true }, { "lastMessage.text": "" });
+  const previewChanged = await updateLastMessageIfShowing(
+    scope.conversation,
+    message,
+    { "lastMessage.deleted": true },
+    { "lastMessage.text": "" }
+  );
+  if (previewChanged) await publishPreviewChange(scope.conversation);
+  await removeNotificationsForMessage(message._id);
 
   await realtimeProvider.publish(topicFor(scope.conversation), "message:deleted", {
     messageId: message._id.toString(),
@@ -312,6 +332,24 @@ export async function toggleReaction(
     messageId: scope.message._id.toString(),
     reactions,
   });
+
+  // Phase 11: tell the author about a reaction on their message (and take it back when it's removed).
+  const author = scope.message.senderId;
+  if (!author.equals(viewer)) {
+    const mine = reactions.find((r) => r.userId === viewer.toString());
+    if (mine) {
+      await createNotification({
+        recipientId: author,
+        actorId: viewer,
+        type: "message_reaction",
+        messageId: scope.message._id,
+        emoji: mine.emoji,
+        ...(scope.kind === "chat" ? { chatId: scope.conversation.id } : { groupId: scope.conversation.id }),
+      });
+    } else {
+      await removeReactionNotification(author, viewer, scope.message._id);
+    }
+  }
 
   return { ok: true, messageId: scope.message._id.toString(), reactions };
 }

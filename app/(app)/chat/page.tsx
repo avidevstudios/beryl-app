@@ -1,10 +1,10 @@
-import { ChatList } from "@/components/chat/chat-list";
+import { Inbox } from "@/components/inbox/inbox";
+import type { InboxFilter } from "@/types/api";
 
-export default function ChatListPage() {
-  return (
-    <div className="mx-auto max-w-lg">
-      <h1 className="px-4 pt-4 text-lg font-semibold text-text">Chats</h1>
-      <ChatList />
-    </div>
-  );
+const FILTERS: InboxFilter[] = ["all", "unread", "groups"];
+
+/** Phase 11 — the unified chats list is the home screen. `?tab=unread|groups` opens a tab (e.g. /groups redirects here). */
+export default function ChatListPage({ searchParams }: { searchParams: { tab?: string } }) {
+  const tab = FILTERS.find((f) => f === searchParams.tab) ?? "all";
+  return <Inbox key={tab} initialFilter={tab} />;
 }

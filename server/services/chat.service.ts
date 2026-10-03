@@ -12,6 +12,7 @@ import {
 import { toPresenceView } from "@/server/services/presence.service";
 import { encodeCursor, decodeCursor, cursorFilter } from "@/server/lib/cursor-pagination";
 import { deliverLatestUnread } from "@/server/services/message-common.service";
+import { publishInboxUpdate } from "@/server/services/realtime/user-topic.service";
 import type { DenialReason } from "@/types/relationship";
 
 const DEFAULT_LIMIT = 20;
@@ -56,11 +57,17 @@ export async function findOrCreateChat(
   const participantsKey = computeParticipantsKey(a, b);
 
   try {
-    const chat = await Chat.findOneAndUpdate(
+    const result = await Chat.findOneAndUpdate(
       { participantsKey },
       { $setOnInsert: { participantIds: [a, b], participantsKey } },
-      { upsert: true, new: true }
+      { upsert: true, new: true, includeResultMetadata: true }
     );
+    const chat = result.value;
+    if (!chat) throw new Error("Chat upsert returned no document.");
+    // Phase 11: a brand-new chat appears in both users' lists live.
+    if (!result.lastErrorObject?.updatedExisting) {
+      await publishInboxUpdate([a, b], { kind: "chat", id: chat._id.toString(), reason: "created" });
+    }
     return { ok: true, chatId: chat._id.toString() };
   } catch (err) {
     // A concurrent call can win the upsert race and insert first — MongoDB's
@@ -110,6 +117,8 @@ export interface ChatListItemView {
   } | null;
   unreadCount: number;
   canMessage: boolean;
+  /** Phase 11 — the viewer muted this chat (unread still counts; no notifications). */
+  isMuted: boolean;
   updatedAt: string;
 }
 
@@ -132,13 +141,23 @@ export interface ChatListPage {
  */
 export async function getUserChatList(
   userId: string | Types.ObjectId,
-  options?: { cursor?: string | null; limit?: number }
+  options?: {
+    cursor?: string | null;
+    limit?: number;
+    /** Phase 11 (unified list "Unread" tab) — only chats with unread messages for this user. */
+    onlyUnread?: boolean;
+    /** Phase 11 (list search) — only chats with one of these users. */
+    withUserIds?: Types.ObjectId[];
+  }
 ): Promise<ChatListPage> {
   await connectToDatabase();
   const uid = toId(userId);
   const take = clampLimit(options?.limit);
 
-  const filter: Record<string, unknown> = { participantIds: uid };
+  const filter: Record<string, unknown> = options?.withUserIds
+    ? { $and: [{ participantIds: uid }, { participantIds: { $in: options.withUserIds } }] }
+    : { participantIds: uid };
+  if (options?.onlyUnread) filter[`unreadCounts.${uid.toString()}`] = { $gt: 0 };
   if (options?.cursor) {
     const decoded = decodeCursor(options.cursor);
     if (decoded) Object.assign(filter, cursorFilter(decoded, "updatedAt"));
@@ -208,6 +227,7 @@ export async function getUserChatList(
         : null,
       unreadCount: unreadCounts?.[uid.toString()] ?? 0,
       canMessage: messagePermission.allowed,
+      isMuted: (chat.mutedBy ?? []).some((m) => m.equals(uid)),
       updatedAt: chat.updatedAt.toISOString(),
     });
   }

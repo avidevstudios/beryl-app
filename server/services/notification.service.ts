@@ -1,0 +1,376 @@
+import { Types, type FilterQuery } from "mongoose";
+import { connectToDatabase } from "@/lib/mongodb";
+import { Notification, type INotification } from "@/models/Misc";
+import { Block } from "@/models/Relationship";
+import { User } from "@/models/User";
+import { Group, GroupMember } from "@/models/Group";
+import { Chat } from "@/models/Chat";
+import { getRelationshipStates } from "@/server/services/relationship.service";
+import { realtimeProvider } from "@/server/services/realtime/realtime-provider";
+import { userTopic } from "@/server/services/realtime/user-topic.service";
+import { encodeCursor, decodeCursor, cursorFilter } from "@/server/lib/cursor-pagination";
+import { rateLimiter } from "@/server/lib/rate-limit";
+
+/**
+ * Phase 11 — in-app notifications. Created by the services where the
+ * thing happens (follow route, group.service, message-actions.service),
+ * delivered live on user:{userId} as notification:new, and listed from
+ * MongoDB. Never for ordinary messages (those reach the user through the
+ * unified list instead).
+ *
+ * Blocks: nothing is created between users who block each other (either
+ * direction), and anything created earlier from someone now blocked is
+ * filtered out of every read — the list, the unread count and mark-read.
+ */
+
+export const APP_NOTIFICATION_TYPES = ["follow", "friendship", "group_added", "group_admin", "message_reaction"] as const;
+export type AppNotificationType = (typeof APP_NOTIFICATION_TYPES)[number];
+
+export const NOTIFICATION_READ_RATE_LIMIT = { limit: 120, windowSeconds: 60 };
+export const NOTIFICATION_READ_ALL_RATE_LIMIT = { limit: 20, windowSeconds: 60 };
+
+const DEFAULT_LIMIT = 20;
+const MAX_LIMIT = 50;
+
+function toId(id: string | Types.ObjectId): Types.ObjectId {
+  return typeof id === "string" ? new Types.ObjectId(id) : id;
+}
+
+export interface NotificationView {
+  notificationId: string;
+  type: AppNotificationType;
+  read: boolean;
+  createdAt: string;
+  actor: { userId: string; name: string; username: string; avatarUrl: string | null } | null;
+  group: { groupId: string; name: string } | null;
+  chatId: string | null;
+  emoji: string | null;
+  /** Where clicking it goes — null if the target no longer exists. */
+  href: string | null;
+}
+
+export interface CreateNotificationInput {
+  recipientId: string | Types.ObjectId;
+  actorId: string | Types.ObjectId;
+  type: AppNotificationType;
+  groupId?: Types.ObjectId;
+  chatId?: Types.ObjectId;
+  /** message_reaction: the reacted-to message. */
+  messageId?: Types.ObjectId;
+  emoji?: string;
+}
+
+/**
+ * One row per (recipient, source), enforced by a unique index on
+ * dedupeKey: a re-follow, follow→friendship, re-add or changed reaction
+ * updates that row instead of piling up, and concurrent requests upsert
+ * into the same row instead of racing a delete + insert.
+ */
+function dedupeKey(recipient: Types.ObjectId, actor: Types.ObjectId, input: Omit<CreateNotificationInput, "recipientId">): string {
+  switch (input.type) {
+    case "follow":
+    case "friendship":
+      return `follow:${recipient}:${actor}`;
+    case "group_added":
+    case "group_admin":
+      return `${input.type}:${recipient}:${input.groupId?.toString() ?? ""}`;
+    case "message_reaction":
+      return `reaction:${recipient}:${actor}:${input.messageId?.toString() ?? ""}`;
+  }
+}
+
+/**
+ * Anti-spam: per actor + source (dedupeKey), only the first notification
+ * in each window comes back unread and is pushed live. Repeats inside the
+ * window (reaction off/on, unfollow/follow, remove/re-add) still keep the
+ * row accurate — re-created or updated — but quietly: no new unread, no
+ * push, no desktop popup. Uses the shared fixed-window rate limiter.
+ */
+export const NOTIFICATION_COOLDOWN_SECONDS = 10 * 60;
+
+async function firstInCooldown(actor: Types.ObjectId, key: string): Promise<boolean> {
+  const result = await rateLimiter.consume(`notify:${actor}:${key}`, 1, NOTIFICATION_COOLDOWN_SECONDS);
+  return result.allowed;
+}
+
+/** Notifications are a side effect: a failure is logged and never fails the action that caused it. */
+async function safely(what: string, fn: () => Promise<void>): Promise<void> {
+  try {
+    await fn();
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.error(`[notifications] ${what} failed — the action itself succeeded.`, err instanceof Error ? err.message : err);
+  }
+}
+
+function isDuplicateKeyError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const e = err as { code?: number; writeErrors?: { code?: number }[] };
+  return e.code === 11000 || Boolean(e.writeErrors?.some((w) => w.code === 11000));
+}
+
+/** Creates (or refreshes) a notification and pushes it live. No-op for yourself or across a block. Never throws. */
+export async function createNotification(input: CreateNotificationInput): Promise<void> {
+  const { recipientId, ...rest } = input;
+  await createNotifications([recipientId], rest);
+}
+
+/**
+ * Many recipients, same event (e.g. several people added to a group): one
+ * block lookup, one bulk upsert, one batched broadcast. Never throws.
+ */
+export async function createNotifications(
+  recipientIds: (string | Types.ObjectId)[],
+  input: Omit<CreateNotificationInput, "recipientId">
+): Promise<void> {
+  await safely(`creating ${input.type}`, async () => {
+    await connectToDatabase();
+    const actor = toId(input.actorId);
+    const unique = Array.from(new Map(recipientIds.map((id) => toId(id)).map((id) => [id.toString(), id])).values());
+    const candidates = unique.filter((id) => !id.equals(actor));
+    if (candidates.length === 0) return;
+
+    const states = await getRelationshipStates(actor, candidates);
+    const recipients = candidates.filter((id) => {
+      const state = states.get(id.toString());
+      return state && !state.isBlockedByViewer && !state.isBlockedByTarget;
+    });
+    if (recipients.length === 0) return;
+
+    const entries = await Promise.all(
+      recipients.map(async (recipient) => {
+        const key = dedupeKey(recipient, actor, input);
+        return { recipient, key, fresh: await firstInCooldown(actor, key) };
+      })
+    );
+
+    const now = new Date();
+    const fields = {
+      actorId: actor,
+      type: input.type,
+      ...(input.groupId ? { groupId: input.groupId } : {}),
+      ...(input.chatId ? { chatId: input.chatId } : {}),
+      ...(input.messageId ? { entityId: input.messageId, entityType: "message" } : {}),
+      ...(input.emoji ? { emoji: input.emoji } : {}),
+    };
+    const ops = entries.map(({ recipient, key, fresh }) => ({
+      updateOne: {
+        filter: { dedupeKey: key },
+        update: fresh
+          ? { $set: { ...fields, userId: recipient, dedupeKey: key, read: false, createdAt: now } }
+          : { $set: { ...fields, userId: recipient, dedupeKey: key }, $setOnInsert: { read: true, createdAt: now } },
+        upsert: true,
+        timestamps: false,
+      },
+    }));
+    try {
+      await Notification.bulkWrite(ops, { ordered: false });
+    } catch (err) {
+      // Two concurrent upserts of a new key: one inserts, the other hits the unique index — retrying updates that row.
+      if (!isDuplicateKeyError(err)) throw err;
+      await Notification.bulkWrite(ops, { ordered: false });
+    }
+
+    const freshKeys = entries.filter((e) => e.fresh).map((e) => e.key);
+    if (freshKeys.length === 0) return;
+    const rows = await Notification.find({ dedupeKey: { $in: freshKeys } }).lean<LeanNotification[]>();
+    const views = await toViews(rows);
+    const messages = await Promise.all(
+      rows.map(async (row, i) => {
+        // `muted` lets the client skip a desktop notification for a reaction inside a muted chat/group.
+        const muted = await isConversationMutedFor(row.userId, input);
+        return { channel: userTopic(row.userId), event: "notification:new", payload: { ...views[i], muted } };
+      })
+    );
+    await realtimeProvider.publishMany(messages);
+  });
+}
+
+async function isConversationMutedFor(recipient: Types.ObjectId, input: Omit<CreateNotificationInput, "recipientId">): Promise<boolean> {
+  if (input.type !== "message_reaction") return false;
+  if (input.chatId) return Boolean(await Chat.exists({ _id: input.chatId, mutedBy: recipient }));
+  if (input.groupId) {
+    return Boolean(await GroupMember.exists({ groupId: input.groupId, userId: recipient, mutedUntil: { $gt: new Date() } }));
+  }
+  return false;
+}
+
+/** A reaction was removed: its notification goes too. Never throws. */
+export async function removeReactionNotification(
+  recipientId: string | Types.ObjectId,
+  actorId: string | Types.ObjectId,
+  messageId: Types.ObjectId
+): Promise<void> {
+  await safely("removing a reaction notification", async () => {
+    await connectToDatabase();
+    await Notification.deleteMany({ userId: toId(recipientId), actorId: toId(actorId), type: "message_reaction", entityId: messageId });
+  });
+}
+
+/** An unfollow: the follower's follow/friendship notification to the person they unfollowed goes. Never throws. */
+export async function removeFollowNotifications(
+  recipientId: string | Types.ObjectId,
+  actorId: string | Types.ObjectId
+): Promise<void> {
+  await safely("removing follow notifications", async () => {
+    await connectToDatabase();
+    await Notification.deleteMany({ userId: toId(recipientId), actorId: toId(actorId), type: { $in: ["follow", "friendship"] } });
+  });
+}
+
+/**
+ * Group notifications that no longer hold: group_added / group_admin for
+ * members who left or were removed, group_admin for a demoted admin.
+ * Never throws.
+ */
+export async function removeGroupNotifications(
+  groupId: Types.ObjectId,
+  userIds: (string | Types.ObjectId)[],
+  types: ("group_added" | "group_admin")[] = ["group_added", "group_admin"]
+): Promise<void> {
+  await safely("removing group notifications", async () => {
+    await connectToDatabase();
+    await Notification.deleteMany({ groupId, userId: { $in: userIds.map((id) => toId(id)) }, type: { $in: types } });
+  });
+}
+
+/** A deleted group takes every notification pointing at it (added, admin, reactions). Never throws. */
+export async function removeNotificationsForGroup(groupId: Types.ObjectId): Promise<void> {
+  await safely("removing a deleted group's notifications", async () => {
+    await connectToDatabase();
+    await Notification.deleteMany({ groupId });
+  });
+}
+
+type LeanNotification = Pick<INotification, "_id" | "userId" | "type" | "read" | "createdAt" | "actorId" | "groupId" | "chatId" | "emoji">;
+
+async function blockedUserIds(userId: Types.ObjectId): Promise<Types.ObjectId[]> {
+  const blocks = await Block.find({ $or: [{ blockerId: userId }, { blockedId: userId }] }).select("blockerId blockedId").lean();
+  return blocks.map((b) => (b.blockerId.equals(userId) ? b.blockedId : b.blockerId));
+}
+
+async function visibleFilter(userId: Types.ObjectId): Promise<FilterQuery<INotification>> {
+  const blocked = await blockedUserIds(userId);
+  return { userId, type: { $in: APP_NOTIFICATION_TYPES }, ...(blocked.length > 0 ? { actorId: { $nin: blocked } } : {}) };
+}
+
+async function toViews(rows: LeanNotification[]): Promise<NotificationView[]> {
+  const actorIds = rows.map((r) => r.actorId).filter((id): id is Types.ObjectId => Boolean(id));
+  const groupIds = rows.map((r) => r.groupId).filter((id): id is Types.ObjectId => Boolean(id));
+  const [actors, groups] = await Promise.all([
+    actorIds.length > 0 ? User.find({ _id: { $in: actorIds } }).select("name username avatarUrl").lean() : [],
+    groupIds.length > 0 ? Group.find({ _id: { $in: groupIds } }).select("name").lean() : [],
+  ]);
+  const actorById = new Map(actors.map((u) => [u._id.toString(), u]));
+  const groupById = new Map(groups.map((g) => [g._id.toString(), g]));
+
+  return rows.map((row) => {
+    const actor = row.actorId ? actorById.get(row.actorId.toString()) : undefined;
+    const group = row.groupId ? groupById.get(row.groupId.toString()) : undefined;
+    const type = row.type as AppNotificationType;
+    let href: string | null = null;
+    if (type === "follow" || type === "friendship") href = actor ? `/u/${actor._id.toString()}` : null;
+    else if (type === "group_added" || type === "group_admin") href = group ? `/groups/${group._id.toString()}` : null;
+    else if (row.chatId) href = `/chat/${row.chatId.toString()}`;
+    else if (row.groupId) href = group ? `/groups/${group._id.toString()}` : null;
+
+    return {
+      notificationId: row._id.toString(),
+      type,
+      read: row.read,
+      createdAt: row.createdAt.toISOString(),
+      actor: actor
+        ? { userId: actor._id.toString(), name: actor.name, username: actor.username, avatarUrl: actor.avatarUrl ?? null }
+        : null,
+      group: group ? { groupId: group._id.toString(), name: group.name } : null,
+      chatId: row.chatId?.toString() ?? null,
+      emoji: row.emoji ?? null,
+      href,
+    };
+  });
+}
+
+export interface NotificationPage {
+  items: NotificationView[];
+  nextCursor: string | null;
+  unreadCount: number;
+}
+
+export async function listNotifications(
+  userId: string | Types.ObjectId,
+  options?: { cursor?: string | null; limit?: number }
+): Promise<NotificationPage> {
+  await connectToDatabase();
+  const uid = toId(userId);
+  const take = Math.min(Math.max(options?.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
+  const visible = await visibleFilter(uid);
+
+  const filter: FilterQuery<INotification> = { ...visible };
+  if (options?.cursor) {
+    const decoded = decodeCursor(options.cursor);
+    if (decoded) Object.assign(filter, cursorFilter(decoded));
+  }
+
+  const [rows, unreadCount] = await Promise.all([
+    Notification.find(filter).sort({ createdAt: -1, _id: -1 }).limit(take + 1).lean<LeanNotification[]>(),
+    Notification.countDocuments({ ...visible, read: false }),
+  ]);
+  const hasMore = rows.length > take;
+  const page = hasMore ? rows.slice(0, take) : rows;
+  const last = page[page.length - 1];
+
+  return {
+    items: await toViews(page),
+    nextCursor: hasMore && last ? encodeCursor(last.createdAt, last._id) : null,
+    unreadCount,
+  };
+}
+
+export async function getUnreadNotificationCount(userId: string | Types.ObjectId): Promise<number> {
+  await connectToDatabase();
+  const uid = toId(userId);
+  return Notification.countDocuments({ ...(await visibleFilter(uid)), read: false });
+}
+
+export type MarkNotificationResult = { ok: true } | { ok: false; reason: "not_found" } | { ok: false; reason: "rate_limited"; resetAt: Date };
+
+/** Only the recipient can mark their own notification. */
+export async function markNotificationRead(
+  userId: string | Types.ObjectId,
+  notificationId: string
+): Promise<MarkNotificationResult> {
+  await connectToDatabase();
+  const uid = toId(userId);
+  const limit = await rateLimiter.consume(`notifications-read:${uid}`, NOTIFICATION_READ_RATE_LIMIT.limit, NOTIFICATION_READ_RATE_LIMIT.windowSeconds);
+  if (!limit.allowed) return { ok: false, reason: "rate_limited", resetAt: limit.resetAt };
+  if (!Types.ObjectId.isValid(notificationId)) return { ok: false, reason: "not_found" };
+
+  const result = await Notification.updateOne(
+    { ...(await visibleFilter(uid)), _id: new Types.ObjectId(notificationId) },
+    { $set: { read: true } }
+  );
+  return result.matchedCount === 0 ? { ok: false, reason: "not_found" } : { ok: true };
+}
+
+export async function markAllNotificationsRead(
+  userId: string | Types.ObjectId
+): Promise<{ ok: true } | { ok: false; reason: "rate_limited"; resetAt: Date }> {
+  await connectToDatabase();
+  const uid = toId(userId);
+  const limit = await rateLimiter.consume(
+    `notifications-read-all:${uid}`,
+    NOTIFICATION_READ_ALL_RATE_LIMIT.limit,
+    NOTIFICATION_READ_ALL_RATE_LIMIT.windowSeconds
+  );
+  if (!limit.allowed) return { ok: false, reason: "rate_limited", resetAt: limit.resetAt };
+  await Notification.updateMany({ userId: uid, read: false }, { $set: { read: true } });
+  return { ok: true };
+}
+
+/** A message deleted for everyone takes its reaction notifications with it. */
+export async function removeNotificationsForMessage(messageId: Types.ObjectId): Promise<void> {
+  await safely("removing a deleted message's notifications", async () => {
+    await connectToDatabase();
+    await Notification.deleteMany({ type: "message_reaction", entityId: messageId });
+  });
+}

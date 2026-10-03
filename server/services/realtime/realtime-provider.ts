@@ -1,9 +1,19 @@
+export interface RealtimeMessage {
+  channel: string;
+  event: string;
+  payload: unknown;
+}
+
 export interface RealtimeProvider {
   /** Broadcasts an event to everyone currently subscribed to `channel`. Fire-and-forget from the caller's perspective — MongoDB is the durable record; this is fan-out only. */
   publish(channel: string, event: string, payload: unknown): Promise<void>;
+  /** Phase 11 — many events (e.g. one per group member's user:{id} topic) in as few requests as possible. Optional: callers fall back to publish(). */
+  publishMany?(messages: RealtimeMessage[]): Promise<void>;
 }
 
 const PUBLISH_TIMEOUT_MS = 5_000;
+/** Messages per REST broadcast request. */
+const PUBLISH_BATCH_SIZE = 100;
 
 /**
  * Supabase Realtime (free tier) used purely as a broadcast bus — chosen
@@ -21,6 +31,18 @@ const PUBLISH_TIMEOUT_MS = 5_000;
  */
 export class SupabaseRealtimeProvider implements RealtimeProvider {
   async publish(channel: string, event: string, payload: unknown): Promise<void> {
+    await this.publishMany([{ channel, event, payload }]);
+  }
+
+  /** The REST endpoint takes a list of messages, so a fan-out to many topics is one request per PUBLISH_BATCH_SIZE. */
+  async publishMany(messages: RealtimeMessage[]): Promise<void> {
+    for (let i = 0; i < messages.length; i += PUBLISH_BATCH_SIZE) {
+      await this.send(messages.slice(i, i + PUBLISH_BATCH_SIZE));
+    }
+  }
+
+  private async send(batch: RealtimeMessage[]): Promise<void> {
+    if (batch.length === 0) return;
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!url || !key) {
@@ -35,11 +57,15 @@ export class SupabaseRealtimeProvider implements RealtimeProvider {
     const res = await fetch(`${url.replace(/\/$/, "")}/realtime/v1/api/broadcast`, {
       method: "POST",
       headers,
-      body: JSON.stringify({ messages: [{ topic: channel, event, payload, private: true }] }),
+      body: JSON.stringify({
+        messages: batch.map(({ channel, event, payload }) => ({ topic: channel, event, payload, private: true })),
+      }),
       signal: AbortSignal.timeout(PUBLISH_TIMEOUT_MS),
     });
     if (!res.ok) {
-      throw new Error(`Supabase broadcast failed with HTTP ${res.status} for ${channel} :: ${event}`);
+      const first = batch[0]!;
+      const what = batch.length === 1 ? `${first.channel} :: ${first.event}` : `${batch.length} events (first ${first.channel} :: ${first.event})`;
+      throw new Error(`Supabase broadcast failed with HTTP ${res.status} for ${what}`);
     }
   }
 }
@@ -83,6 +109,14 @@ export function getLastCapturedRealtimeEvent(): CapturedEvent | undefined {
   return capturedEvents[capturedEvents.length - 1];
 }
 
+/** Test/dev-only — every captured event, oldest first (e.g. to find the user:{id} fan-out among chat events). */
+export function getCapturedRealtimeEvents(): CapturedEvent[] {
+  if (isSupabaseConfigured()) {
+    throw new Error("getCapturedRealtimeEvents is only available with the dev ConsoleRealtimeProvider.");
+  }
+  return [...capturedEvents];
+}
+
 export function clearCapturedRealtimeEvents(): void {
   capturedEvents.length = 0;
 }
@@ -100,7 +134,7 @@ let transport: RealtimeProvider = defaultTransport();
  * swallowed — it must never turn an already-saved message, read receipt
  * or typing signal into a failed request.
  */
-export const realtimeProvider: RealtimeProvider = {
+export const realtimeProvider: Required<RealtimeProvider> = {
   async publish(channel: string, event: string, payload: unknown): Promise<void> {
     try {
       await transport.publish(channel, event, payload);
@@ -108,6 +142,19 @@ export const realtimeProvider: RealtimeProvider = {
       // eslint-disable-next-line no-console
       console.error(
         `[realtime] publish failed for ${channel} :: ${event} — the write itself succeeded.`,
+        err instanceof Error ? err.message : err
+      );
+    }
+  },
+  async publishMany(messages: RealtimeMessage[]): Promise<void> {
+    if (messages.length === 0) return;
+    try {
+      if (transport.publishMany) await transport.publishMany(messages);
+      else for (const m of messages) await transport.publish(m.channel, m.event, m.payload);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error(
+        `[realtime] batch publish of ${messages.length} events failed — the write itself succeeded.`,
         err instanceof Error ? err.message : err
       );
     }

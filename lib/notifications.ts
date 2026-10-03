@@ -1,0 +1,147 @@
+// Phase 11 — client-side notification helpers: wording, relative time, and
+// browser (desktop) notification rules. Pure / browser-guarded so they're
+// easy to test.
+
+import { isMediaKind, MEDIA_KIND_LABELS } from "@/lib/media-config";
+import type { AppNotification, InboxItem } from "@/types/api";
+
+/** "Ann" + "started following you" — the actor name is rendered bold. */
+export function describeNotification(n: AppNotification): { actorName: string; action: string } {
+  const actorName = n.actor?.name ?? "Someone";
+  const groupName = n.group?.name ?? "a group";
+  switch (n.type) {
+    case "follow":
+      return { actorName, action: "started following you" };
+    case "friendship":
+      return { actorName, action: "followed you back — you're now friends" };
+    case "group_added":
+      return { actorName, action: `added you to ${groupName}` };
+    case "group_admin":
+      return { actorName, action: `made you an admin of ${groupName}` };
+    case "message_reaction":
+      return {
+        actorName,
+        action: [`reacted${n.emoji ? ` ${n.emoji}` : ""} to your message`, n.group ? `in ${n.group.name}` : null]
+          .filter(Boolean)
+          .join(" "),
+      };
+  }
+}
+
+export function formatRelativeTime(iso: string, now: number = Date.now()): string {
+  const seconds = Math.max(0, Math.round((now - Date.parse(iso)) / 1000));
+  if (seconds < 60) return "just now";
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/** The list row's preview line (the same wording as the old chat/group list items, plus deleted). */
+export function inboxPreview(item: Pick<InboxItem, "kind" | "lastMessage">): string {
+  const m = item.lastMessage;
+  if (!m) return "No messages yet";
+  if (m.isDeleted) return m.isMine ? "🚫 You deleted this message" : "🚫 This message was deleted";
+  const prefix = m.isMine ? "You: " : "";
+  const fallback = isMediaKind(m.type) ? MEDIA_KIND_LABELS[m.type] : "[Message]";
+  return `${prefix}${m.text ?? fallback}`;
+}
+
+// ---------------------------------------------------------------------------
+// Browser notifications
+// ---------------------------------------------------------------------------
+
+const PREF_KEY = "beryl:desktop-notifications";
+const PROMPT_DISMISSED_KEY = "beryl:desktop-notifications-prompt-dismissed";
+
+export type DesktopPermission = "granted" | "denied" | "default" | "unsupported";
+
+export function desktopPermission(): DesktopPermission {
+  if (typeof window === "undefined" || !("Notification" in window)) return "unsupported";
+  return window.Notification.permission;
+}
+
+function readStorage(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Private mode / blocked storage: the preference just won't persist.
+  }
+}
+
+/** The user's opt-in (per browser). Off unless they turned it on. */
+export function desktopNotificationsEnabled(): boolean {
+  return typeof window !== "undefined" && readStorage(PREF_KEY) === "on";
+}
+
+export function setDesktopNotificationsEnabled(enabled: boolean): void {
+  writeStorage(PREF_KEY, enabled ? "on" : "off");
+}
+
+export function desktopPromptDismissed(): boolean {
+  return typeof window !== "undefined" && readStorage(PROMPT_DISMISSED_KEY) === "1";
+}
+
+export function dismissDesktopPrompt(): void {
+  writeStorage(PROMPT_DISMISSED_KEY, "1");
+}
+
+/**
+ * Asks for permission — only ever call this from a click (a settings
+ * toggle or the one-time prompt), never on page load. Turns the
+ * preference on when granted.
+ */
+export async function enableDesktopNotifications(): Promise<DesktopPermission> {
+  if (desktopPermission() === "unsupported") return "unsupported";
+  const result = await window.Notification.requestPermission();
+  setDesktopNotificationsEnabled(result === "granted");
+  return result;
+}
+
+export interface DesktopNotificationContext {
+  tabHidden: boolean;
+  enabled: boolean;
+  permission: DesktopPermission;
+  /** The conversation is muted by this user. */
+  muted: boolean;
+  /** The user caused it themselves (e.g. their own message from another tab). */
+  isOwn: boolean;
+}
+
+/** Only when the tab is hidden, the user opted in and granted permission, and it isn't muted or their own. */
+export function shouldShowDesktopNotification(ctx: DesktopNotificationContext): boolean {
+  return ctx.tabHidden && ctx.enabled && ctx.permission === "granted" && !ctx.muted && !ctx.isOwn;
+}
+
+/** Shows one; clicking it focuses this tab and navigates to `href`. `tag` collapses repeats (e.g. per chat). */
+export function showDesktopNotification(
+  options: { title: string; body: string; tag: string; href: string | null; icon?: string | null },
+  navigate: (href: string) => void
+): void {
+  if (desktopPermission() !== "granted") return;
+  try {
+    const n = new window.Notification(options.title, {
+      body: options.body,
+      tag: options.tag,
+      ...(options.icon ? { icon: options.icon } : {}),
+    });
+    n.onclick = () => {
+      window.focus();
+      if (options.href) navigate(options.href);
+      n.close();
+    };
+  } catch {
+    // Some browsers (e.g. Android Chrome) only allow notifications from a service worker — deferred to Phase 16.
+  }
+}

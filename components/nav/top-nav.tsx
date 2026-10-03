@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { MessageCircle, Users, Search, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import { Avatar } from "@/components/ui/avatar";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { api } from "@/lib/api-client";
@@ -35,12 +36,13 @@ export function TopNav() {
         <Link href="/chat" className="rounded p-2 hover:bg-surface-elevated" aria-label="Chats">
           <MessageCircle className="h-5 w-5 text-text" />
         </Link>
-        <Link href="/groups" className="rounded p-2 hover:bg-surface-elevated" aria-label="Groups">
+        <Link href="/chat?tab=groups" className="rounded p-2 hover:bg-surface-elevated" aria-label="Groups">
           <Users className="h-5 w-5 text-text" />
         </Link>
         <Link href="/search" className="rounded p-2 hover:bg-surface-elevated" aria-label="Search">
           <Search className="h-5 w-5 text-text" />
         </Link>
+        <NotificationBell />
         <ThemeToggle />
         {data?.user && (
           // Phase 8: your own profile page holds phone/channel setup.

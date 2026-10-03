@@ -30,7 +30,8 @@ import { getRelationshipState } from "@/server/services/relationship.service";
 export const TOKEN_TTL_SECONDS = 5 * 60;
 export const TOKEN_RATE_LIMIT = { limit: 60, windowSeconds: 10 * 60 };
 export const MAX_TOPICS_PER_TOKEN = 20;
-export const REALTIME_TOPIC_REGEX = /^(chat|group):([0-9a-f]{24})$/;
+/** chat:{id} / group:{id} (Phase 9) and user:{id} — your own inbox/notification feed (Phase 11). */
+export const REALTIME_TOPIC_REGEX = /^(chat|group|user):([0-9a-f]{24})$/;
 
 type SigningKey = { alg: "ES256"; key: KeyLike | Uint8Array; kid?: string } | { alg: "HS256"; key: Uint8Array };
 
@@ -101,7 +102,10 @@ function toId(id: string | Types.ObjectId): Types.ObjectId {
 async function canJoinTopic(userId: Types.ObjectId, topic: string): Promise<boolean> {
   const match = REALTIME_TOPIC_REGEX.exec(topic);
   if (!match) return false;
-  const [, kind, id] = match as unknown as [string, "chat" | "group", string];
+  const [, kind, id] = match as unknown as [string, "chat" | "group" | "user", string];
+
+  // Phase 11: a user topic carries that user's list updates and notifications — only they may join it.
+  if (kind === "user") return id === userId.toString();
 
   if (kind === "group") {
     return (await getGroupMembership(id, userId)).isMember;

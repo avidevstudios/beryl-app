@@ -2,7 +2,10 @@
 
 Beryl uses Supabase Realtime **only as a broadcast bus**: MongoDB stores everything, and the server
 publishes `message:new`, `message:read`, `typing`, … to **private** channels named `chat:{id}` and
-`group:{id}`. Supabase can't see Beryl's users or memberships, so:
+`group:{id}`, plus (Phase 11) one per-user channel `user:{id}` carrying that user's list updates
+(`inbox:update`, `inbox:typing`) and notifications (`notification:new`) — the token service grants it
+only for your own id. The RLS policy below covers all three unchanged. Supabase can't see Beryl's
+users or memberships, so:
 
 1. The browser asks `POST /api/realtime/token` for the topics it wants.
 2. `server/services/realtime/realtime-token.service.ts` checks each topic against MongoDB and signs a

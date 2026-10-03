@@ -3,6 +3,8 @@ import { z } from "zod";
 import { getCurrentUserId } from "@/server/lib/session";
 import { getChatIfParticipant } from "@/server/services/chat.service";
 import { publishTyping } from "@/server/services/message.service";
+import { publishInboxTyping } from "@/server/services/realtime/user-topic.service";
+import { getRelationshipState } from "@/server/services/relationship.service";
 import { typingSchema } from "@/validators/chat";
 import { Errors, jsonOk } from "@/server/lib/api-response";
 
@@ -28,6 +30,14 @@ export async function POST(req: NextRequest, { params }: { params: { chatId: str
   if (!chat) return Errors.forbidden("not_participant");
 
   await publishTyping(chat._id, userId, parsedBody.data.isTyping);
+  // Phase 11: "typing…" in the other person's unified list — never across a block.
+  const otherId = chat.participantIds.find((p) => p.toString() !== userId);
+  if (otherId) {
+    const state = await getRelationshipState(userId, otherId);
+    if (!state.isBlockedByViewer && !state.isBlockedByTarget) {
+      await publishInboxTyping(otherId, chat._id, parsedBody.data.isTyping);
+    }
+  }
 
   return jsonOk({ sent: true });
 }
