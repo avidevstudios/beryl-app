@@ -18,6 +18,10 @@ export function describeNotification(n: AppNotification): { actorName: string; a
       return { actorName, action: `added you to ${groupName}` };
     case "group_admin":
       return { actorName, action: `made you an admin of ${groupName}` };
+    case "group_join_request":
+      return { actorName, action: `requested to join ${groupName}` };
+    case "group_join_approved":
+      return { actorName, action: `approved your request to join ${groupName}` };
     case "message_reaction":
       return {
         actorName,

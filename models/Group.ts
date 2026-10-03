@@ -99,3 +99,71 @@ groupMemberSchema.index({ userId: 1 });
 
 export const GroupMember: Model<IGroupMember> =
   models.GroupMember || model<IGroupMember>("GroupMember", groupMemberSchema);
+
+/**
+ * Phase 12 — a group's invite link. One per group (unique groupId): reset
+ * replaces the row, revoke deletes it. Only a SHA-256 hash of the random
+ * token is stored, so a database leak doesn't hand out working links — and
+ * the link itself is shown only when it's created or reset.
+ */
+export interface IGroupInvite extends Document {
+  _id: Types.ObjectId;
+  groupId: Types.ObjectId;
+  tokenHash: string;
+  createdBy: Types.ObjectId;
+  /** null = never expires. */
+  expiresAt: Date | null;
+  /** null = unlimited. */
+  maxUses: number | null;
+  useCount: number;
+  createdAt: Date;
+}
+
+const groupInviteSchema = new Schema<IGroupInvite>(
+  {
+    groupId: { type: Schema.Types.ObjectId, ref: "Group", required: true },
+    tokenHash: { type: String, required: true },
+    createdBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    expiresAt: { type: Date, default: null },
+    maxUses: { type: Number, default: null },
+    useCount: { type: Number, default: 0 },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } }
+);
+
+groupInviteSchema.index({ groupId: 1 }, { unique: true });
+groupInviteSchema.index({ tokenHash: 1 }, { unique: true });
+
+export const GroupInvite: Model<IGroupInvite> =
+  models.GroupInvite || model<IGroupInvite>("GroupInvite", groupInviteSchema);
+
+/**
+ * Phase 12 — a pending request to join a group that has approveNewMembers
+ * on: someone who used the invite link ("link"), or someone a non-admin
+ * member tried to add ("member_add", with invitedBy). Only pending requests
+ * are stored — approve, decline and cancel delete the row — so the unique
+ * (groupId, userId) index means one pending request per user per group.
+ */
+export interface IGroupJoinRequest extends Document {
+  _id: Types.ObjectId;
+  groupId: Types.ObjectId;
+  userId: Types.ObjectId;
+  via: "link" | "member_add";
+  invitedBy?: Types.ObjectId;
+  createdAt: Date;
+}
+
+const groupJoinRequestSchema = new Schema<IGroupJoinRequest>(
+  {
+    groupId: { type: Schema.Types.ObjectId, ref: "Group", required: true },
+    userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    via: { type: String, enum: ["link", "member_add"], required: true },
+    invitedBy: { type: Schema.Types.ObjectId, ref: "User" },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } }
+);
+
+groupJoinRequestSchema.index({ groupId: 1, userId: 1 }, { unique: true });
+
+export const GroupJoinRequest: Model<IGroupJoinRequest> =
+  models.GroupJoinRequest || model<IGroupJoinRequest>("GroupJoinRequest", groupJoinRequestSchema);

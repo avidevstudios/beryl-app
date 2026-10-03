@@ -8,6 +8,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { PhoneVerificationForm } from "@/components/onboarding/phone-verification-form";
 import { ChannelSetupForm } from "@/components/onboarding/channel-setup-form";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { nextPathFromLocation } from "@/lib/safe-next";
 
 type Step = "phone" | "channel" | "done";
 
@@ -88,7 +89,7 @@ export function OnboardingFlow() {
     <OnboardingCard title="You're all set" subtitle="You can add a phone number or a channel any time from your profile.">
       <div className="flex flex-col items-center gap-4">
         <CheckCircle2 className="h-12 w-12 text-primary" />
-        <Button className="w-full" onClick={() => router.push("/chat")}>
+        <Button className="w-full" onClick={() => router.push(nextPathFromLocation() ?? "/chat")}>
           Start chatting
         </Button>
       </div>

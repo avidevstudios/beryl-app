@@ -10,6 +10,7 @@ import { useRequestOtp, useVerifyOtp, useCompleteProfile } from "@/hooks/use-aut
 import { useUsernameAvailability } from "@/hooks/use-username-availability";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { ApiError } from "@/lib/api-client";
+import { nextPathFromLocation } from "@/lib/safe-next";
 
 type Step = "email" | "code" | "profile";
 
@@ -48,7 +49,8 @@ export default function LoginPage() {
       if (result.newUser) {
         setStep("profile");
       } else {
-        router.push("/chat");
+        // Phase 12: back to where sign-in was required (e.g. an invite link).
+        router.push(nextPathFromLocation() ?? "/chat");
       }
     } catch (err) {
       setFormError(err instanceof ApiError ? err.message : "Verification failed.");
@@ -61,7 +63,8 @@ export default function LoginPage() {
     try {
       await completeProfile.mutateAsync({ name, username });
       // Phase 8: optional phone verification + channel setup.
-      router.push("/onboarding");
+      const next = nextPathFromLocation();
+      router.push(next ? `/onboarding?next=${encodeURIComponent(next)}` : "/onboarding");
     } catch (err) {
       setFormError(err instanceof ApiError ? err.message : "Couldn't create your account.");
     }

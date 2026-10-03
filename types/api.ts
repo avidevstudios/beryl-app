@@ -336,7 +336,14 @@ export interface InboxUpdate {
   };
 }
 
-export type AppNotificationType = "follow" | "friendship" | "group_added" | "group_admin" | "message_reaction";
+export type AppNotificationType =
+  | "follow"
+  | "friendship"
+  | "group_added"
+  | "group_admin"
+  | "message_reaction"
+  | "group_join_request"
+  | "group_join_approved";
 
 export interface AppNotification {
   notificationId: string;
@@ -354,4 +361,37 @@ export interface NotificationPage {
   items: AppNotification[];
   nextCursor: string | null;
   unreadCount: number;
+}
+
+// Phase 12 — invite links and join requests (mirrors server/services/group-invite.service.ts).
+
+export type InviteExpiry = "1d" | "7d" | "never";
+
+export interface GroupInviteStatus {
+  state: "none" | "active" | "expired" | "used_up";
+  expiresAt: string | null;
+  maxUses: number | null;
+  useCount: number;
+  createdAt: string | null;
+  canCreate: boolean;
+  canManage: boolean;
+}
+
+export interface GroupInvitePreview {
+  groupId: string;
+  name: string;
+  avatarUrl: string | null;
+  memberCount: number;
+  approvalRequired: boolean;
+  viewerStatus: "member" | "pending" | "none";
+}
+
+export interface GroupJoinRequest {
+  userId: string;
+  name: string;
+  username: string;
+  avatarUrl: string | null;
+  via: "link" | "member_add";
+  invitedBy: { userId: string; name: string } | null;
+  createdAt: string;
 }

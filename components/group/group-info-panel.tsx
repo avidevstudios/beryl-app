@@ -11,6 +11,8 @@ import { GroupMemberListItem } from "@/components/group/group-member-list-item";
 import { GroupDetailsForm } from "@/components/group/group-details-form";
 import { GroupSettingsForm } from "@/components/group/group-settings-form";
 import { AddGroupMembers } from "@/components/group/add-group-members";
+import { GroupInviteLink } from "@/components/group/group-invite-link";
+import { GroupJoinRequests } from "@/components/group/group-join-requests";
 import { useGroupInfo, useGroupMembers } from "@/hooks/use-groups";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import {
@@ -136,6 +138,10 @@ export function GroupInfoPanel({ groupId }: GroupInfoPanelProps) {
         )}
         <p className="text-sm text-text-muted">{info.memberCount} members</p>
       </div>
+
+      {/* Phase 12 — invite link (anyone who may add members; reset/revoke are admin-only) and pending requests (admins). */}
+      {(info.canAddMembers || isAdmin) && <GroupInviteLink groupId={groupId} onError={setActionError} />}
+      {isAdmin && <GroupJoinRequests groupId={groupId} onError={setActionError} />}
 
       <div className="mt-6">
         <div className="mb-2 flex items-center justify-between px-3">

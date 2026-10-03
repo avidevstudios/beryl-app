@@ -74,7 +74,9 @@ export function GroupSettingsForm({ permissions, onSave, isSaving }: GroupSettin
       <label className="flex items-center justify-between gap-3 text-sm text-text">
         <span>
           Approve new members
-          <span className="block text-xs text-text-muted">Saved now; the approval flow arrives in a later phase.</span>
+          <span className="block text-xs text-text-muted">
+            People joining by link, or added by a non-admin, wait for an admin to approve them.
+          </span>
         </span>
         <input
           type="checkbox"

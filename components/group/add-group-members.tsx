@@ -36,11 +36,14 @@ export function AddGroupMembers({ groupId, currentUserId, existingMemberIds, onD
   const handleAdd = () => {
     addMutation.mutate(Array.from(selected), {
       onSuccess: (result) => {
-        if (result.rejectedMemberIds.length > 0) {
-          onError(
-            `${result.rejectedMemberIds.length} ${result.rejectedMemberIds.length === 1 ? "person" : "people"} couldn't be added.`
-          );
-        }
+        const requested = result.requestedMemberIds?.length ?? 0;
+        const rejected = result.rejectedMemberIds.length;
+        const notes = [
+          // Phase 12: "approve new members" is on and the adder isn't an admin.
+          requested > 0 ? `${requested} ${requested === 1 ? "person was" : "people were"} sent to the admins for approval.` : null,
+          rejected > 0 ? `${rejected} ${rejected === 1 ? "person" : "people"} couldn't be added.` : null,
+        ].filter(Boolean);
+        if (notes.length > 0) onError(notes.join(" "));
         setSelected(new Set());
         onDone();
       },

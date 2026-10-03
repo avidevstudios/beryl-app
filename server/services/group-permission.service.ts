@@ -214,3 +214,19 @@ export async function canDeleteGroup(
   if (!membership.isCreator) return denyGroup("insufficient_role");
   return allowGroup();
 }
+
+/**
+ * Phase 12 — membership moderation: resetting/revoking the invite link and
+ * reviewing join requests. Admins only, whatever whoCanAddMembers says
+ * (creating a link when none is active follows canAddGroupMembers).
+ */
+export async function canModerateGroupMembers(
+  groupId: string | Types.ObjectId,
+  userId: string | Types.ObjectId
+): Promise<GroupPermissionResult> {
+  const membership = await getGroupMembership(groupId, userId);
+  const notMember = requireMembership(membership);
+  if (notMember) return notMember;
+  if (membership.role !== "admin") return denyGroup("insufficient_role");
+  return allowGroup();
+}

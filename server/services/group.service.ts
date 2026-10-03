@@ -23,6 +23,11 @@ import {
   removeGroupNotifications,
   removeNotificationsForGroup,
 } from "@/server/services/notification.service";
+import {
+  requestApprovalForMembers,
+  clearJoinRequests,
+  removeGroupInviteData,
+} from "@/server/services/group-invite.service";
 import { allowGroup, type GroupPermissionResult, type GroupDenialReason } from "@/types/group";
 import type { MediaRejectionReason, UploadedAssetRef } from "@/types/media";
 
@@ -263,6 +268,8 @@ export async function updateGroupAvatar(
 export interface AddMembersOk {
   ok: true;
   addedMemberIds: string[];
+  /** Phase 12 — sent for admin approval instead of added (approveNewMembers on, non-admin adder). */
+  requestedMemberIds: string[];
   rejectedMemberIds: (BlockRejection | { userId: string; reason: "already_member" })[];
 }
 export type AddGroupMembersResult = AddMembersOk | { ok: false; reason: GroupDenialReason };
@@ -297,6 +304,20 @@ export async function addGroupMembers(
 
   const { addable, rejected: blockedRejections } = await filterOutBlockedCandidates(acting, newCandidates);
 
+  // Phase 12: with "approve new members" on, a non-admin's adds become join requests; an admin's go straight in.
+  const [group, membership] = await Promise.all([
+    Group.findById(gid).select("permissions.approveNewMembers").lean(),
+    getGroupMembership(gid, acting),
+  ]);
+  if (group?.permissions.approveNewMembers && membership.role !== "admin") {
+    return {
+      ok: true,
+      addedMemberIds: [],
+      requestedMemberIds: await requestApprovalForMembers(gid, acting, addable),
+      rejectedMemberIds: [...alreadyMemberRejections, ...blockedRejections],
+    };
+  }
+
   if (addable.length > 0) {
     await Promise.all([
       GroupMember.insertMany(addable.map((id) => ({ groupId: gid, userId: id, role: "member" as const }))),
@@ -304,11 +325,13 @@ export async function addGroupMembers(
     ]);
     await publishInboxUpdate(addable, { kind: "group", id: gid.toString(), reason: "added" });
     await createNotifications(addable, { actorId: acting, type: "group_added", groupId: gid });
+    await clearJoinRequests(gid, addable);
   }
 
   return {
     ok: true,
     addedMemberIds: addable.map((id) => id.toString()),
+    requestedMemberIds: [],
     rejectedMemberIds: [...alreadyMemberRejections, ...blockedRejections],
   };
 }
@@ -368,6 +391,7 @@ export async function leaveGroup(
   if (remainingCount === 0) {
     await Promise.all([Group.deleteOne({ _id: gid }), Message.deleteMany({ groupId: gid })]);
     await removeNotificationsForGroup(gid);
+    await removeGroupInviteData(gid);
     return { ok: true, groupDeleted: true };
   }
 
@@ -422,7 +446,7 @@ export async function demoteAdmin(
   const target = toId(targetUserId);
 
   await GroupMember.updateOne({ groupId: gid, userId: target }, { $set: { role: "member" } });
-  await removeGroupNotifications(gid, [target], ["group_admin"]);
+  await removeGroupNotifications(gid, [target], ["group_admin", "group_join_request"]);
   return allowGroup();
 }
 
@@ -442,6 +466,7 @@ export async function deleteGroup(
     Message.deleteMany({ groupId: gid }),
   ]);
   await removeNotificationsForGroup(gid);
+  await removeGroupInviteData(gid);
   await publishInboxUpdate(
     members.map((m) => m.userId),
     { kind: "group", id: gid.toString(), reason: "removed" }

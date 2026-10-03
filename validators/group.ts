@@ -38,3 +38,15 @@ export const sendGroupMessageSchema = sendMessageSchema;
 export const groupTypingSchema = z.object({
   isTyping: z.boolean(),
 });
+
+// Phase 12 — invite links and join requests.
+
+export const createInviteSchema = z.object({
+  expiresIn: z.enum(["1d", "7d", "never"]),
+  maxUses: z.number().int().min(1, "Max uses must be at least 1.").max(1000).nullable(),
+});
+
+/** 32 random bytes, base64url. A malformed token gets the same generic answer as an unknown one. */
+export const inviteTokenParamsSchema = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) });
+
+export const joinRequestParamsSchema = z.object({ groupId: objectId, userId: objectId });

@@ -34,5 +34,9 @@ export async function POST(req: NextRequest, { params }: { params: { groupId: st
   const result = await addGroupMembers(parsedParams.data.groupId, userId, parsedBody.data.memberIds);
   if (!result.ok) return Errors.forbidden(result.reason);
 
-  return jsonOk({ addedMemberIds: result.addedMemberIds, rejectedMemberIds: result.rejectedMemberIds });
+  return jsonOk({
+    addedMemberIds: result.addedMemberIds,
+    requestedMemberIds: result.requestedMemberIds,
+    rejectedMemberIds: result.rejectedMemberIds,
+  });
 }

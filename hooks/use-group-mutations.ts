@@ -52,13 +52,18 @@ export function useAddGroupMembers(groupId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (memberIds: string[]) =>
-      api.post<{ addedMemberIds: string[]; rejectedMemberIds: { userId: string; reason: string }[] }>(
+      api.post<{
+        addedMemberIds: string[];
+        requestedMemberIds?: string[];
+        rejectedMemberIds: { userId: string; reason: string }[];
+      }>(
         `/api/groups/${groupId}/members`,
         { memberIds }
       ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["group-members", groupId] });
       queryClient.invalidateQueries({ queryKey: ["group-info", groupId] });
+      queryClient.invalidateQueries({ queryKey: ["group-join-requests", groupId] });
     },
   });
 }

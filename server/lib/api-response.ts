@@ -64,3 +64,21 @@ export function messageActionDenied(result: { reason: string; resetAt?: Date }) 
   if (known) return jsonError(known.status, known.message, result.reason);
   return Errors.forbidden(result.reason);
 }
+
+const GROUP_JOIN_ERRORS: Record<string, { status: number; message: string }> = {
+  invalid_link: { status: 404, message: "This invite link is invalid or has expired." },
+  already_member: { status: 409, message: "You're already a member of this group." },
+  group_full: { status: 409, message: "This group is full." },
+  not_found: { status: 404, message: "Join request not found." },
+  blocked: { status: 403, message: "You can't approve this request." },
+  insufficient_role: { status: 403, message: "Only admins can do that." },
+  not_member: { status: 403, message: "You're not a member of this group." },
+};
+
+/** Phase 12 — a refused invite-link or join-request action. The reason goes in `code`; the message is user-presentable. */
+export function groupJoinDenied(result: { reason: string; resetAt?: Date }) {
+  if (result.reason === "rate_limited" && result.resetAt) return Errors.rateLimited(result.resetAt);
+  const known = GROUP_JOIN_ERRORS[result.reason];
+  if (known) return jsonError(known.status, known.message, result.reason);
+  return Errors.forbidden(result.reason);
+}

@@ -23,7 +23,16 @@ import { rateLimiter } from "@/server/lib/rate-limit";
  * filtered out of every read — the list, the unread count and mark-read.
  */
 
-export const APP_NOTIFICATION_TYPES = ["follow", "friendship", "group_added", "group_admin", "message_reaction"] as const;
+export const APP_NOTIFICATION_TYPES = [
+  "follow",
+  "friendship",
+  "group_added",
+  "group_admin",
+  "message_reaction",
+  // Phase 12 — join approvals: admins get group_join_request (actor = the requester), the requester gets group_join_approved.
+  "group_join_request",
+  "group_join_approved",
+] as const;
 export type AppNotificationType = (typeof APP_NOTIFICATION_TYPES)[number];
 
 export const NOTIFICATION_READ_RATE_LIMIT = { limit: 120, windowSeconds: 60 };
@@ -76,6 +85,10 @@ function dedupeKey(recipient: Types.ObjectId, actor: Types.ObjectId, input: Omit
       return `${input.type}:${recipient}:${input.groupId?.toString() ?? ""}`;
     case "message_reaction":
       return `reaction:${recipient}:${actor}:${input.messageId?.toString() ?? ""}`;
+    case "group_join_request":
+      return `join_request:${recipient}:${input.groupId?.toString() ?? ""}:${actor}`;
+    case "group_join_approved":
+      return `join_approved:${recipient}:${input.groupId?.toString() ?? ""}`;
   }
 }
 
@@ -218,15 +231,17 @@ export async function removeFollowNotifications(
   });
 }
 
+type GroupNotificationType = "group_added" | "group_admin" | "group_join_request" | "group_join_approved";
+
 /**
- * Group notifications that no longer hold: group_added / group_admin for
- * members who left or were removed, group_admin for a demoted admin.
- * Never throws.
+ * Group notifications that no longer hold for these users: by default all
+ * of them (members who left or were removed); a demoted admin passes
+ * group_admin + group_join_request. Never throws.
  */
 export async function removeGroupNotifications(
   groupId: Types.ObjectId,
   userIds: (string | Types.ObjectId)[],
-  types: ("group_added" | "group_admin")[] = ["group_added", "group_admin"]
+  types: GroupNotificationType[] = ["group_added", "group_admin", "group_join_request", "group_join_approved"]
 ): Promise<void> {
   await safely("removing group notifications", async () => {
     await connectToDatabase();
@@ -234,7 +249,19 @@ export async function removeGroupNotifications(
   });
 }
 
-/** A deleted group takes every notification pointing at it (added, admin, reactions). Never throws. */
+/** Phase 12 — a join request was approved, declined or cancelled: every admin's "X requested to join" row goes. Never throws. */
+export async function removeJoinRequestNotifications(groupId: Types.ObjectId, requesterIds: (string | Types.ObjectId)[]): Promise<void> {
+  await safely("removing join request notifications", async () => {
+    await connectToDatabase();
+    await Notification.deleteMany({
+      groupId,
+      type: "group_join_request",
+      actorId: { $in: requesterIds.map((id) => toId(id)) },
+    });
+  });
+}
+
+/** A deleted group takes every notification pointing at it (added, admin, reactions, join requests). Never throws. */
 export async function removeNotificationsForGroup(groupId: Types.ObjectId): Promise<void> {
   await safely("removing a deleted group's notifications", async () => {
     await connectToDatabase();
@@ -270,7 +297,11 @@ async function toViews(rows: LeanNotification[]): Promise<NotificationView[]> {
     const type = row.type as AppNotificationType;
     let href: string | null = null;
     if (type === "follow" || type === "friendship") href = actor ? `/u/${actor._id.toString()}` : null;
-    else if (type === "group_added" || type === "group_admin") href = group ? `/groups/${group._id.toString()}` : null;
+    else if (type === "group_added" || type === "group_admin" || type === "group_join_approved") {
+      href = group ? `/groups/${group._id.toString()}` : null;
+    }
+    // Pending requests are reviewed in group info.
+    else if (type === "group_join_request") href = group ? `/groups/${group._id.toString()}/info` : null;
     else if (row.chatId) href = `/chat/${row.chatId.toString()}`;
     else if (row.groupId) href = group ? `/groups/${group._id.toString()}` : null;
 

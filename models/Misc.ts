@@ -46,7 +46,10 @@ export type NotificationType =
   // Phase 11
   | "group_added"
   | "group_admin"
-  | "message_reaction";
+  | "message_reaction"
+  // Phase 12
+  | "group_join_request"
+  | "group_join_approved";
 
 export interface INotification extends Document {
   _id: Types.ObjectId;
@@ -86,6 +89,8 @@ const notificationSchema = new Schema<INotification>(
         "group_added",
         "group_admin",
         "message_reaction",
+        "group_join_request",
+        "group_join_approved",
       ],
       required: true,
     },
