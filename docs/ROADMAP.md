@@ -14,17 +14,18 @@ Read this (and `docs/design/`) before starting any phase.
 | 8 | Discovery & onboarding (optional phone verification with dev SMS console fallback, channel setup, Follow / Following / Friends / Blocked profile states, Message only when `canMessage` allows) + group management UI (add members, edit name/description, admin-only group settings, inline error feedback) | `9982f24` |
 | 9 | Realtime security + presence: private `chat:{id}` / `group:{id}` channels gated by server-minted ES256 tokens (MongoDB membership checks) and an RLS policy, public access off; REST broadcast publishing; channel join retry with backoff; presence heartbeat writing `isOnline` / `lastSeenAt`. Setup: `docs/realtime-setup.md` | `f77966a` |
 | 10 | Message actions for chats and groups: reply (quotes, jump to original), edit (own text/captions, 15 min, "(edited)"), delete for me / for everyone (own within 1 h; group admins any), forward (up to 5 targets, attachments copied server-side, "Forwarded"), one-emoji reactions with who-reacted, copy, message info (delivered/read times; group readers), sending → sent → delivered → read ticks with live `message:edited/deleted/reaction/delivered` events; rate-limited edits, reactions and forwards | `4d210e8` |
+| 11 | Unified chats list (chats + groups in one list; All / Unread / Chats / Groups / Muted tabs; live previews, unread counts and "typing…") and mute for chats and groups, fed by a private per-user realtime topic `user:{id}`; in-app notifications (new follower, follow back, added to a group, made admin, reaction to your message) with a bell, a notifications page, mark read / mark all read, block filtering, one row per source (unique `dedupeKey`, atomic upserts), a per-actor 10-minute cooldown against toggle spam, cleanup when the source goes away, batched fan-out; opt-in in-tab browser notifications (hidden tab only, never for muted). Handoff: `docs/notifications.md` | `46832d4` |
 
 ## Planned
 
 | Phase | Scope |
 |---|---|
-| 11 | Unified chats list + notifications |
-| 12 | Group extras: invite links, join approvals, group calls |
+| 12 | Group invite links + join approvals |
+| 12b | Calling: make 1:1 voice/video calls work end to end, then group calls |
 | 13 | Channels/status media + comments |
 | 14 | Privacy, devices, settings, themes |
 | 15 | UI redesign to match `docs/design/` |
-| 16 | Hardening: Next.js/deps upgrade + `npm audit`, ESLint config, missing `docs/deployment.md` and seed scripts, non-atomic message writes, before deploy: generate a fresh ES256 realtime signing key (the current one was shown in a local session) and import/rotate it per `docs/realtime-setup.md`, remove Atlas `0.0.0.0/0` network access, rotate the Atlas DB password |
+| 16 | Hardening: Next.js/deps upgrade + `npm audit`, ESLint config, missing `docs/deployment.md` and seed scripts, non-atomic message writes, before deploy: generate a fresh ES256 realtime signing key (the current one was shown in a local session) and import/rotate it per `docs/realtime-setup.md`, remove Atlas `0.0.0.0/0` network access, rotate the Atlas DB password; Web Push + a service worker so notifications arrive when no Beryl tab is open (Phase 11 only does in-tab browser notifications); notifications: retention/TTL (e.g. drop read rows after N days, cap per user) and a `{groupId}` index for group-delete cleanup; remaining notification cleanup gaps — a member's reaction notifications in a group they left, the reverse "you're now friends" row after an unfollow, rows from deleted accounts; decide whether an admin auto-promoted when the last admin leaves gets a `group_admin` notification |
 
 ## Known issues
 
@@ -33,6 +34,5 @@ Read this (and `docs/design/`) before starting any phase.
 - **"Delete for me" doesn't update your own list preview,** and isn't synced to your other open tabs/devices until they reload.
 - **"Delete for everyone" doesn't remove media from Cloudinary** (forwarded copies share the asset URL) — the stored message loses its references, but the file stays on the CDN.
 - **No edit history** — only the latest text and an "(edited)" label are kept.
-- **Delivered ticks from the chat/group list lag:** a message counts as delivered when the recipient's list loads it, and the lists only refresh periodically (chats every 60 s, groups on navigation). → Phase 11 (live `user:{id}` topic).
 - **Jumping to a quoted message only works if it's loaded;** otherwise the user is told to scroll up.
 - **Cloudinary free plan blocks PDF/ZIP delivery by default.** Enable "Allow delivery of PDF and ZIP files" in Cloudinary Settings → Security for file attachments to open.
