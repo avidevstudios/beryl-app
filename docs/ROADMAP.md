@@ -15,12 +15,12 @@ Read this (and `docs/design/`) before starting any phase.
 | 9 | Realtime security + presence: private `chat:{id}` / `group:{id}` channels gated by server-minted ES256 tokens (MongoDB membership checks) and an RLS policy, public access off; REST broadcast publishing; channel join retry with backoff; presence heartbeat writing `isOnline` / `lastSeenAt`. Setup: `docs/realtime-setup.md` | `f77966a` |
 | 10 | Message actions for chats and groups: reply (quotes, jump to original), edit (own text/captions, 15 min, "(edited)"), delete for me / for everyone (own within 1 h; group admins any), forward (up to 5 targets, attachments copied server-side, "Forwarded"), one-emoji reactions with who-reacted, copy, message info (delivered/read times; group readers), sending → sent → delivered → read ticks with live `message:edited/deleted/reaction/delivered` events; rate-limited edits, reactions and forwards | `4d210e8` |
 | 11 | Unified chats list (chats + groups in one list; All / Unread / Chats / Groups / Muted tabs; live previews, unread counts and "typing…") and mute for chats and groups, fed by a private per-user realtime topic `user:{id}`; in-app notifications (new follower, follow back, added to a group, made admin, reaction to your message) with a bell, a notifications page, mark read / mark all read, block filtering, one row per source (unique `dedupeKey`, atomic upserts), a per-actor 10-minute cooldown against toggle spam, cleanup when the source goes away, batched fan-out; opt-in in-tab browser notifications (hidden tab only, never for muted). Handoff: `docs/notifications.md` | `46832d4` |
+| 12 | Group invite links + join approvals: one link per group (random token, only a SHA-256 hash stored, shown once on create/reset; optional 1-day/7-day expiry and max uses; atomic use counting; one generic error for bad links; admins reset/revoke), `/join/[token]` preview (name, photo, member count only) with sign-in return; with "approve new members" on, link joins and non-admin adds become pending requests that admins approve/decline (cap and blocks re-checked) and requesters can cancel; join-request/approved notifications with cleanup; rate-limited link creation, previews and joins | `6d9b97b` |
 
 ## Planned
 
 | Phase | Scope |
 |---|---|
-| 12 | Group invite links + join approvals |
 | 12b | Calling: make 1:1 voice/video calls work end to end, then group calls |
 | 13 | Channels/status media + comments |
 | 14 | Privacy, devices, settings, themes |
@@ -30,9 +30,11 @@ Read this (and `docs/design/`) before starting any phase.
 ## Known issues
 
 - **No real SMS provider.** Phone verification prints codes to the server console in development and fails in production until a provider is wired into `server/services/sms/sms-provider.ts`.
-- **"Approve new members" is only a stored setting.** The approval flow arrives with Phase 12.
 - **"Delete for me" doesn't update your own list preview,** and isn't synced to your other open tabs/devices until they reload.
 - **"Delete for everyone" doesn't remove media from Cloudinary** (forwarded copies share the asset URL) — the stored message loses its references, but the file stays on the CDN.
 - **No edit history** — only the latest text and an "(edited)" label are kept.
 - **Jumping to a quoted message only works if it's loaded;** otherwise the user is told to scroll up.
+- **Invite links are shown only once.** Only a hash is stored, so after leaving group info the link can't be copied again — reset it for a new one. Changing expiry/max uses also means resetting.
+- **Join requests:** pending requests never expire, and an admin's list shows at most 200; admins promoted after a request was made don't get its notification; the requests list doesn't update live (the bell does); every request uses one link use, even if later declined; the block check at join covers only the link's creator, not every member; someone added by a non-admin isn't told while pending and can't cancel.
+- **`addGroupMembers` checks the member cap non-atomically** (link joins and approvals reserve a seat atomically).
 - **Cloudinary free plan blocks PDF/ZIP delivery by default.** Enable "Allow delivery of PDF and ZIP files" in Cloudinary Settings → Security for file attachments to open.

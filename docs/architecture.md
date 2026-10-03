@@ -52,6 +52,14 @@ there is exactly one place that decides if a message is allowed.
 
 ## 2. Calling architecture
 
+> **Status: not built yet.** This section is the intended design. No calling code exists today:
+> the chat header's phone/video icons are placeholders, there is no signaling code, no
+> `RTCPeerConnection`, and the `Call` model is unused. 1:1 voice/video calls are being built in
+> **Phase 12b**; group calls come after. Since Phase 9, browsers can't broadcast on Beryl's
+> private realtime channels, so Phase 12b relays signaling through the server (an authenticated
+> API route that publishes to the other participant's private topic) instead of browser-to-browser
+> Supabase broadcast.
+
 **Media**: real WebRTC `RTCPeerConnection`, browser-native, free,
 no vendor.
 
@@ -65,17 +73,17 @@ Two free-tier-friendly options were considered:
 | Supabase Realtime (Postgres-backed pub/sub, used only as a signaling bus) | Generous free tier, already justified for typing/presence | **Chosen** — one less service to manage, already in the stack |
 | A dedicated Node/`ws` signaling server on Railway/Render free tier | Free tier exists but sleeps/has cold starts on some plans | Rejected as first choice — adds a second deployable to babysit for no benefit over Supabase |
 
-Signaling is isolated behind a `CallSignalingProvider` interface
-(`server/services/calling/signaling-provider.ts`) with one
-implementation, `SupabaseSignalingProvider`. If you outgrow Supabase's
-free tier or want a dedicated signaling server later, you write a new
-class implementing the same interface — nothing in the call UI or the
-`Call` model changes.
+Planned: signaling sits behind the existing server-side realtime
+provider (`server/services/realtime/realtime-provider.ts`), so outgrowing
+Supabase's free tier or moving to a dedicated signaling server later is
+a provider swap — nothing in the call UI or the `Call` model changes.
+(The `CallSignalingProvider` / `SupabaseSignalingProvider` described in
+earlier drafts of this document were never built.)
 
 **TURN (needed because plain STUN fails behind symmetric NATs/strict
 corporate networks — realistically ~10-20% of real-world calls need a
-relay)**: isolated behind a `TurnCredentialsProvider` interface.
-MVP default is Google's public STUN servers plus a documented free-tier
+relay)**: planned — credentials issued by the server, never shipped to
+the browser as static env vars. MVP default is public STUN servers plus a documented free-tier
 TURN option (e.g. Metered.ca's free 50GB/month TURN, or
 OpenRelay) — configured entirely through environment variables, no
 code change needed to swap providers. Group calls beyond 2 participants
@@ -190,10 +198,9 @@ Rules encoded (server-side, unit-tested — see `tests/relationship.service.test
   every route.
 - The two discovery flows are separated at the **endpoint/DTO** level,
   not just the UI, so there's no accidental data leak path.
-- Calling and signaling are both behind interfaces specifically so the
-  free-tier choices made now (Supabase Realtime, public STUN + a free
-  TURN tier) can be swapped independently later without touching
-  `Call`, the UI, or each other.
+- Calling (planned, Phase 12b) is meant to keep its free-tier choices
+  (Supabase Realtime as the relay, public STUN + a free TURN tier)
+  swappable later without touching `Call`, the UI, or each other.
 
 If anything here should change, this is the file to edit — the
 service and its tests are the next thing built, so the contract above

@@ -26,7 +26,8 @@ helper.
 `read`, `createdAt`.
 **Indexes** — `{userId, createdAt}`, `{userId, read}`, unique partial `{dedupeKey}`,
 `{type, entityId}`.
-**Types in use** — `follow`, `friendship`, `group_added`, `group_admin`, `message_reaction`. Older
+**Types in use** — `follow`, `friendship`, `group_added`, `group_admin`, `message_reaction`, and (Phase 12)
+`group_join_request`, `group_join_approved`. Older
 enum values (`message`, `call`, …) are unused and filtered out of every read.
 
 **One row per source (`dedupeKey`)**
@@ -36,6 +37,8 @@ enum values (`message`, `call`, …) are unused and filtered out of every read.
 | follow / follow back | `follow:{recipient}:{actor}` (shared, so follow → friendship updates the row) |
 | added to a group / made admin | `group_added:{recipient}:{group}`, `group_admin:{recipient}:{group}` |
 | reaction | `reaction:{recipient}:{actor}:{message}` (a changed emoji updates the row) |
+| join request (to each admin) | `join_request:{admin}:{group}:{requester}` |
+| join approved | `join_approved:{requester}:{group}` |
 
 ## Triggers
 
@@ -46,6 +49,8 @@ enum values (`message`, `call`, …) are unused and filtered out of every read.
 | You're added to a group | `group_added` | `createGroup`, `addGroupMembers` (`group.service.ts`) |
 | You're made admin | `group_admin` | `promoteToAdmin` |
 | Someone reacts to your message | `message_reaction` | `toggleReaction` (`message-actions.service.ts`) |
+| Someone asks to join a group you admin (link, or a non-admin's add, with approvals on) | `group_join_request` (actor = the requester) | `joinGroupByLink`, `requestApprovalForMembers` (`group-invite.service.ts`) |
+| Your request to join was approved | `group_join_approved` (actor = the admin); a non-admin's add that was approved sends `group_added` from that member instead | `approveJoinRequest` |
 
 Ordinary messages **never** create a notification — they reach the user as `inbox:update` on the same
 topic (unified list + optional browser notification).
@@ -60,6 +65,8 @@ topic (unified list + optional browser notification).
 | Removed from / leaving a group | that member's `group_added` + `group_admin` | `removeGroupMember`, `leaveGroup` → `removeGroupNotifications` |
 | Demoted | that member's `group_admin` | `demoteAdmin` → `removeGroupNotifications` |
 | Group deleted (or last member leaves) | every row for the group, reactions included | `deleteGroup`, `leaveGroup` → `removeNotificationsForGroup` |
+| Join request approved, declined (silently), cancelled, or the person added directly | every admin's `group_join_request` for that requester | `approveJoinRequest`, `declineJoinRequest`, `cancelJoinRequest`, `clearJoinRequests` → `removeJoinRequestNotifications` |
+| Removed from / leaving a group, or demoted | also that user's join-request rows (and `group_join_approved` on removal/leave) | `removeGroupNotifications` |
 
 ## Delivery
 
