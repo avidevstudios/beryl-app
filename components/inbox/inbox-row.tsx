@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, BellOff } from "lucide-react";
+import { Bell, BellOff, Phone, Video } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { inboxPreview } from "@/lib/notifications";
@@ -31,6 +31,16 @@ export function InboxRow({ item, isTyping, onToggleMute }: InboxRowProps) {
           <div className="flex items-center justify-between gap-2">
             <p className="flex min-w-0 items-center gap-1.5 font-medium text-text">
               <span className="truncate">{item.name}</span>
+              {item.activeCall && (
+                // Phase 12c: a call is going on in this group.
+                <span
+                  className="flex shrink-0 items-center gap-0.5 rounded-full bg-success/15 px-1.5 text-xs font-normal text-success"
+                  aria-label={`Ongoing ${item.activeCall.type} call, ${item.activeCall.participantCount} in call`}
+                >
+                  {item.activeCall.type === "video" ? <Video className="h-3 w-3" /> : <Phone className="h-3 w-3" />}
+                  {item.activeCall.participantCount}
+                </span>
+              )}
               {item.isMuted && <BellOff className="h-3.5 w-3.5 shrink-0 text-text-muted" aria-label="Muted" />}
             </p>
             <span className="shrink-0 text-xs text-text-muted">{time ? formatTime(time) : ""}</span>

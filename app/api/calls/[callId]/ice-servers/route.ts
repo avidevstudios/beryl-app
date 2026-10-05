@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { getCurrentUserId } from "@/server/lib/session";
-import { getIceServers } from "@/server/services/call.service";
+import { getIceServersForCall } from "@/server/services/group-call.service";
 import { callParamsSchema } from "@/validators/call";
 import { Errors, jsonOk, callDenied } from "@/server/lib/api-response";
 
@@ -10,7 +10,7 @@ export async function GET(_req: NextRequest, { params }: { params: { callId: str
   if (!userId) return Errors.unauthorized();
   const parsed = callParamsSchema.safeParse(params);
   if (!parsed.success) return Errors.badRequest("Invalid call id.");
-  const result = await getIceServers(parsed.data.callId, userId);
+  const result = await getIceServersForCall(parsed.data.callId, userId);
   if (!result.ok) return callDenied(result);
 
   const res = jsonOk({ iceServers: result.iceServers, expiresAt: result.expiresAt });

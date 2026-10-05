@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Mic, MicOff, Phone, PhoneOff, Video, VideoOff, X } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
+import { GroupCallGrid } from "@/components/calls/group-call-grid";
 import { cn } from "@/lib/utils";
 import type { CallActions, CallUiState } from "@/store/call-store";
 
@@ -37,6 +38,22 @@ function useStream<T extends HTMLMediaElement>(stream: MediaStream | null) {
 }
 
 function statusLine(call: CallUiState, elapsed: number): string {
+  if (call.group) {
+    // Phase 12c
+    switch (call.phase) {
+      case "incoming":
+        return `${call.peer.name} started a group ${call.type} call`;
+      case "outgoing":
+      case "connecting":
+        return "Joining…";
+      case "active":
+        return call.participants.length === 0
+          ? `Waiting for others… · ${formatCallDuration(elapsed)}`
+          : `${call.participants.length + 1} in call · ${formatCallDuration(elapsed)}`;
+      case "ended":
+        return call.endLabel ?? "Call ended";
+    }
+  }
   switch (call.phase) {
     case "outgoing":
       return call.callId ? "Ringing…" : "Calling…";
@@ -102,14 +119,19 @@ export function CallScreen({ call, actions }: CallScreenProps) {
   const localVideo = useStream<HTMLVideoElement>(call.localStream);
 
   const inCall = call.phase === "connecting" || call.phase === "active";
-  const showVideo = call.type === "video" && inCall;
+  const groupGrid = Boolean(call.group) && call.phase === "active";
+  const showVideo = call.type === "video" && inCall && !call.group;
   const hasLocalVideo = Boolean(call.localStream?.getVideoTracks().length);
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`${call.type === "video" ? "Video" : "Voice"} call with ${call.peer.name}`}
+      aria-label={
+        call.group
+          ? `Group ${call.type === "video" ? "video" : "voice"} call in ${call.group.name}`
+          : `${call.type === "video" ? "Video" : "Voice"} call with ${call.peer.name}`
+      }
       className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-slate-950 px-6 py-10 text-white"
     >
       {showVideo && (
@@ -122,14 +144,17 @@ export function CallScreen({ call, actions }: CallScreenProps) {
         />
       )}
       {/* Voice calls play the other side through an audio element (video calls through the video). */}
-      {!showVideo && inCall && <audio ref={remoteAudio} autoPlay data-testid="remote-audio" />}
+      {!showVideo && inCall && !call.group && <audio ref={remoteAudio} autoPlay data-testid="remote-audio" />}
 
       <div className={cn("relative z-10 flex flex-col items-center gap-3 text-center", showVideo && "self-start items-start text-left")}>
         <p className="text-xs uppercase tracking-wider text-white/60">
-          {call.type === "video" ? "Video call" : "Voice call"}
+          {call.group ? "Group " : ""}
+          {call.type === "video" ? "video call" : "voice call"}
         </p>
-        {!showVideo && <Avatar src={call.peer.avatarUrl} name={call.peer.name} size="xl" />}
-        <h2 className="text-2xl font-semibold">{call.peer.name}</h2>
+        {!showVideo && !groupGrid && (
+          <Avatar src={call.group ? call.group.avatarUrl : call.peer.avatarUrl} name={call.group?.name ?? call.peer.name} size="xl" />
+        )}
+        <h2 className="text-2xl font-semibold">{call.group?.name ?? call.peer.name}</h2>
         <p className="text-sm text-white/70" aria-live="polite">
           {statusLine(call, elapsed)}
         </p>
@@ -140,6 +165,12 @@ export function CallScreen({ call, actions }: CallScreenProps) {
           </p>
         )}
       </div>
+
+      {groupGrid && (
+        <div className="relative z-10 flex w-full flex-1 items-center justify-center py-6">
+          <GroupCallGrid call={call} />
+        </div>
+      )}
 
       {showVideo && hasLocalVideo && (
         <video
@@ -181,7 +212,7 @@ export function CallScreen({ call, actions }: CallScreenProps) {
                 {call.cameraOff ? <VideoOff className="h-6 w-6" /> : <Video className="h-6 w-6" />}
               </RoundButton>
             )}
-            <RoundButton label="End" tone="danger" onClick={() => void actions.hangUp()}>
+            <RoundButton label={call.group ? "Leave" : "End"} tone="danger" onClick={() => void actions.hangUp()}>
               <PhoneOff className="h-6 w-6" />
             </RoundButton>
           </>

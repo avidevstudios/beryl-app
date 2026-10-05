@@ -1,16 +1,30 @@
 import { NextRequest } from "next/server";
 import { getCurrentUserId } from "@/server/lib/session";
-import { heartbeatCall } from "@/server/services/call.service";
-import { callParamsSchema } from "@/validators/call";
+import { heartbeatAnyCall } from "@/server/services/group-call.service";
+import { callParamsSchema, callHeartbeatSchema } from "@/validators/call";
 import { Errors, jsonOk, callDenied } from "@/server/lib/api-response";
 
-/** Phase 12b — "still on the call" (every 15 s). A side silent for 45 s ends the call. */
-export async function POST(_req: NextRequest, { params }: { params: { callId: string } }) {
+/**
+ * Phase 12b — "still on the call" (every 15 s). A side silent for 45 s ends
+ * a 1:1 call / drops you from a group call. Group calls (Phase 12c) also
+ * send your mute/camera state.
+ */
+export async function POST(req: NextRequest, { params }: { params: { callId: string } }) {
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
   const parsed = callParamsSchema.safeParse(params);
   if (!parsed.success) return Errors.badRequest("Invalid call id.");
-  const result = await heartbeatCall(parsed.data.callId, userId);
+  // The body is optional (1:1 calls send none).
+  const text = await req.text().catch(() => "");
+  let json: unknown;
+  try {
+    json = text ? JSON.parse(text) : undefined;
+  } catch {
+    return Errors.badRequest("Invalid request.");
+  }
+  const body = callHeartbeatSchema.safeParse(json);
+  if (!body.success) return Errors.badRequest("Invalid request.");
+  const result = await heartbeatAnyCall(parsed.data.callId, userId, body.data);
   if (!result.ok) return callDenied({ reason: "not_active" });
   return jsonOk({ ok: true });
 }

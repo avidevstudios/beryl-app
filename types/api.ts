@@ -312,6 +312,8 @@ export interface InboxItem {
   canMessage: boolean | null;
   memberCount: number | null;
   otherUserId: string | null;
+  /** Phase 12c — groups: the call going on there right now. */
+  activeCall?: { callId: string; type: "voice" | "video"; participantCount: number } | null;
   updatedAt: string;
   href: string;
 }
@@ -344,7 +346,8 @@ export type AppNotificationType =
   | "message_reaction"
   | "group_join_request"
   | "group_join_approved"
-  | "missed_call";
+  | "missed_call"
+  | "missed_group_call";
 
 export interface AppNotification {
   notificationId: string;
@@ -355,7 +358,7 @@ export interface AppNotification {
   group: { groupId: string; name: string } | null;
   chatId: string | null;
   emoji: string | null;
-  /** Phase 12b — missed_call only. */
+  /** Phase 12b/12c — missed_call / missed_group_call only. */
   callType?: "voice" | "video" | null;
   href: string | null;
 }
@@ -422,6 +425,29 @@ export interface CallView {
   connectedAt: string | null;
   endedAt: string | null;
   durationSeconds: number | null;
+  /** Phase 12c — set for group calls (peer is then who started it). */
+  group?: { groupId: string; name: string; avatarUrl: string | null } | null;
+  /** Phase 12c — group calls: how many people joined. */
+  participantCount?: number | null;
+}
+
+/** Phase 12c — a group's ongoing call (group-call:state, the banner, join/start responses). */
+export interface GroupCallParticipant extends CallPeer {
+  muted: boolean;
+  cameraOff: boolean;
+  joinedAt: string;
+}
+
+export interface GroupCallSummary {
+  callId: string;
+  groupId: string;
+  groupName: string;
+  groupAvatarUrl: string | null;
+  type: CallType;
+  startedBy: CallPeer;
+  startedAt: string;
+  participants: GroupCallParticipant[];
+  maxParticipants: number;
 }
 
 export interface CallHistoryPage {

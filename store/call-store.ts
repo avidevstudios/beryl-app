@@ -1,7 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-import type { CallPeer, CallType } from "@/types/api";
+import type { CallPeer, CallType, GroupCallSummary } from "@/types/api";
 import type { CallConnectionState } from "@/lib/calls/call-session";
 
 /** Phase 12b — what the call screen shows. One call at a time per tab. */
@@ -26,10 +26,30 @@ export interface CallUiState {
   endLabel: string | null;
   localStream: MediaStream | null;
   remoteStream: MediaStream | null;
+  /** Phase 12c — set for a group call (peer is then who started it). */
+  group: { groupId: string; name: string; avatarUrl: string | null } | null;
+  /** Phase 12c — the other people in the group call, with their media. */
+  participants: GroupCallParticipantUi[];
 }
+
+export interface GroupCallParticipantUi {
+  userId: string;
+  name: string;
+  avatarUrl: string | null;
+  muted: boolean;
+  cameraOff: boolean;
+  stream: MediaStream | null;
+  connection: CallConnectionState | "new";
+}
+
+export type GroupRef = { groupId: string; name: string; avatarUrl: string | null };
 
 export interface CallActions {
   startCall: (peer: CallPeer, type: CallType) => Promise<void>;
+  /** Phase 12c — starts a group call, or joins the one already going. */
+  startGroupCall: (group: GroupRef, type: CallType) => Promise<void>;
+  /** Phase 12c — joins a group's ongoing call (from the banner). */
+  joinGroupCall: (call: GroupCallSummary) => Promise<void>;
   accept: () => Promise<void>;
   decline: () => Promise<void>;
   hangUp: () => Promise<void>;

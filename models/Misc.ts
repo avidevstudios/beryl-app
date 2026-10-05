@@ -12,11 +12,23 @@ import { Schema, model, models, Types, type Document, type Model } from "mongoos
 export type CallStatus = "ringing" | "accepted" | "ended" | "declined" | "cancelled" | "missed" | "busy";
 export const ACTIVE_CALL_STATUSES: CallStatus[] = ["ringing", "accepted"];
 
+/** Phase 12c — someone currently in a group call (and the tab they're in it from). */
+export interface IGroupCallParticipant {
+  userId: Types.ObjectId;
+  deviceId: string;
+  joinedAt: Date;
+  /** Last heartbeat; silent for CALL_STALE_SECONDS → dropped (lazily). */
+  seenAt: Date;
+  muted: boolean;
+  cameraOff: boolean;
+}
+
 export interface ICall extends Document {
   _id: Types.ObjectId;
   callerId: Types.ObjectId;
-  calleeIds: Types.ObjectId[]; // one entry for a 1:1 call (shape kept for group calls later)
-  /** Caller + callees, for "calls I'm in" queries. */
+  /** 1:1: the callee. Group (Phase 12c): the members who were rung. */
+  calleeIds: Types.ObjectId[];
+  /** 1:1: caller + callee. Group: everyone who joined at some point — for "calls I'm in" queries. */
   participantIds: Types.ObjectId[];
   chatId?: Types.ObjectId;
   groupId?: Types.ObjectId;
@@ -35,7 +47,23 @@ export interface ICall extends Document {
   calleeSeenAt?: Date;
   durationSeconds?: number;
   endedBy?: Types.ObjectId;
+  /** Phase 12c, group calls only: who's in the call right now (status "accepted" while anyone is). */
+  activeParticipants?: IGroupCallParticipant[];
+  /** Phase 12c: rung members who declined — not counted as missed. */
+  declinedIds?: Types.ObjectId[];
 }
+
+const groupCallParticipantSchema = new Schema<IGroupCallParticipant>(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    deviceId: { type: String, required: true },
+    joinedAt: { type: Date, required: true },
+    seenAt: { type: Date, required: true },
+    muted: { type: Boolean, default: false },
+    cameraOff: { type: Boolean, default: false },
+  },
+  { _id: false }
+);
 
 const callSchema = new Schema<ICall>({
   callerId: { type: Schema.Types.ObjectId, ref: "User", required: true },
@@ -59,12 +87,16 @@ const callSchema = new Schema<ICall>({
   calleeSeenAt: { type: Date },
   durationSeconds: { type: Number },
   endedBy: { type: Schema.Types.ObjectId, ref: "User" },
+  activeParticipants: { type: [groupCallParticipantSchema], default: undefined },
+  declinedIds: { type: [{ type: Schema.Types.ObjectId, ref: "User" }], default: undefined },
 });
 
 callSchema.index({ participantIds: 1, startedAt: -1, _id: -1 });
 callSchema.index({ callerId: 1, startedAt: -1 });
 callSchema.index({ calleeIds: 1, startedAt: -1 });
 callSchema.index({ status: 1, participantIds: 1 });
+callSchema.index({ groupId: 1, status: 1 });
+callSchema.index({ "activeParticipants.userId": 1, status: 1 });
 
 export const Call: Model<ICall> = models.Call || model<ICall>("Call", callSchema);
 
@@ -91,6 +123,28 @@ callLineSchema.index({ callId: 1 });
 
 export const CallLine: Model<ICallLine> = models.CallLine || model<ICallLine>("CallLine", callLineSchema);
 
+/**
+ * Phase 12c — "this group has an active call". One row per group (unique
+ * groupId) while a group call is going: the lock behind "one active call
+ * per group". Deleted when the call ends; a row left on a finished call is
+ * reclaimed.
+ */
+export interface IGroupCallLock extends Document {
+  _id: Types.ObjectId;
+  groupId: Types.ObjectId;
+  callId: Types.ObjectId;
+}
+
+const groupCallLockSchema = new Schema<IGroupCallLock>({
+  groupId: { type: Schema.Types.ObjectId, ref: "Group", required: true },
+  callId: { type: Schema.Types.ObjectId, ref: "Call", required: true },
+});
+
+groupCallLockSchema.index({ groupId: 1 }, { unique: true });
+
+export const GroupCallLock: Model<IGroupCallLock> =
+  models.GroupCallLock || model<IGroupCallLock>("GroupCallLock", groupCallLockSchema);
+
 export type NotificationType =
   | "message"
   | "group_activity"
@@ -108,7 +162,9 @@ export type NotificationType =
   | "message_reaction"
   // Phase 12
   | "group_join_request"
-  | "group_join_approved";
+  | "group_join_approved"
+  // Phase 12c
+  | "missed_group_call";
 
 export interface INotification extends Document {
   _id: Types.ObjectId;
@@ -150,6 +206,7 @@ const notificationSchema = new Schema<INotification>(
         "message_reaction",
         "group_join_request",
         "group_join_approved",
+        "missed_group_call",
       ],
       required: true,
     },

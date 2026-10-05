@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { CallScreen } from "@/components/calls/call-screen";
@@ -9,6 +9,7 @@ import { onCallEvent } from "@/lib/calls/call-events";
 import { callDeviceId } from "@/lib/calls/device-id";
 import { getCallMedia } from "@/lib/calls/media";
 import { api } from "@/lib/api-client";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import {
   desktopNotificationsEnabled,
   desktopPermission,
@@ -27,6 +28,9 @@ export function CallManager({ deps }: { deps?: Partial<CallControllerDeps> }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const call = useCallStore((s) => s.call);
+  const { data: me } = useCurrentUser();
+  const selfIdRef = useRef<string | null>(null);
+  selfIdRef.current = me?.user.userId ?? null;
 
   const controller = useMemo(
     () =>
@@ -62,6 +66,12 @@ export function CallManager({ deps }: { deps?: Partial<CallControllerDeps> }) {
           void queryClient.invalidateQueries({ queryKey: ["calls"] });
           void queryClient.invalidateQueries({ queryKey: ["notifications"] });
         },
+        selfId: () => selfIdRef.current,
+        // Phase 12c: the group's "Ongoing call" banner and the chats list's call indicator.
+        onGroupCallState: (groupId) => {
+          void queryClient.invalidateQueries({ queryKey: ["group-call", groupId] });
+          void queryClient.invalidateQueries({ queryKey: ["inbox"] });
+        },
         ...deps,
       }),
     // One controller per mounted manager; deps are only injected by tests.
@@ -72,6 +82,8 @@ export function CallManager({ deps }: { deps?: Partial<CallControllerDeps> }) {
   useEffect(() => {
     const actions: CallActions = {
       startCall: (peer, type) => controller.startCall(peer, type),
+      startGroupCall: (group, type) => controller.startGroupCall(group, type),
+      joinGroupCall: (summary) => controller.joinGroupCall(summary),
       accept: () => controller.accept(),
       decline: () => controller.decline(),
       hangUp: () => controller.hangUp(),

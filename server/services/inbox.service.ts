@@ -8,6 +8,7 @@ import { getUserGroupList, type GroupListItemView } from "@/server/services/grou
 import { getGroupMembership } from "@/server/services/group-permission.service";
 import { publishInboxUpdate } from "@/server/services/realtime/user-topic.service";
 import { encodeCursor } from "@/server/lib/cursor-pagination";
+import { activeGroupCallsFor } from "@/server/services/group-call.service";
 
 /**
  * Phase 11 — the unified chats list: private chats and groups in one list,
@@ -41,6 +42,8 @@ export interface InboxItem {
   memberCount: number | null;
   /** The other person's id (private chats) — for matching inbox:typing events. */
   otherUserId: string | null;
+  /** Phase 12c — groups: the call going on there right now, if any. */
+  activeCall: { callId: string; type: "voice" | "video"; participantCount: number } | null;
   updatedAt: string;
   href: string;
 }
@@ -63,6 +66,7 @@ function fromChat(chat: ChatListItemView): InboxItem {
     canMessage: chat.canMessage,
     memberCount: null,
     otherUserId: chat.otherUser.userId,
+    activeCall: null,
     updatedAt: chat.updatedAt,
     href: `/chat/${chat.chatId}`,
   };
@@ -81,6 +85,7 @@ function fromGroup(group: GroupListItemView): InboxItem {
     canMessage: null,
     memberCount: group.memberCount,
     otherUserId: null,
+    activeCall: null,
     updatedAt: group.updatedAt,
     href: `/groups/${group.groupId}`,
   };
@@ -132,6 +137,9 @@ export async function getInbox(
 
   const merged = [...chatPage.items.map(fromChat), ...groupPage.items.map(fromGroup)].sort(compareInboxItems);
   const items = merged.slice(0, take);
+  // Phase 12c: a call indicator on groups with an ongoing call.
+  const calls = await activeGroupCallsFor(items.filter((i) => i.kind === "group").map((i) => new Types.ObjectId(i.id)));
+  for (const item of items) if (item.kind === "group") item.activeCall = calls.get(item.id) ?? null;
   const hasMore = merged.length > take || Boolean(chatPage.nextCursor) || Boolean(groupPage.nextCursor);
   const last = items[items.length - 1];
 

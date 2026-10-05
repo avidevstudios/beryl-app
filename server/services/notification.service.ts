@@ -34,6 +34,8 @@ export const APP_NOTIFICATION_TYPES = [
   "group_join_approved",
   // Phase 12b — you missed a call (no answer, the caller hung up while ringing, or you were busy).
   "missed_call",
+  // Phase 12c — you were rung for a group call and never joined it.
+  "missed_group_call",
 ] as const;
 export type AppNotificationType = (typeof APP_NOTIFICATION_TYPES)[number];
 
@@ -99,6 +101,9 @@ function dedupeKey(recipient: Types.ObjectId, actor: Types.ObjectId, input: Omit
     case "missed_call":
       // One row per caller: repeated missed calls from the same person update it (and the cooldown keeps them quiet).
       return `missed_call:${recipient}:${actor}`;
+    case "missed_group_call":
+      // One row per group: repeated missed calls in the same group update it.
+      return `missed_group_call:${recipient}:${input.groupId?.toString() ?? ""}`;
   }
 }
 
@@ -313,7 +318,7 @@ async function toViews(rows: LeanNotification[]): Promise<NotificationView[]> {
     }
     // Pending requests are reviewed in group info.
     else if (type === "group_join_request") href = group ? `/groups/${group._id.toString()}/info` : null;
-    else if (type === "missed_call") href = "/calls";
+    else if (type === "missed_call" || type === "missed_group_call") href = "/calls";
     else if (row.chatId) href = `/chat/${row.chatId.toString()}`;
     else if (row.groupId) href = group ? `/groups/${group._id.toString()}` : null;
 

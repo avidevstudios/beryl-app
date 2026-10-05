@@ -36,6 +36,18 @@ export const callSignalSchema = z.discriminatedUnion("type", [
   }),
 ]);
 
+/** Phase 12c — the signal route's body: a signal, plus (group calls) which participant it's for. */
+export const callSignalRequestSchema = callSignalSchema.and(z.object({ to: objectId.optional() }));
+
+/** Phase 12c — group calls: your mute/camera state rides on the heartbeat. */
+export const callHeartbeatSchema = z
+  .object({ muted: z.boolean().optional(), cameraOff: z.boolean().optional() })
+  .optional();
+
+export const startGroupCallSchema = z.object({ type: z.enum(["voice", "video"]), deviceId });
+
+export const joinGroupCallSchema = z.object({ deviceId });
+
 export const callHistoryQuerySchema = z.object({
   filter: z.enum(["all", "missed", "incoming", "outgoing"]).default("all"),
   cursor: z.string().max(200).optional(),

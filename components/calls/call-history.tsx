@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, Phone, Video } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Phone, Users, Video } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -92,11 +92,17 @@ export function CallHistory() {
           {items.map((call) => {
             const missed = isMissedFor(call);
             const Icon = call.type === "video" ? Video : Phone;
+            // Phase 12c: group calls show the group, who started it and how many joined.
+            const group = call.group ?? null;
+            const title = group ? group.name : call.peer.name;
             return (
               <li key={call.callId} className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-surface-elevated">
-                <Avatar src={call.peer.avatarUrl} name={call.peer.name} size="md" />
+                <Avatar src={group ? group.avatarUrl : call.peer.avatarUrl} name={title} size="md" />
                 <div className="min-w-0 flex-1">
-                  <p className={cn("truncate font-medium", missed ? "text-error" : "text-text")}>{call.peer.name}</p>
+                  <p className={cn("flex items-center gap-1 truncate font-medium", missed ? "text-error" : "text-text")}>
+                    {group && <Users className="h-3.5 w-3.5 shrink-0" aria-label="Group call" />}
+                    <span className="truncate">{title}</span>
+                  </p>
                   <p className="flex items-center gap-1 text-xs text-text-muted">
                     {call.direction === "outgoing" ? (
                       <ArrowUpRight className="h-3.5 w-3.5" aria-label="Outgoing" />
@@ -106,15 +112,26 @@ export function CallHistory() {
                     <span>{formatWhen(call.startedAt)}</span>
                     <span aria-hidden="true">·</span>
                     <span>{call.type === "video" ? "Video" : "Voice"}</span>
+                    {group && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>
+                          {call.direction === "incoming" ? `${call.peer.name}, ` : ""}
+                          {call.participantCount ?? 0} {call.participantCount === 1 ? "person" : "people"}
+                        </span>
+                      </>
+                    )}
                   </p>
                 </div>
                 <span className={cn("text-xs", missed ? "text-error" : "text-text-muted")}>{describeCallOutcome(call)}</span>
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={`Call ${call.peer.name} back (${call.type})`}
+                  aria-label={group ? `Call ${group.name} again (${call.type})` : `Call ${call.peer.name} back (${call.type})`}
                   disabled={!actions || inCall}
-                  onClick={() => void actions?.startCall(call.peer, call.type)}
+                  onClick={() =>
+                    void (group ? actions?.startGroupCall(group, call.type) : actions?.startCall(call.peer, call.type))
+                  }
                 >
                   <Icon className={cn("h-5 w-5", missed ? "text-error" : "text-primary")} />
                 </Button>

@@ -3,6 +3,7 @@ import { Types, type FilterQuery } from "mongoose";
 import { connectToDatabase } from "@/lib/mongodb";
 import { Call, CallLine, ACTIVE_CALL_STATUSES, type ICall, type CallStatus } from "@/models/Misc";
 import { User } from "@/models/User";
+import { Group } from "@/models/Group";
 import { canCall } from "@/server/services/relationship.service";
 import { rateLimiter } from "@/server/lib/rate-limit";
 import { realtimeProvider, type RealtimeMessage } from "@/server/services/realtime/realtime-provider";
@@ -46,9 +47,11 @@ function toId(id: string | Types.ObjectId): Types.ObjectId {
   return typeof id === "string" ? new Types.ObjectId(id) : id;
 }
 
-type LeanCall = Pick<
+export type LeanCall = Pick<
   ICall,
   | "_id"
+  | "groupId"
+  | "declinedIds"
   | "callerId"
   | "calleeIds"
   | "participantIds"
@@ -94,22 +97,54 @@ export interface CallView {
   connectedAt: string | null;
   endedAt: string | null;
   durationSeconds: number | null;
+  /** Phase 12c — set for group calls (peer is then who started it). */
+  group: { groupId: string; name: string; avatarUrl: string | null } | null;
+  /** Phase 12c — group calls: how many people joined. */
+  participantCount: number | null;
 }
 
-async function peersById(ids: Types.ObjectId[]): Promise<Map<string, CallPeer>> {
+type GroupInfo = NonNullable<CallView["group"]>;
+
+async function groupsById(ids: Types.ObjectId[]): Promise<Map<string, GroupInfo>> {
+  if (ids.length === 0) return new Map();
+  const groups = await Group.find({ _id: { $in: ids } }).select("name avatarUrl").lean();
+  return new Map(groups.map((g) => [g._id.toString(), { groupId: g._id.toString(), name: g.name, avatarUrl: g.avatarUrl ?? null }]));
+}
+
+/** A group call from one member's side: rung and never joined → missed; rung and declined → declined. */
+function groupStatusFor(call: LeanCall, viewer: Types.ObjectId): CallStatus {
+  if (call.status !== "ended") return call.status;
+  const joined = call.participantIds.some((p) => p.equals(viewer));
+  if (joined || call.callerId.equals(viewer)) return "ended";
+  if ((call.declinedIds ?? []).some((d) => d.equals(viewer))) return "declined";
+  return call.calleeIds.some((c) => c.equals(viewer)) ? "missed" : "ended";
+}
+
+export async function peersById(ids: Types.ObjectId[]): Promise<Map<string, CallPeer>> {
   const users = await User.find({ _id: { $in: ids } }).select("name username avatarUrl").lean();
   return new Map(
     users.map((u) => [u._id.toString(), { userId: u._id.toString(), name: u.name, username: u.username, avatarUrl: u.avatarUrl ?? null }])
   );
 }
 
-function toView(call: LeanCall, viewer: Types.ObjectId, peers: Map<string, CallPeer>): CallView {
-  const other = otherParticipant(call, viewer);
+function toView(
+  call: LeanCall,
+  viewer: Types.ObjectId,
+  peers: Map<string, CallPeer>,
+  groups: Map<string, GroupInfo> = new Map()
+): CallView {
+  // Group calls show who started them; 1:1 calls show the other person.
+  const other = call.groupId ? call.callerId : otherParticipant(call, viewer);
+  const group = call.groupId
+    ? groups.get(call.groupId.toString()) ?? { groupId: call.groupId.toString(), name: "Group", avatarUrl: null }
+    : null;
   return {
     callId: call._id.toString(),
     type: call.type,
-    status: call.status,
+    status: call.groupId ? groupStatusFor(call, viewer) : call.status,
     direction: call.callerId.equals(viewer) ? "outgoing" : "incoming",
+    group,
+    participantCount: call.groupId ? call.participantIds.length : null,
     peer: peers.get(other.toString()) ?? { userId: other.toString(), name: "Unknown", username: "", avatarUrl: null },
     startedAt: call.startedAt.toISOString(),
     ringingExpiresAt: call.ringingExpiresAt?.toISOString() ?? null,
@@ -119,8 +154,12 @@ function toView(call: LeanCall, viewer: Types.ObjectId, peers: Map<string, CallP
   };
 }
 
-async function viewFor(call: LeanCall, viewer: Types.ObjectId): Promise<CallView> {
-  return toView(call, viewer, await peersById(call.participantIds));
+export async function viewFor(call: LeanCall, viewer: Types.ObjectId): Promise<CallView> {
+  const [peers, groups] = await Promise.all([
+    peersById([...call.participantIds, call.callerId]),
+    groupsById(call.groupId ? [call.groupId] : []),
+  ]);
+  return toView(call, viewer, peers, groups);
 }
 
 // ---------------------------------------------------------------------------
@@ -208,7 +247,7 @@ export async function expireStaleCalls(userIds: (string | Types.ObjectId)[]): Pr
 }
 
 /** Takes the user's line for this call. A line left on a finished call is reclaimed once. */
-async function reserveLine(userId: Types.ObjectId, callId: Types.ObjectId): Promise<boolean> {
+export async function reserveLine(userId: Types.ObjectId, callId: Types.ObjectId): Promise<boolean> {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       await CallLine.create({ userId, callId });
@@ -392,7 +431,8 @@ export async function getActiveCall(userId: string | Types.ObjectId): Promise<Ca
   await connectToDatabase();
   const uid = toId(userId);
   await expireStaleCalls([uid]);
-  const call = await Call.findOne({ participantIds: uid, status: { $in: ACTIVE_CALL_STATUSES } }).lean<LeanCall>();
+  // 1:1 only — a group call isn't resumed in a new tab (its banner offers Join instead).
+  const call = await Call.findOne({ participantIds: uid, status: { $in: ACTIVE_CALL_STATUSES }, groupId: { $exists: false } }).lean<LeanCall>();
   return call ? viewFor(call, uid) : null;
 }
 
@@ -416,16 +456,25 @@ export async function listCalls(
   await expireStaleCalls([uid]);
   const take = Math.min(Math.max(options.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
 
-  const conditions: FilterQuery<ICall>[] = [{ participantIds: uid }, { status: { $nin: ACTIVE_CALL_STATUSES } }];
+  // Calls you were in, plus group calls you were rung for (Phase 12c).
+  const conditions: FilterQuery<ICall>[] = [
+    { $or: [{ participantIds: uid }, { calleeIds: uid }] },
+    { status: { $nin: ACTIVE_CALL_STATUSES } },
+  ];
   switch (options.filter ?? "all") {
     case "incoming":
-      conditions.push({ calleeIds: uid });
+      conditions.push({ callerId: { $ne: uid } });
       break;
     case "outgoing":
       conditions.push({ callerId: uid });
       break;
     case "missed":
-      conditions.push({ calleeIds: uid, status: { $in: MISSED_FOR_CALLEE } });
+      conditions.push({
+        $or: [
+          { groupId: { $exists: false }, calleeIds: uid, status: { $in: MISSED_FOR_CALLEE } },
+          { groupId: { $exists: true }, calleeIds: uid, participantIds: { $ne: uid }, declinedIds: { $ne: uid }, status: "ended" },
+        ],
+      });
       break;
   }
   if (options.cursor) {
@@ -436,10 +485,13 @@ export async function listCalls(
   const rows = await Call.find({ $and: conditions }).sort({ startedAt: -1, _id: -1 }).limit(take + 1).lean<LeanCall[]>();
   const hasMore = rows.length > take;
   const page = hasMore ? rows.slice(0, take) : rows;
-  const peers = await peersById(page.flatMap((c) => c.participantIds));
+  const [peers, groups] = await Promise.all([
+    peersById(page.flatMap((c) => [...c.participantIds, c.callerId])),
+    groupsById(page.flatMap((c) => (c.groupId ? [c.groupId] : []))),
+  ]);
   const last = page[page.length - 1];
   return {
-    items: page.map((c) => toView(c, uid, peers)),
+    items: page.map((c) => toView(c, uid, peers, groups)),
     nextCursor: hasMore && last ? encodeCursor(last.startedAt, last._id) : null,
   };
 }
@@ -537,6 +589,20 @@ export function turnCredentials(
   return { username, credential, expiresAt: expiresAt * 1000 };
 }
 
+/** STUN always; TURN (time-limited credentials for this user) when TURN_URLS + TURN_SHARED_SECRET are set. */
+export function iceServersFor(userId: Types.ObjectId): { iceServers: IceServer[]; expiresAt: number | null } {
+  const stun = listEnv(process.env.STUN_URLS);
+  const iceServers: IceServer[] = [{ urls: stun.length > 0 ? stun : DEFAULT_STUN_URLS }];
+  const turnUrls = listEnv(process.env.TURN_URLS);
+  const secret = process.env.TURN_SHARED_SECRET;
+  if (turnUrls.length === 0 || !secret) return { iceServers, expiresAt: null };
+
+  const ttl = Number(process.env.TURN_CREDENTIAL_TTL_SECONDS) || DEFAULT_TURN_TTL_SECONDS;
+  const creds = turnCredentials(userId.toString(), secret, ttl);
+  iceServers.push({ urls: turnUrls, username: creds.username, credential: creds.credential });
+  return { iceServers, expiresAt: creds.expiresAt };
+}
+
 export type IceServersResult =
   | { ok: true; iceServers: IceServer[]; expiresAt: number | null }
   | { ok: false; reason: "not_found" | "not_active" };
@@ -548,15 +614,5 @@ export async function getIceServers(callId: string, userId: string | Types.Objec
   const call = await loadParticipantCall(callId, uid);
   if (!call) return { ok: false, reason: "not_found" };
   if (!ACTIVE_CALL_STATUSES.includes(call.status)) return { ok: false, reason: "not_active" };
-
-  const stun = listEnv(process.env.STUN_URLS);
-  const iceServers: IceServer[] = [{ urls: stun.length > 0 ? stun : DEFAULT_STUN_URLS }];
-  const turnUrls = listEnv(process.env.TURN_URLS);
-  const secret = process.env.TURN_SHARED_SECRET;
-  if (turnUrls.length === 0 || !secret) return { ok: true, iceServers, expiresAt: null };
-
-  const ttl = Number(process.env.TURN_CREDENTIAL_TTL_SECONDS) || DEFAULT_TURN_TTL_SECONDS;
-  const creds = turnCredentials(uid.toString(), secret, ttl);
-  iceServers.push({ urls: turnUrls, username: creds.username, credential: creds.credential });
-  return { ok: true, iceServers, expiresAt: creds.expiresAt };
+  return { ok: true, ...iceServersFor(uid) };
 }

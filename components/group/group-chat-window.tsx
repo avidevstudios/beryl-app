@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useInView } from "react-intersection-observer";
-import { ArrowLeft, Info, X } from "lucide-react";
+import { ArrowLeft, Info, Phone, Video, X } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Spinner } from "@/components/ui/spinner";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -22,6 +22,8 @@ import {
 } from "@/hooks/use-group-messages";
 import { useGroupRealtime } from "@/hooks/use-group-realtime";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { useCallStore } from "@/store/call-store";
+import { GroupCallBanner, useGroupCall } from "@/components/calls/group-call-banner";
 import { useMessageThread } from "@/hooks/use-message-thread";
 import { useMessageInteractions } from "@/hooks/use-message-interactions";
 import { MEDIA_KIND_LABELS } from "@/lib/media-config";
@@ -55,6 +57,9 @@ export function GroupChatWindow({ groupId }: GroupChatWindowProps) {
   const viewerId = currentUser?.user.userId;
 
   const { data: info, isLoading: infoLoading } = useGroupInfo(groupId);
+  const callActions = useCallStore((s) => s.actions);
+  const inCall = useCallStore((s) => Boolean(s.call && s.call.phase !== "ended"));
+  const { data: groupCall } = useGroupCall(groupId);
   const { data: membersData } = useGroupMembers(groupId);
   const history = useGroupMessages(groupId);
   const sendMutation = useSendGroupMessage(groupId);
@@ -208,10 +213,33 @@ export function GroupChatWindow({ groupId }: GroupChatWindowProps) {
             </p>
           </div>
         </Link>
+        {/* Phase 12c: starts a group call (or joins the ongoing one). The server checks who may start. */}
+        {(["voice", "video"] as const).map((type) => {
+          const Icon = type === "video" ? Video : Phone;
+          const ongoing = groupCall?.call;
+          return (
+            <button
+              key={type}
+              type="button"
+              className="rounded p-2 hover:bg-surface-elevated disabled:opacity-40"
+              aria-label={ongoing ? `Join the group call` : `Start a group ${type} call`}
+              title={ongoing ? "Join the ongoing call" : undefined}
+              disabled={!callActions || inCall || (!ongoing && !info.canSendMessages)}
+              onClick={() =>
+                void (ongoing
+                  ? callActions?.joinGroupCall(ongoing)
+                  : callActions?.startGroupCall({ groupId, name: info.name, avatarUrl: info.avatarUrl }, type))
+              }
+            >
+              <Icon className="h-5 w-5 text-primary" />
+            </button>
+          );
+        })}
         <Link href={`/groups/${groupId}/info`} aria-label="Group info">
           <Info className="h-5 w-5 text-text-muted" />
         </Link>
       </header>
+      <GroupCallBanner groupId={groupId} />
 
       <div className="flex-1 overflow-y-auto p-3">
         {history.hasNextPage && (

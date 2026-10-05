@@ -28,6 +28,7 @@ import {
   clearJoinRequests,
   removeGroupInviteData,
 } from "@/server/services/group-invite.service";
+import { dropUserFromGroupCall, endGroupCallForDeletedGroup } from "@/server/services/group-call.service";
 import { allowGroup, type GroupPermissionResult, type GroupDenialReason } from "@/types/group";
 import type { MediaRejectionReason, UploadedAssetRef } from "@/types/media";
 
@@ -355,6 +356,8 @@ export async function removeGroupMember(
   // Phase 11: the group leaves the removed member's list live, and its added/admin notifications go.
   await publishInboxUpdate([target], { kind: "group", id: gid.toString(), reason: "removed" });
   await removeGroupNotifications(gid, [target]);
+  // Phase 12c: out of the group → out of its call, at once.
+  await dropUserFromGroupCall(gid, target);
 
   return allowGroup();
 }
@@ -385,6 +388,7 @@ export async function leaveGroup(
   await GroupMember.deleteOne({ groupId: gid, userId: uid });
   await publishInboxUpdate([uid], { kind: "group", id: gid.toString(), reason: "removed" });
   await removeGroupNotifications(gid, [uid]);
+  await dropUserFromGroupCall(gid, uid);
 
   const remainingCount = await GroupMember.countDocuments({ groupId: gid });
 
@@ -392,6 +396,7 @@ export async function leaveGroup(
     await Promise.all([Group.deleteOne({ _id: gid }), Message.deleteMany({ groupId: gid })]);
     await removeNotificationsForGroup(gid);
     await removeGroupInviteData(gid);
+    await endGroupCallForDeletedGroup(gid, [uid]);
     return { ok: true, groupDeleted: true };
   }
 
@@ -467,6 +472,10 @@ export async function deleteGroup(
   ]);
   await removeNotificationsForGroup(gid);
   await removeGroupInviteData(gid);
+  await endGroupCallForDeletedGroup(
+    gid,
+    members.map((m) => m.userId)
+  );
   await publishInboxUpdate(
     members.map((m) => m.userId),
     { kind: "group", id: gid.toString(), reason: "removed" }
