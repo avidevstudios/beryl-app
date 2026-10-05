@@ -35,6 +35,7 @@ import {
 } from "@/server/services/realtime/realtime-provider";
 import { getCurrentUserId } from "@/server/lib/session";
 import { POST as followRoute, DELETE as unfollowRoute } from "@/app/api/users/[targetUserId]/follow/route";
+import { startAtFreshRateLimitWindow } from "./helpers/rate-limit-window";
 
 vi.mock("@/server/lib/session", () => ({ getCurrentUserId: vi.fn() }));
 
@@ -128,6 +129,8 @@ describe("a notification failure never fails the action that caused it", () => {
 
 describe("anti-spam cooldown", () => {
   it("toggling a reaction off and on doesn't produce a fresh unread notification or push", async () => {
+    // Fixed-window limiter: start at the beginning of a window so a slow run can't straddle a boundary.
+    startAtFreshRateLimitWindow(NOTIFICATION_COOLDOWN_SECONDS);
     const me = await makeUser();
     const ann = await makeUser();
     const chatId = await friendChat(me, ann);
@@ -149,6 +152,8 @@ describe("anti-spam cooldown", () => {
   });
 
   it("unfollow / follow / unfollow / follow notifies once", async () => {
+    // Fixed-window limiter: start at the beginning of a window so a slow run can't straddle a boundary.
+    startAtFreshRateLimitWindow(NOTIFICATION_COOLDOWN_SECONDS);
     const me = await makeUser();
     const ann = await makeUser();
     await follow(ann, me);
@@ -163,7 +168,8 @@ describe("anti-spam cooldown", () => {
   });
 
   it("an unread notification stays unread through repeats, and the next window notifies again", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+    // Fixed-window limiter: start at the beginning of a window so a slow run can't straddle a boundary.
+    startAtFreshRateLimitWindow(NOTIFICATION_COOLDOWN_SECONDS);
     const me = await makeUser();
     const ann = await makeUser();
     await createNotification({ recipientId: me, actorId: ann, type: "follow" });

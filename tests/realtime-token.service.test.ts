@@ -13,6 +13,7 @@ import {
   TOKEN_TTL_SECONDS,
   TOKEN_RATE_LIMIT,
 } from "@/server/services/realtime/realtime-token.service";
+import { startAtFreshRateLimitWindow } from "./helpers/rate-limit-window";
 
 let publicKey: KeyLike;
 let kid: string;
@@ -159,6 +160,8 @@ describe("issueRealtimeToken", () => {
   });
 
   it("is rate-limited per user with the shared limiter", async () => {
+    // Fixed-window limiter: start at the beginning of a window so a slow run can't straddle a boundary.
+    startAtFreshRateLimitWindow(TOKEN_RATE_LIMIT.windowSeconds);
     const { a, topic } = await makeFriendChat();
     for (let i = 0; i < TOKEN_RATE_LIMIT.limit; i++) {
       expect((await issueRealtimeToken(a, [topic])).ok).toBe(true);

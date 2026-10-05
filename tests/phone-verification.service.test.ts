@@ -9,6 +9,7 @@ import {
 } from "@/server/services/phone-verification.service";
 import { getLastCapturedSms } from "@/server/services/sms/sms-provider";
 import { normalizePhoneNumber, maskPhoneNumber } from "@/lib/phone";
+import { startAtFreshRateLimitWindow } from "./helpers/rate-limit-window";
 
 async function makeUser(overrides: Partial<Record<string, unknown>> = {}) {
   const id = new Types.ObjectId();
@@ -95,6 +96,8 @@ describe("requestPhoneVerification", () => {
   });
 
   it("rate-limits requests per user with the shared limiter", async () => {
+    // Fixed-window limiter: start at the beginning of a window so a slow run can't straddle a boundary.
+    startAtFreshRateLimitWindow(PHONE_RATE_LIMITS.requestPerUser.windowSeconds);
     const user = await makeUser();
     for (let i = 0; i < PHONE_RATE_LIMITS.requestPerUser.limit; i++) {
       expect((await requestPhoneVerification(user, freshNumber())).ok).toBe(true);
@@ -105,6 +108,8 @@ describe("requestPhoneVerification", () => {
   });
 
   it("rate-limits requests per number, even across different accounts", async () => {
+    // Fixed-window limiter: start at the beginning of a window so a slow run can't straddle a boundary.
+    startAtFreshRateLimitWindow(PHONE_RATE_LIMITS.requestPerNumber.windowSeconds);
     const phone = freshNumber();
     for (let i = 0; i < PHONE_RATE_LIMITS.requestPerNumber.limit; i++) {
       expect((await requestPhoneVerification(await makeUser(), phone)).ok).toBe(true);
@@ -194,6 +199,8 @@ describe("verifyPhoneCode", () => {
   });
 
   it("rate-limits verification attempts per user", async () => {
+    // Fixed-window limiter: start at the beginning of a window so a slow run can't straddle a boundary.
+    startAtFreshRateLimitWindow(PHONE_RATE_LIMITS.verifyPerUser.windowSeconds);
     const user = await makeUser();
     const phone = freshNumber();
     await requestPhoneVerification(user, phone);

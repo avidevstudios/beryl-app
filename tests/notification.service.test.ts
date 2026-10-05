@@ -18,6 +18,7 @@ import {
   NOTIFICATION_READ_RATE_LIMIT,
 } from "@/server/services/notification.service";
 import { getCapturedRealtimeEvents, clearCapturedRealtimeEvents } from "@/server/services/realtime/realtime-provider";
+import { startAtFreshRateLimitWindow } from "./helpers/rate-limit-window";
 
 async function makeUser(name = "Test User") {
   const id = new Types.ObjectId();
@@ -198,6 +199,8 @@ describe("mark read", () => {
   });
 
   it("is rate limited", async () => {
+    // Fixed-window limiter: start at the beginning of a window so a slow run can't straddle a boundary.
+    startAtFreshRateLimitWindow(NOTIFICATION_READ_RATE_LIMIT.windowSeconds);
     const me = await makeUser();
     const id = new Types.ObjectId().toString();
     for (let i = 0; i < NOTIFICATION_READ_RATE_LIMIT.limit; i++) await markNotificationRead(me, id);

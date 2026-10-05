@@ -34,6 +34,7 @@ import { getCurrentUserId } from "@/server/lib/session";
 import { POST as joinRoute } from "@/app/api/invites/[token]/join/route";
 import { GET as previewRoute } from "@/app/api/invites/[token]/route";
 import { safeNextPath } from "@/lib/safe-next";
+import { startAtFreshRateLimitWindow } from "./helpers/rate-limit-window";
 
 vi.mock("@/server/lib/session", () => ({ getCurrentUserId: vi.fn() }));
 
@@ -143,6 +144,8 @@ describe("invite links: create, reset, revoke", () => {
   });
 
   it("link creation is rate limited", async () => {
+    // Fixed-window limiter: start at the beginning of a window so a slow run can't straddle a boundary.
+    startAtFreshRateLimitWindow(INVITE_CREATE_RATE_LIMIT.windowSeconds);
     const owner = await makeUser();
     const groupId = await makeGroup(owner);
     for (let i = 0; i < INVITE_CREATE_RATE_LIMIT.limit; i++) await makeLink(groupId, owner);
@@ -238,6 +241,8 @@ describe("joining by link", () => {
   });
 
   it("join attempts are rate limited", async () => {
+    // Fixed-window limiter: start at the beginning of a window so a slow run can't straddle a boundary.
+    startAtFreshRateLimitWindow(JOIN_RATE_LIMIT.windowSeconds);
     const owner = await makeUser();
     const joiner = await makeUser();
     await makeGroup(owner);

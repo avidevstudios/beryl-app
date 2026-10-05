@@ -25,6 +25,7 @@ import {
 } from "@/server/services/message-actions.service";
 import { getLastCapturedRealtimeEvent, clearCapturedRealtimeEvents } from "@/server/services/realtime/realtime-provider";
 import { MESSAGE_ACTION_RATE_LIMITS } from "@/lib/message-actions-config";
+import { startAtFreshRateLimitWindow } from "./helpers/rate-limit-window";
 
 async function makeUser(name = "Test User") {
   const id = new Types.ObjectId();
@@ -245,6 +246,8 @@ describe("editMessage", () => {
   });
 
   it("is rate limited", async () => {
+    // Fixed-window limiter: start at the beginning of a window so a slow run can't straddle a boundary.
+    startAtFreshRateLimitWindow(MESSAGE_ACTION_RATE_LIMITS.edit.windowSeconds);
     const { a, chatId } = await makeFriendChat();
     const id = await send(chatId, a, "v0");
     for (let i = 1; i <= MESSAGE_ACTION_RATE_LIMITS.edit.limit; i++) {
@@ -451,6 +454,8 @@ describe("toggleReaction", () => {
   });
 
   it("is rate limited", async () => {
+    // Fixed-window limiter: start at the beginning of a window so a slow run can't straddle a boundary.
+    startAtFreshRateLimitWindow(MESSAGE_ACTION_RATE_LIMITS.reaction.windowSeconds);
     const { a, b, chatId } = await makeFriendChat();
     const id = await send(chatId, a, "spam me");
     for (let i = 0; i < MESSAGE_ACTION_RATE_LIMITS.reaction.limit; i++) await toggleReaction(id, b, "❤️");
