@@ -1,11 +1,11 @@
 # Beryl
 
 Private/group messaging, phone- and username-based discovery,
-status updates, TikTok-style channels, and (planned) voice/video calls — a
+status updates, TikTok-style channels, and voice/video calls — a
 professional, free-tier-first foundation.
 
-> **Calling isn't built yet.** 1:1 voice/video calls (WebRTC) are being built in Phase 12b; group
-> calls come after. See `docs/ROADMAP.md` for current status — the phase notes below are a
+> **Calling:** 1:1 voice/video calls (WebRTC) are built (Phase 12b, see `docs/calling.md`); group
+> calls come next. See `docs/ROADMAP.md` for current status — the phase notes below are a
 > historical record from Phase 6.
 
 ## Status: Phase 6 (Group chat + group permissions) built on the approved foundation
@@ -41,7 +41,7 @@ follow/followers/following, private chat + realtime messaging.
 
 - **Message actions** (edit/delete/react/reply/reply-privately) for group messages — Phase 5.5, extended to groups at that time rather than duplicated now.
 - **Media in group messages** — Phase 7 (Cloudinary), same dependency as private-chat media.
-- **Voice/video calls** — not built yet. 1:1 calls are being built in Phase 12b; group calls follow (see `docs/ROADMAP.md`).
+- **Voice/video calls** — 1:1 calls built in Phase 12b (`docs/calling.md`); group calls follow (see `docs/ROADMAP.md`).
 - **Join requests/approval flow** — `approveNewMembers` is stored on the schema but there's no invite-link/discovery mechanism yet for a "pending request" state to attach to.
 - **Group avatar upload** — same Cloudinary dependency as everything else image-related.
 - **The unified Chats+Groups list proposal** from the Phase 6 plan — I didn't wire this up. The plan flagged it explicitly for sign-off and "continue" didn't confirm each flagged item individually, so I kept Chats (Phase 5, approved) and Groups (this phase) as fully parallel, separate lists rather than risk silently changing already-approved `/chat` behavior. `useGroups`/`useChats` both exist and are shaped the same way — merging them client-side into one list is a small, low-risk follow-up whenever you want it.

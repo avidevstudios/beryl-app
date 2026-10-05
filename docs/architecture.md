@@ -52,50 +52,42 @@ there is exactly one place that decides if a message is allowed.
 
 ## 2. Calling architecture
 
-> **Status: not built yet.** This section is the intended design. No calling code exists today:
-> the chat header's phone/video icons are placeholders, there is no signaling code, no
-> `RTCPeerConnection`, and the `Call` model is unused. 1:1 voice/video calls are being built in
-> **Phase 12b**; group calls come after. Since Phase 9, browsers can't broadcast on Beryl's
-> private realtime channels, so Phase 12b relays signaling through the server (an authenticated
-> API route that publishes to the other participant's private topic) instead of browser-to-browser
-> Supabase broadcast.
+> **Status:** 1:1 voice/video calls are built (Phase 12b) — details in `docs/calling.md`. Group calls
+> are not built yet.
 
-**Media**: real WebRTC `RTCPeerConnection`, browser-native, free,
-no vendor.
+**Media**: WebRTC `RTCPeerConnection`, browser-native, free, no vendor
+(`lib/calls/call-session.ts`).
 
-**Signaling — deliberately NOT on Vercel serverless.** Vercel
-functions are request/response and don't hold persistent WebSocket
-connections, so offer/answer/ICE-candidate exchange can't live there.
-Two free-tier-friendly options were considered:
+**Signaling — relayed by the server, delivered over Supabase Realtime.** Vercel functions are
+request/response and can't hold WebSockets, and since Phase 9 browsers can't broadcast on Beryl's
+private realtime channels. So each offer / answer / ICE-candidate batch is POSTed to
+`/api/calls/{id}/signal`; `relaySignal` checks the sender is a participant of the accepted call,
+validates and size-limits it, rate-limits it, and publishes it to the other participant's private
+`user:{id}` topic through the existing server-side realtime provider
+(`server/services/realtime/realtime-provider.ts`). Outgrowing Supabase's free tier, or moving to a
+dedicated signaling server, is a provider swap — the call UI and the `Call` model don't change.
 
-| Option | Free tier | Verdict |
-|---|---|---|
-| Supabase Realtime (Postgres-backed pub/sub, used only as a signaling bus) | Generous free tier, already justified for typing/presence | **Chosen** — one less service to manage, already in the stack |
-| A dedicated Node/`ws` signaling server on Railway/Render free tier | Free tier exists but sleeps/has cold starts on some plans | Rejected as first choice — adds a second deployable to babysit for no benefit over Supabase |
+| Option considered | Verdict |
+|---|---|
+| Supabase Realtime as the relay (server publishes, browsers only receive) | **Chosen** — already in the stack and already secured per user |
+| A dedicated Node/`ws` signaling server on Railway/Render | Rejected for now — a second deployable for no benefit at this scale |
 
-Planned: signaling sits behind the existing server-side realtime
-provider (`server/services/realtime/realtime-provider.ts`), so outgrowing
-Supabase's free tier or moving to a dedicated signaling server later is
-a provider swap — nothing in the call UI or the `Call` model changes.
-(The `CallSignalingProvider` / `SupabaseSignalingProvider` described in
-earlier drafts of this document were never built.)
+**Call state** lives in MongoDB (`Call`), changed only by conditional updates on the current status,
+so concurrent accepts/ends can't both win. `CallLine` (one row per user) enforces one active call per
+user. Timeouts (ringing → missed after 40 s, a silent side ends an accepted call after 45 s) are
+evaluated lazily on the next call operation — there is no background worker.
 
-**TURN (needed because plain STUN fails behind symmetric NATs/strict
-corporate networks — realistically ~10-20% of real-world calls need a
-relay)**: planned — credentials issued by the server, never shipped to
-the browser as static env vars. MVP default is public STUN servers plus a documented free-tier
-TURN option (e.g. Metered.ca's free 50GB/month TURN, or
-OpenRelay) — configured entirely through environment variables, no
-code change needed to swap providers. Group calls beyond 2 participants
-use a full-mesh of peer connections for the MVP (fine up to ~4
-participants); an SFU (e.g. LiveKit's free tier) is the documented
-upgrade path for larger group calls, again behind the same interface
-so it's a provider swap, not a rewrite.
+**ICE (STUN/TURN)**: issued by the server per call (`getIceServers`), never shipped as static browser
+env vars. Default is public STUN only — enough on one computer or one network. TURN (needed behind
+symmetric NATs / strict networks, realistically 10–20% of real-world calls) is optional: `TURN_URLS` +
+`TURN_SHARED_SECRET` produce time-limited credentials (the "TURN REST API" scheme coturn implements).
+No TURN server is set up yet (Phase 16).
 
-**What's stored vs. ephemeral**: the `Call` model persists only the
-*record* (participants, type, status, duration) for call history.
-Offer/answer SDP and ICE candidates are never persisted — they're
-transient signaling data, relayed and discarded.
+**Group calls (not built)**: planned as a full mesh of peer connections for small groups (fine up to
+~4 participants), with an SFU (e.g. LiveKit) as the upgrade path for larger calls.
+
+**What's stored vs. ephemeral**: the `Call` record (participants, type, status, timestamps, duration)
+for history. SDP and ICE candidates are never stored or logged — relayed and discarded.
 
 ---
 
@@ -198,9 +190,9 @@ Rules encoded (server-side, unit-tested — see `tests/relationship.service.test
   every route.
 - The two discovery flows are separated at the **endpoint/DTO** level,
   not just the UI, so there's no accidental data leak path.
-- Calling (planned, Phase 12b) is meant to keep its free-tier choices
-  (Supabase Realtime as the relay, public STUN + a free TURN tier)
-  swappable later without touching `Call`, the UI, or each other.
+- Calling keeps its free-tier choices (Supabase Realtime as the relay,
+  public STUN + optional TURN) swappable later without touching `Call`,
+  the UI, or each other.
 
 If anything here should change, this is the file to edit — the
 service and its tests are the next thing built, so the contract above
