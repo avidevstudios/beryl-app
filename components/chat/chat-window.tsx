@@ -17,6 +17,7 @@ import { useChatMessages } from "@/hooks/use-chat-messages";
 import { useSendMessage, useMarkChatRead, useMarkChatDelivered } from "@/hooks/use-send-message";
 import { useChatRealtime } from "@/hooks/use-chat-realtime";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { useCallStore } from "@/store/call-store";
 import { useMessageThread } from "@/hooks/use-message-thread";
 import { useMessageInteractions } from "@/hooks/use-message-interactions";
 import { MEDIA_KIND_LABELS } from "@/lib/media-config";
@@ -52,6 +53,9 @@ interface PendingMessage {
 export function ChatWindow({ chatId, otherUser, canMessage }: ChatWindowProps) {
   const { data: currentUser } = useCurrentUser();
   const viewerId = currentUser?.user.userId;
+
+  const callActions = useCallStore((s) => s.actions);
+  const inCall = useCallStore((s) => Boolean(s.call && s.call.phase !== "ended"));
 
   const history = useChatMessages(chatId);
   const sendMutation = useSendMessage(chatId);
@@ -189,8 +193,25 @@ export function ChatWindow({ chatId, otherUser, canMessage }: ChatWindowProps) {
             </p>
           </div>
         </Link>
-        <Phone className="h-5 w-5 text-text-muted" aria-label="Voice call (coming in a later phase)" />
-        <Video className="h-5 w-5 text-text-muted" aria-label="Video call (coming in a later phase)" />
+        {/* Phase 12b: the server re-checks canCall; a refusal shows on the call screen. */}
+        <button
+          type="button"
+          className="rounded p-2 hover:bg-surface-elevated disabled:opacity-40"
+          aria-label={`Voice call ${otherUser.name}`}
+          disabled={!callActions || inCall}
+          onClick={() => void callActions?.startCall(otherUser, "voice")}
+        >
+          <Phone className="h-5 w-5 text-primary" />
+        </button>
+        <button
+          type="button"
+          className="rounded p-2 hover:bg-surface-elevated disabled:opacity-40"
+          aria-label={`Video call ${otherUser.name}`}
+          disabled={!callActions || inCall}
+          onClick={() => void callActions?.startCall(otherUser, "video")}
+        >
+          <Video className="h-5 w-5 text-primary" />
+        </button>
       </header>
 
       <div className="flex-1 overflow-y-auto p-3">

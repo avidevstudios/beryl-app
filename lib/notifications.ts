@@ -22,6 +22,8 @@ export function describeNotification(n: AppNotification): { actorName: string; a
       return { actorName, action: `requested to join ${groupName}` };
     case "group_join_approved":
       return { actorName, action: `approved your request to join ${groupName}` };
+    case "missed_call":
+      return { actorName, action: `called you — missed ${n.callType === "video" ? "video" : "voice"} call` };
     case "message_reaction":
       return {
         actorName,

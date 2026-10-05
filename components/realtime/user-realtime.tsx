@@ -13,6 +13,7 @@ import {
   shouldShowDesktopNotification,
   showDesktopNotification,
 } from "@/lib/notifications";
+import { CALL_EVENT_NAMES, emitCallEvent } from "@/lib/calls/call-events";
 import type { AppNotification, InboxUpdate } from "@/types/api";
 
 const LIST_REFRESH_DEBOUNCE_MS = 300;
@@ -42,6 +43,7 @@ export function useInboxTyping(): TypingMap {
  *   and maybe show a desktop notification.
  * - inbox:typing → "typing…" in the list.
  * - notification:new → refresh the bell, and maybe a desktop notification.
+ * - call:* (Phase 12b) → forwarded to the CallManager (lib/calls/call-events.ts).
  * Desktop notifications only fire when the tab is hidden, the user opted
  * in, permission is granted, and the conversation isn't muted.
  */
@@ -131,6 +133,8 @@ export function UserRealtime() {
       const p = payload as { kind: "chat"; id: string; isTyping: boolean };
       setTyping(p.id, p.isTyping);
     },
+    // Phase 12b: calls ride the same topic; the CallManager handles them.
+    ...Object.fromEntries(CALL_EVENT_NAMES.map((event) => [event, (payload: unknown) => emitCallEvent(event, payload)])),
     "notification:new": (payload) => {
       const n = payload as AppNotification & { muted?: boolean };
       void queryClient.invalidateQueries({ queryKey: ["notifications"] });

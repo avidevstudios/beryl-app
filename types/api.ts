@@ -343,7 +343,8 @@ export type AppNotificationType =
   | "group_admin"
   | "message_reaction"
   | "group_join_request"
-  | "group_join_approved";
+  | "group_join_approved"
+  | "missed_call";
 
 export interface AppNotification {
   notificationId: string;
@@ -354,6 +355,8 @@ export interface AppNotification {
   group: { groupId: string; name: string } | null;
   chatId: string | null;
   emoji: string | null;
+  /** Phase 12b — missed_call only. */
+  callType?: "voice" | "video" | null;
   href: string | null;
 }
 
@@ -394,4 +397,51 @@ export interface GroupJoinRequest {
   via: "link" | "member_add";
   invitedBy: { userId: string; name: string } | null;
   createdAt: string;
+}
+
+// Phase 12b — calls (mirrors server/services/call.service.ts).
+
+export type CallStatus = "ringing" | "accepted" | "ended" | "declined" | "cancelled" | "missed" | "busy";
+export type CallType = "voice" | "video";
+
+export interface CallPeer {
+  userId: string;
+  name: string;
+  username: string;
+  avatarUrl: string | null;
+}
+
+export interface CallView {
+  callId: string;
+  type: CallType;
+  status: CallStatus;
+  direction: "outgoing" | "incoming";
+  peer: CallPeer;
+  startedAt: string;
+  ringingExpiresAt: string | null;
+  connectedAt: string | null;
+  endedAt: string | null;
+  durationSeconds: number | null;
+}
+
+export interface CallHistoryPage {
+  items: CallView[];
+  nextCursor: string | null;
+}
+
+export interface IceCandidatePayload {
+  candidate: string;
+  sdpMid?: string | null;
+  sdpMLineIndex?: number | null;
+  usernameFragment?: string | null;
+}
+
+export type CallSignal =
+  | { type: "offer"; sdp: string }
+  | { type: "answer"; sdp: string }
+  | { type: "candidates"; candidates: IceCandidatePayload[] };
+
+export interface IceServersResponse {
+  iceServers: { urls: string[]; username?: string; credential?: string }[];
+  expiresAt: number | null;
 }

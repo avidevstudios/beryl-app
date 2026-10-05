@@ -82,3 +82,21 @@ export function groupJoinDenied(result: { reason: string; resetAt?: Date }) {
   if (known) return jsonError(known.status, known.message, result.reason);
   return Errors.forbidden(result.reason);
 }
+
+const CALL_ERRORS: Record<string, { status: number; message: string }> = {
+  not_found: { status: 404, message: "Call not found." },
+  not_ringing: { status: 409, message: "This call isn't ringing any more." },
+  not_active: { status: 409, message: "This call has ended." },
+  busy: { status: 409, message: "They're on another call." },
+  already_in_call: { status: 409, message: "You're already in a call." },
+  self: { status: 400, message: "You can't call yourself." },
+};
+
+/** Phase 12b — a refused call action. The reason goes in `code`; the message is user-presentable. */
+export function callDenied(result: { reason: string; resetAt?: Date }) {
+  if (result.reason === "rate_limited" && result.resetAt) return Errors.rateLimited(result.resetAt);
+  const known = CALL_ERRORS[result.reason];
+  if (known) return jsonError(known.status, known.message, result.reason);
+  // canCall's denials (blocked either way, or the callee's privacy setting) — one plain answer.
+  return jsonError(403, "You can't call this person.", result.reason);
+}

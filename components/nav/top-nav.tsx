@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MessageCircle, Users, Search, LogOut } from "lucide-react";
+import { MessageCircle, Users, Search, LogOut, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { NotificationBell } from "@/components/notifications/notification-bell";
@@ -38,6 +38,9 @@ export function TopNav() {
         </Link>
         <Link href="/chat?tab=groups" className="rounded p-2 hover:bg-surface-elevated" aria-label="Groups">
           <Users className="h-5 w-5 text-text" />
+        </Link>
+        <Link href="/calls" className="rounded p-2 hover:bg-surface-elevated" aria-label="Calls">
+          <Phone className="h-5 w-5 text-text" />
         </Link>
         <Link href="/search" className="rounded p-2 hover:bg-surface-elevated" aria-label="Search">
           <Search className="h-5 w-5 text-text" />

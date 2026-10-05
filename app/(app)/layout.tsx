@@ -4,6 +4,7 @@ import { getCurrentUserId } from "@/server/lib/session";
 import { TopNav } from "@/components/nav/top-nav";
 import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
 import { UserRealtime } from "@/components/realtime/user-realtime";
+import { CallManager } from "@/components/calls/call-manager";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const userId = await getCurrentUserId();
@@ -13,6 +14,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-background">
       <PresenceHeartbeat />
       <UserRealtime />
+      <CallManager />
       <TopNav />
       <main>{children}</main>
     </div>

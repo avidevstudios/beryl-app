@@ -92,8 +92,10 @@ const capturedEvents: CapturedEvent[] = [];
 class ConsoleRealtimeProvider implements RealtimeProvider {
   async publish(channel: string, event: string, payload: unknown): Promise<void> {
     capturedEvents.push({ channel, event, payload });
+    // Phase 12b: call signaling carries SDP and ICE candidates (IP addresses) — never log it.
+    const shown = event === "call:signal" ? "[call signal — not logged]" : payload;
     // eslint-disable-next-line no-console
-    console.log(`\n📡 [dev realtime — no Supabase configured] ${channel} :: ${event}\n`, payload, "\n");
+    console.log(`\n📡 [dev realtime — no Supabase configured] ${channel} :: ${event}\n`, shown, "\n");
   }
 }
 

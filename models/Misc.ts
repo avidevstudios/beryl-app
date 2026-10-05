@@ -1,36 +1,95 @@
 import { Schema, model, models, Types, type Document, type Model } from "mongoose";
 
+/**
+ * Phase 12b — a 1:1 voice/video call. ringing → accepted → ended, or one
+ * of the terminal outcomes declined / cancelled (the caller hung up while
+ * ringing) / missed (no answer within the ring timeout) / busy (the callee
+ * was already in a call). Every transition is a conditional update on the
+ * current status (server/services/call.service.ts), so two tabs or two
+ * requests can't both accept or end the same call. Only the record is
+ * stored — SDP and ICE candidates are relayed and never persisted.
+ */
+export type CallStatus = "ringing" | "accepted" | "ended" | "declined" | "cancelled" | "missed" | "busy";
+export const ACTIVE_CALL_STATUSES: CallStatus[] = ["ringing", "accepted"];
+
 export interface ICall extends Document {
   _id: Types.ObjectId;
   callerId: Types.ObjectId;
-  calleeIds: Types.ObjectId[]; // supports group calls
+  calleeIds: Types.ObjectId[]; // one entry for a 1:1 call (shape kept for group calls later)
+  /** Caller + callees, for "calls I'm in" queries. */
+  participantIds: Types.ObjectId[];
   chatId?: Types.ObjectId;
   groupId?: Types.ObjectId;
   type: "voice" | "video";
-  status: "missed" | "declined" | "completed" | "failed";
+  status: CallStatus;
+  /** The browser tab that placed / answered the call — signaling is addressed to it. */
+  callerDeviceId?: string;
+  calleeDeviceId?: string;
   startedAt: Date;
+  /** Ringing past this is a missed call (evaluated lazily — no background worker). */
+  ringingExpiresAt?: Date;
   connectedAt?: Date;
   endedAt?: Date;
+  /** Heartbeats while accepted; a side silent for too long ends the call (lazily). */
+  callerSeenAt?: Date;
+  calleeSeenAt?: Date;
   durationSeconds?: number;
+  endedBy?: Types.ObjectId;
 }
 
 const callSchema = new Schema<ICall>({
   callerId: { type: Schema.Types.ObjectId, ref: "User", required: true },
   calleeIds: [{ type: Schema.Types.ObjectId, ref: "User", required: true }],
+  participantIds: [{ type: Schema.Types.ObjectId, ref: "User", required: true }],
   chatId: { type: Schema.Types.ObjectId, ref: "Chat" },
   groupId: { type: Schema.Types.ObjectId, ref: "Group" },
   type: { type: String, enum: ["voice", "video"], required: true },
-  status: { type: String, enum: ["missed", "declined", "completed", "failed"], required: true },
+  status: {
+    type: String,
+    enum: ["ringing", "accepted", "ended", "declined", "cancelled", "missed", "busy"],
+    required: true,
+  },
+  callerDeviceId: { type: String },
+  calleeDeviceId: { type: String },
   startedAt: { type: Date, required: true, default: Date.now },
+  ringingExpiresAt: { type: Date },
   connectedAt: { type: Date },
   endedAt: { type: Date },
+  callerSeenAt: { type: Date },
+  calleeSeenAt: { type: Date },
   durationSeconds: { type: Number },
+  endedBy: { type: Schema.Types.ObjectId, ref: "User" },
 });
 
+callSchema.index({ participantIds: 1, startedAt: -1, _id: -1 });
 callSchema.index({ callerId: 1, startedAt: -1 });
 callSchema.index({ calleeIds: 1, startedAt: -1 });
+callSchema.index({ status: 1, participantIds: 1 });
 
 export const Call: Model<ICall> = models.Call || model<ICall>("Call", callSchema);
+
+/**
+ * Phase 12b — "this user is on this call". One row per user (unique
+ * userId) is the lock behind "one active call per user": starting or
+ * receiving a call inserts a line, and a second concurrent call can't.
+ * Lines are deleted when the call reaches a terminal status; a line left
+ * pointing at a finished call (a crash between steps) is reclaimed.
+ */
+export interface ICallLine extends Document {
+  _id: Types.ObjectId;
+  userId: Types.ObjectId;
+  callId: Types.ObjectId;
+}
+
+const callLineSchema = new Schema<ICallLine>({
+  userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+  callId: { type: Schema.Types.ObjectId, ref: "Call", required: true },
+});
+
+callLineSchema.index({ userId: 1 }, { unique: true });
+callLineSchema.index({ callId: 1 });
+
+export const CallLine: Model<ICallLine> = models.CallLine || model<ICallLine>("CallLine", callLineSchema);
 
 export type NotificationType =
   | "message"

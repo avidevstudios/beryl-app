@@ -32,6 +32,8 @@ export const APP_NOTIFICATION_TYPES = [
   // Phase 12 — join approvals: admins get group_join_request (actor = the requester), the requester gets group_join_approved.
   "group_join_request",
   "group_join_approved",
+  // Phase 12b — you missed a call (no answer, the caller hung up while ringing, or you were busy).
+  "missed_call",
 ] as const;
 export type AppNotificationType = (typeof APP_NOTIFICATION_TYPES)[number];
 
@@ -54,6 +56,8 @@ export interface NotificationView {
   group: { groupId: string; name: string } | null;
   chatId: string | null;
   emoji: string | null;
+  /** Phase 12b — missed_call: which kind of call. */
+  callType: "voice" | "video" | null;
   /** Where clicking it goes — null if the target no longer exists. */
   href: string | null;
 }
@@ -67,6 +71,9 @@ export interface CreateNotificationInput {
   /** message_reaction: the reacted-to message. */
   messageId?: Types.ObjectId;
   emoji?: string;
+  /** missed_call: the call and its kind. */
+  callId?: Types.ObjectId;
+  callType?: "voice" | "video";
 }
 
 /**
@@ -89,6 +96,9 @@ function dedupeKey(recipient: Types.ObjectId, actor: Types.ObjectId, input: Omit
       return `join_request:${recipient}:${input.groupId?.toString() ?? ""}:${actor}`;
     case "group_join_approved":
       return `join_approved:${recipient}:${input.groupId?.toString() ?? ""}`;
+    case "missed_call":
+      // One row per caller: repeated missed calls from the same person update it (and the cooldown keeps them quiet).
+      return `missed_call:${recipient}:${actor}`;
   }
 }
 
@@ -165,6 +175,7 @@ export async function createNotifications(
       ...(input.chatId ? { chatId: input.chatId } : {}),
       ...(input.messageId ? { entityId: input.messageId, entityType: "message" } : {}),
       ...(input.emoji ? { emoji: input.emoji } : {}),
+      ...(input.callId ? { entityId: input.callId, entityType: `call_${input.callType ?? "voice"}` } : {}),
     };
     const ops = entries.map(({ recipient, key, fresh }) => ({
       updateOne: {
@@ -269,7 +280,7 @@ export async function removeNotificationsForGroup(groupId: Types.ObjectId): Prom
   });
 }
 
-type LeanNotification = Pick<INotification, "_id" | "userId" | "type" | "read" | "createdAt" | "actorId" | "groupId" | "chatId" | "emoji">;
+type LeanNotification = Pick<INotification, "_id" | "userId" | "type" | "read" | "createdAt" | "actorId" | "groupId" | "chatId" | "emoji" | "entityType">;
 
 async function blockedUserIds(userId: Types.ObjectId): Promise<Types.ObjectId[]> {
   const blocks = await Block.find({ $or: [{ blockerId: userId }, { blockedId: userId }] }).select("blockerId blockedId").lean();
@@ -302,6 +313,7 @@ async function toViews(rows: LeanNotification[]): Promise<NotificationView[]> {
     }
     // Pending requests are reviewed in group info.
     else if (type === "group_join_request") href = group ? `/groups/${group._id.toString()}/info` : null;
+    else if (type === "missed_call") href = "/calls";
     else if (row.chatId) href = `/chat/${row.chatId.toString()}`;
     else if (row.groupId) href = group ? `/groups/${group._id.toString()}` : null;
 
@@ -316,6 +328,7 @@ async function toViews(rows: LeanNotification[]): Promise<NotificationView[]> {
       group: group ? { groupId: group._id.toString(), name: group.name } : null,
       chatId: row.chatId?.toString() ?? null,
       emoji: row.emoji ?? null,
+      callType: row.entityType === "call_video" ? "video" : row.entityType === "call_voice" ? "voice" : null,
       href,
     };
   });
