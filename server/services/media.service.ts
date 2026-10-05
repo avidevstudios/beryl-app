@@ -7,7 +7,7 @@ import {
   ALLOWED_MIME_TYPES,
   MAX_ATTACHMENTS_PER_MESSAGE,
   MAX_ATTACHMENT_FILE_NAME_LENGTH,
-  MAX_DURATION_SECONDS_FOR_KIND,
+  maxDurationFor,
   MAX_IMAGE_DIMENSION,
   RESOURCE_TYPE_FOR_KIND,
   maxBytesFor,
@@ -66,6 +66,9 @@ export function uploadFolderFor(ctx: UploadContext): string {
       return `beryl/groups/${target}/messages/${uploader}`;
     case "group_avatar":
       return `beryl/groups/${target}/avatar/${uploader}`;
+    case "status":
+      // Phase 13a — a status belongs to its author: one pinned folder per user.
+      return `beryl/status/${uploader}`;
   }
 }
 
@@ -102,6 +105,9 @@ export async function authorizeUploadContext(
       const permission = await canChangeGroupInfo(targetId, userId);
       return permission.allowed ? { allowed: true } : { allowed: false, reason: permission.reason ?? "not_member" };
     }
+    case "status":
+      // Your own status only: the target is you.
+      return targetId === userId.toString() ? { allowed: true } : { allowed: false, reason: "invalid_context" };
   }
 }
 
@@ -207,7 +213,7 @@ function checkAgainstPolicy(
     if (resource.width > MAX_IMAGE_DIMENSION || resource.height > MAX_IMAGE_DIMENSION) return "invalid_dimensions";
   }
 
-  const maxDuration = MAX_DURATION_SECONDS_FOR_KIND[ref.kind];
+  const maxDuration = maxDurationFor(purpose, ref.kind);
   if (maxDuration !== undefined && isPositiveFinite(resource.duration) && resource.duration > maxDuration) {
     return "too_long";
   }

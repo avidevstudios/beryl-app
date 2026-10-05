@@ -15,6 +15,7 @@ import {
 } from "@/server/lib/message-view";
 import {
   deliverAndPublish,
+  fetchLiveStatusIds,
   fetchReplyTargets,
   findReplyTarget,
   recordDelivery,
@@ -122,6 +123,8 @@ export interface NewMessageFields {
   attachments: IMessage["attachments"];
   replyTo?: ReplyTargetDoc | null;
   forwardedFromMessageId?: Types.ObjectId;
+  /** Phase 13a — a reply to a status (authorized by status.service.ts). */
+  statusReply?: IMessage["statusReply"];
 }
 
 /**
@@ -144,6 +147,7 @@ export async function createChatMessage(
     attachments: fields.attachments,
     ...(fields.replyTo ? { replyToMessageId: fields.replyTo._id } : {}),
     ...(fields.forwardedFromMessageId ? { forwardedFromMessageId: fields.forwardedFromMessageId } : {}),
+    ...(fields.statusReply ? { statusReply: fields.statusReply } : {}),
     deliveredTo: [sender],
     readBy: [sender],
   });
@@ -167,7 +171,8 @@ export async function createChatMessage(
   );
 
   const replyTargets = fields.replyTo ? new Map([[fields.replyTo._id.toString(), fields.replyTo]]) : undefined;
-  const view: MessageView = { ...toBaseMessageView(message, replyTargets), chatId: chat._id.toString() };
+  const liveStatusIds = fields.statusReply ? new Set([fields.statusReply.statusId.toString()]) : undefined;
+  const view: MessageView = { ...toBaseMessageView(message, replyTargets, liveStatusIds), chatId: chat._id.toString() };
 
   // Phase 11: both users' unified lists (and browser notifications) update live.
   await publishNewMessageToInboxes({ kind: "chat", id: chat._id }, message);
@@ -212,9 +217,9 @@ export async function getMessages(
   const hasMore = rows.length > take;
   const pageRows = hasMore ? rows.slice(0, take) : rows;
 
-  const replyTargets = await fetchReplyTargets(pageRows);
+  const [replyTargets, liveStatusIds] = await Promise.all([fetchReplyTargets(pageRows), fetchLiveStatusIds(pageRows)]);
   const items: MessageView[] = pageRows.map((row) => ({
-    ...toBaseMessageView(row, replyTargets),
+    ...toBaseMessageView(row, replyTargets, liveStatusIds),
     chatId: chat._id.toString(),
   }));
 

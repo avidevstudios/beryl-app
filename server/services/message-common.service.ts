@@ -3,6 +3,7 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { Message, type IMessage } from "@/models/Message";
 import { Chat } from "@/models/Chat";
 import { Group } from "@/models/Group";
+import { Status } from "@/models/Status";
 import { realtimeProvider } from "@/server/services/realtime/realtime-provider";
 import type { MessageLikeDoc, ReplyTargetDoc } from "@/server/lib/message-view";
 
@@ -31,6 +32,14 @@ export async function fetchReplyTargets(rows: Pick<MessageLikeDoc, "replyToMessa
     .lean<ReplyTargetDoc[]>();
   for (const target of targets) result.set(target._id.toString(), target);
   return result;
+}
+
+/** Phase 13a — which of the statuses these messages reply to still exist and haven't expired (one query). */
+export async function fetchLiveStatusIds(rows: { statusReply?: { statusId: Types.ObjectId } }[]): Promise<Set<string>> {
+  const ids = rows.map((r) => r.statusReply?.statusId).filter((id): id is Types.ObjectId => Boolean(id));
+  if (ids.length === 0) return new Set();
+  const live = await Status.find({ _id: { $in: ids }, expiresAt: { $gt: new Date() } }).select("_id").lean();
+  return new Set(live.map((s) => s._id.toString()));
 }
 
 /**

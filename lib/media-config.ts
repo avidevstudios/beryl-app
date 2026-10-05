@@ -105,18 +105,30 @@ export const MAX_ATTACHMENT_FILE_NAME_LENGTH = 255;
 /** Group avatar — images only, tighter size cap than a chat image. */
 export const GROUP_AVATAR_MAX_BYTES = 5 * MB;
 
-export type UploadPurpose = "chat_message" | "group_message" | "group_avatar";
+/** Phase 13a — status photos and videos: a tighter video cap, and at most 60 s of video. */
+export const STATUS_VIDEO_MAX_BYTES = 50 * MB;
+export const STATUS_VIDEO_MAX_SECONDS = 60;
+
+export type UploadPurpose = "chat_message" | "group_message" | "group_avatar" | "status";
 
 /** Which kinds each upload purpose may produce. */
 export const ALLOWED_KINDS_FOR_PURPOSE: Record<UploadPurpose, readonly MediaKind[]> = {
   chat_message: MEDIA_KINDS,
   group_message: MEDIA_KINDS,
   group_avatar: ["image"],
+  status: ["image", "video"],
 };
 
 export function maxBytesFor(purpose: UploadPurpose, kind: MediaKind): number {
   if (purpose === "group_avatar") return Math.min(GROUP_AVATAR_MAX_BYTES, MAX_BYTES_FOR_KIND[kind]);
+  if (purpose === "status" && kind === "video") return STATUS_VIDEO_MAX_BYTES;
   return MAX_BYTES_FOR_KIND[kind];
+}
+
+/** Max playback length for a purpose — enforced only when Cloudinary reports a duration. */
+export function maxDurationFor(purpose: UploadPurpose, kind: MediaKind): number | undefined {
+  if (purpose === "status" && kind === "video") return STATUS_VIDEO_MAX_SECONDS;
+  return MAX_DURATION_SECONDS_FOR_KIND[kind];
 }
 
 /** Short human label for a media message with no text — used in chat/group list previews and pending bubbles. */

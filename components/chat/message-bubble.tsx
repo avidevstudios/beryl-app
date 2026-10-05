@@ -8,13 +8,14 @@ import { formatBytes } from "@/lib/media-config";
 import { describeReply, summarizeReactions, type DeliveryState } from "@/lib/message-actions";
 import type { MessageView } from "@/types/api";
 import type { AttachmentView } from "@/types/media";
+import { STATUS_KIND_LABELS } from "@/lib/status-config";
 
 export type MessageStatus = "sent" | "pending" | "failed";
 
 interface MessageBubbleProps {
   /** Everything but text/createdAt is optional so pending (optimistic) bubbles and older callers can omit it. */
   message: Pick<MessageView, "text" | "createdAt"> &
-    Partial<Pick<MessageView, "attachments" | "editedAt" | "isDeleted" | "isForwarded" | "replyTo" | "reactions">>;
+    Partial<Pick<MessageView, "attachments" | "editedAt" | "isDeleted" | "isForwarded" | "replyTo" | "statusReply" | "reactions">>;
   isMine: boolean;
   status: MessageStatus;
   /** Only meaningful for isMine messages — whether the other participant has read it. Superseded by deliveryState when given. */
@@ -207,6 +208,23 @@ export function MessageBubble({
                 {describeReply(message.replyTo)}
               </span>
             </button>
+          )}
+          {message.statusReply && (
+            // Phase 13a — a reply to a status: its quote, or a note once it expired or was deleted.
+            <div
+              data-testid="status-quote"
+              className={cn(
+                "mb-1 rounded border-l-4 px-2 py-1 text-xs",
+                isMine ? "border-primary-foreground/60 bg-primary-foreground/15" : "border-primary bg-background/60"
+              )}
+            >
+              <span className="block font-medium">Status</span>
+              <span className={cn("block truncate", !message.statusReply.available && "italic opacity-80")}>
+                {message.statusReply.available
+                  ? message.statusReply.snippet ?? STATUS_KIND_LABELS[message.statusReply.kind]
+                  : "Status no longer available"}
+              </span>
+            </div>
           )}
           {message.attachments && message.attachments.length > 0 && (
             <div className="mb-1 flex flex-col gap-1">

@@ -138,6 +138,8 @@ export interface MessageView {
   isDeleted: boolean;
   isForwarded: boolean;
   replyTo: ReplyPreview | null;
+  /** Phase 13a — a reply to a status (private chats only). */
+  statusReply?: StatusReplyQuote | null;
   reactions: Reaction[];
 }
 
@@ -199,6 +201,8 @@ export interface GroupMessageView {
   isDeleted: boolean;
   isForwarded: boolean;
   replyTo: ReplyPreview | null;
+  /** Phase 13a — a reply to a status (private chats only). */
+  statusReply?: StatusReplyQuote | null;
   reactions: Reaction[];
 }
 
@@ -470,4 +474,56 @@ export type CallSignal =
 export interface IceServersResponse {
   iceServers: { urls: string[]; username?: string; credential?: string }[];
   expiresAt: number | null;
+}
+
+// Phase 13a — status (mirrors server/services/status.service.ts).
+
+export type StatusKind = "text" | "image" | "video";
+export type StatusAudience = "friends" | "followers" | "custom";
+
+/** The quote above a private message that replies to a status. */
+export interface StatusReplyQuote {
+  statusId: string;
+  kind: StatusKind;
+  snippet: string | null;
+  /** false once the status expired or was deleted → "Status no longer available". */
+  available: boolean;
+}
+
+export interface StatusItem {
+  statusId: string;
+  type: StatusKind;
+  text: string | null;
+  backgroundColor: string | null;
+  media: { url: string; width: number | null; height: number | null; durationSeconds: number | null } | null;
+  createdAt: string;
+  expiresAt: string;
+  audience?: StatusAudience;
+  viewCount?: number;
+  viewed?: boolean;
+}
+
+export interface StatusAuthor {
+  userId: string;
+  name: string;
+  username: string;
+  avatarUrl: string | null;
+}
+
+export interface StatusGroup {
+  author: StatusAuthor;
+  statuses: StatusItem[];
+  latestAt: string;
+  allViewed: boolean;
+  canReply: boolean;
+}
+
+export interface StatusFeed {
+  mine: StatusItem[];
+  recent: StatusGroup[];
+  viewed: StatusGroup[];
+}
+
+export interface StatusViewer extends StatusAuthor {
+  viewedAt: string;
 }

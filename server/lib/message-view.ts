@@ -1,5 +1,5 @@
 import { Types } from "mongoose";
-import type { IAttachment, IReaction } from "@/models/Message";
+import type { IAttachment, IReaction, IStatusReplyRef } from "@/models/Message";
 import type { AttachmentView } from "@/types/media";
 import { REPLY_SNIPPET_LENGTH } from "@/lib/message-actions-config";
 
@@ -20,6 +20,7 @@ export interface MessageLikeDoc {
   deletedAt?: Date;
   replyToMessageId?: Types.ObjectId;
   forwardedFromMessageId?: Types.ObjectId;
+  statusReply?: IStatusReplyRef;
   reactions?: IReaction[];
   deliveredTo: Types.ObjectId[];
   readBy: Types.ObjectId[];
@@ -44,6 +45,14 @@ export interface ReplyPreviewView {
   isDeleted: boolean;
 }
 
+/** Phase 13a — the status a message replies to. `available` false → "Status no longer available" (no snippet). */
+export interface StatusReplyView {
+  statusId: string;
+  kind: "text" | "image" | "video";
+  snippet: string | null;
+  available: boolean;
+}
+
 export interface ReactionView {
   userId: string;
   emoji: string;
@@ -65,6 +74,8 @@ export interface BaseMessageView {
   isDeleted: boolean;
   isForwarded: boolean;
   replyTo: ReplyPreviewView | null;
+  /** Phase 13a */
+  statusReply: StatusReplyView | null;
   reactions: ReactionView[];
 }
 
@@ -96,7 +107,9 @@ export function toReplyPreview(replyToId: Types.ObjectId, target: ReplyTargetDoc
  */
 export function toBaseMessageView(
   message: MessageLikeDoc,
-  replyTargets?: Map<string, ReplyTargetDoc>
+  replyTargets?: Map<string, ReplyTargetDoc>,
+  /** Phase 13a — statuses (by id) that still exist and haven't expired; anything else reads as unavailable. */
+  liveStatusIds?: Set<string>
 ): BaseMessageView {
   const isDeleted = Boolean(message.deletedAt);
   return {
@@ -115,10 +128,17 @@ export function toBaseMessageView(
       !isDeleted && message.replyToMessageId
         ? toReplyPreview(message.replyToMessageId, replyTargets?.get(message.replyToMessageId.toString()))
         : null,
+    statusReply:
+      !isDeleted && message.statusReply ? toStatusReplyView(message.statusReply, liveStatusIds) : null,
     reactions: isDeleted
       ? []
       : (message.reactions ?? []).map((r) => ({ userId: r.userId.toString(), emoji: r.emoji })),
   };
+}
+
+export function toStatusReplyView(ref: IStatusReplyRef, liveStatusIds?: Set<string>): StatusReplyView {
+  const available = Boolean(liveStatusIds?.has(ref.statusId.toString()));
+  return { statusId: ref.statusId.toString(), kind: ref.kind, snippet: available ? ref.snippet ?? null : null, available };
 }
 
 export function clampPaginationLimit(limit: number | undefined, defaultLimit: number, maxLimit: number): number {

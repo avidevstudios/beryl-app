@@ -17,6 +17,18 @@ export interface IReaction {
   emoji: string;
 }
 
+/**
+ * Phase 13a — a private message sent as a reply to a status: which status,
+ * and a short quote of it. Whether the status still exists is decided at
+ * read time, so an expired/deleted one shows "Status no longer available".
+ */
+export interface IStatusReplyRef {
+  statusId: Types.ObjectId;
+  kind: "text" | "image" | "video";
+  /** A text status's text, or a photo/video caption — truncated. */
+  snippet?: string;
+}
+
 /** Phase 10 — when a user received / read a message (for Message info). */
 export interface IReceipt {
   userId: Types.ObjectId;
@@ -34,6 +46,8 @@ export interface IMessage extends Document {
   reactions: IReaction[];
   replyToMessageId?: Types.ObjectId;
   forwardedFromMessageId?: Types.ObjectId;
+  /** Phase 13a */
+  statusReply?: IStatusReplyRef;
   editedAt?: Date;
   /** "Delete for everyone": set together with clearing text/attachments/reactions. */
   deletedAt?: Date;
@@ -92,6 +106,16 @@ const messageSchema = new Schema<IMessage>(
     attachments: { type: [attachmentSchema], default: [] },
     reactions: { type: [reactionSchema], default: [] },
     replyToMessageId: { type: Schema.Types.ObjectId, ref: "Message" },
+    statusReply: {
+      type: new Schema<IStatusReplyRef>(
+        {
+          statusId: { type: Schema.Types.ObjectId, ref: "Status", required: true },
+          kind: { type: String, enum: ["text", "image", "video"], required: true },
+          snippet: { type: String, maxlength: 200 },
+        },
+        { _id: false }
+      ),
+    },
     forwardedFromMessageId: { type: Schema.Types.ObjectId, ref: "Message" },
     editedAt: { type: Date },
     deletedAt: { type: Date },

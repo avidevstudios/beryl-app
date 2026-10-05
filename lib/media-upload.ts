@@ -16,7 +16,8 @@ export function validateFileForPurpose(file: File, purpose: UploadPurpose): File
   const entry = ALLOWED_MIME_TYPES[file.type.toLowerCase()];
   if (!entry) return { ok: false, message: "That file type isn't supported." };
   if (!ALLOWED_KINDS_FOR_PURPOSE[purpose].includes(entry.kind)) {
-    return { ok: false, message: purpose === "group_avatar" ? "Choose an image file." : "That file type isn't allowed here." };
+    if (purpose === "group_avatar") return { ok: false, message: "Choose an image file." };
+    return { ok: false, message: purpose === "status" ? "Choose a photo or a video." : "That file type isn't allowed here." };
   }
   const max = maxBytesFor(purpose, entry.kind);
   if (file.size > max) return { ok: false, message: `That file is too large (max ${formatBytes(max)}).` };

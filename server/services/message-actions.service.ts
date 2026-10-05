@@ -13,6 +13,7 @@ import { createChatMessage, type MessageView } from "@/server/services/message.s
 import { createGroupMessage, type GroupMessageView } from "@/server/services/group-message.service";
 import {
   fetchReplyTargets,
+  fetchLiveStatusIds,
   topicFor,
   updateLastMessageIfShowing,
   type ConversationRef,
@@ -131,7 +132,8 @@ async function consumeRateLimit(
 }
 
 async function toConversationView(scope: Scope, message: LeanMessage): Promise<ConversationMessageView> {
-  const base = toBaseMessageView(message, await fetchReplyTargets([message]));
+  const [replyTargets, liveStatusIds] = await Promise.all([fetchReplyTargets([message]), fetchLiveStatusIds([message])]);
+  const base = toBaseMessageView(message, replyTargets, liveStatusIds);
   return scope.kind === "chat"
     ? { ...base, chatId: scope.conversation.id.toString() }
     : { ...base, groupId: scope.conversation.id.toString() };

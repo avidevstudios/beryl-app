@@ -212,32 +212,43 @@ export async function canCall(
   return canMessage(viewerId, targetId);
 }
 
+/**
+ * Phase 13a — the status audience rule, as a pure function of an
+ * already-computed relationship state (viewer → author), so the status feed
+ * can check many statuses with one batched relationship lookup:
+ * - never across a block, either way;
+ * - "friends": a friend; "followers": anyone following the author;
+ * - "custom" (selected friends): on the list AND still a friend.
+ */
+export function resolveCanViewStatus(
+  state: RelationshipState,
+  status: Pick<IStatus, "privacy" | "customAudienceIds">,
+  viewerId: Types.ObjectId
+): PermissionResult {
+  if (state.isSelf) return allow();
+  if (state.isBlockedByViewer || state.isBlockedByTarget) return deny("blocked");
+  switch (status.privacy) {
+    case "friends":
+      return state.isFriend ? allow() : deny("private_status");
+    case "followers":
+      return state.isFollowingTarget ? allow() : deny("private_status");
+    case "custom": {
+      const inAudience = (status.customAudienceIds ?? []).some((id) => (id as unknown as Types.ObjectId).equals(viewerId));
+      if (!inAudience) return deny("not_in_audience");
+      return state.isFriend ? allow() : deny("private_status");
+    }
+    default:
+      return deny("private_status");
+  }
+}
+
 export async function canViewStatus(
   viewerId: string | Types.ObjectId,
   status: Pick<IStatus, "authorId" | "privacy" | "customAudienceIds">
 ): Promise<PermissionResult> {
   const authorId = status.authorId as unknown as Types.ObjectId;
   const state = await getRelationshipState(viewerId, authorId);
-  if (state.isSelf) return allow();
-  if (state.isBlockedByViewer || state.isBlockedByTarget) return deny("blocked");
-
-  switch (status.privacy) {
-    case "everyone":
-      return allow();
-    case "contacts":
-      return state.hasExistingChat || state.isFriend ? allow() : deny("private_status");
-    case "friends":
-      return state.isFriend ? allow() : deny("private_status");
-    case "custom": {
-      const viewer = toId(viewerId);
-      const inAudience = (status.customAudienceIds ?? []).some((id) =>
-        (id as unknown as Types.ObjectId).equals(viewer)
-      );
-      return inAudience ? allow() : deny("not_in_audience");
-    }
-    default:
-      return deny("private_status");
-  }
+  return resolveCanViewStatus(state, status, toId(viewerId));
 }
 
 /**

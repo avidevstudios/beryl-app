@@ -105,3 +105,23 @@ export function callDenied(result: { reason: string; resetAt?: Date }) {
   // canCall's denials (blocked either way, or the callee's privacy setting) — one plain answer.
   return jsonError(403, "You can't call this person.", result.reason);
 }
+
+const STATUS_ERRORS: Record<string, { status: number; message: string }> = {
+  not_found: { status: 404, message: "This status isn't available." },
+  limit_reached: { status: 409, message: "You already have 30 active statuses. Delete one or wait for one to expire." },
+  empty_text: { status: 400, message: "Write something first." },
+  invalid_background: { status: 400, message: "Choose one of the background colours." },
+  missing_media: { status: 400, message: "Upload a photo or video first." },
+  empty_audience: { status: 400, message: "Choose at least one friend." },
+  self: { status: 400, message: "You can't reply to your own status." },
+};
+
+/** Phase 13a — a refused status action. The reason goes in `code`; the message is user-presentable. */
+export function statusDenied(result: { reason: string; resetAt?: Date; attachmentReason?: MediaRejectionReason }) {
+  if (result.reason === "rate_limited" && result.resetAt) return Errors.rateLimited(result.resetAt);
+  if (result.reason === "invalid_attachment" && result.attachmentReason) return mediaRejected(result.attachmentReason);
+  const known = STATUS_ERRORS[result.reason];
+  if (known) return jsonError(known.status, known.message, result.reason);
+  // canMessage's refusals for a reply (blocked, privacy).
+  return jsonError(403, "You can't reply to this person.", result.reason);
+}

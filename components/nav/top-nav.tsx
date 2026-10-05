@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MessageCircle, Users, Search, LogOut, Phone } from "lucide-react";
+import { MessageCircle, Users, Search, LogOut, Phone, CircleDashed } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { Avatar } from "@/components/ui/avatar";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { useUnseenStatusCount } from "@/hooks/use-status";
 import { api } from "@/lib/api-client";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -20,6 +21,7 @@ export function TopNav() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { data } = useCurrentUser();
+  const unseenStatus = useUnseenStatusCount().data?.count ?? 0;
 
   const handleLogout = async () => {
     await api.post("/api/auth/logout");
@@ -38,6 +40,14 @@ export function TopNav() {
         </Link>
         <Link href="/chat?tab=groups" className="rounded p-2 hover:bg-surface-elevated" aria-label="Groups">
           <Users className="h-5 w-5 text-text" />
+        </Link>
+        <Link
+          href="/status"
+          className="relative rounded p-2 hover:bg-surface-elevated"
+          aria-label={unseenStatus > 0 ? `Status, ${unseenStatus} with new updates` : "Status"}
+        >
+          <CircleDashed className="h-5 w-5 text-text" />
+          {unseenStatus > 0 && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" aria-hidden="true" />}
         </Link>
         <Link href="/calls" className="rounded p-2 hover:bg-surface-elevated" aria-label="Calls">
           <Phone className="h-5 w-5 text-text" />
