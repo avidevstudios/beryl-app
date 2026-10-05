@@ -1,9 +1,10 @@
-# Calling (Phase 12b — 1:1 voice and video)
+# Calling (Phase 12b — 1:1, Phase 12c — group calls)
 
 How a 1:1 call works, end to end. Server: `server/services/call.service.ts` (all state changes),
 `models/Misc.ts` (`Call`, `CallLine`), routes under `app/api/calls/`. Client: `lib/calls/`
 (`CallController`, `CallSession`, `getCallMedia`), `components/calls/` (`CallManager`, `CallScreen`,
-`CallHistory`), `store/call-store.ts`. Group calls are not built yet.
+`CallHistory`), `store/call-store.ts`. Group calls (Phase 12c) build on the same pieces — see
+[Group calls](#group-calls-phase-12c).
 
 ## States
 
@@ -112,7 +113,62 @@ network; across strict NATs they need TURN.
 (`missed_call`, one row per caller, cooldown applies) — see `docs/notifications.md`. An incoming call in
 a hidden tab shows a browser notification if the user opted in.
 
+## Group calls (Phase 12c)
+
+Server: `server/services/group-call.service.ts`; routes `app/api/groups/[groupId]/call` (start, and GET
+for the banner) and `app/api/calls/[callId]/join`. The other `/api/calls/{id}/…` routes (end, decline,
+heartbeat, signal, ice-servers, get) go through dispatchers (`hangUpCall`, `declineAnyCall`,
+`heartbeatAnyCall`, `relayAnySignal`, `getIceServersForCall`, `getAnyCall`) that send group calls here and
+1:1 calls to `call.service.ts` unchanged. Client: `MeshTopology` (`lib/calls/group-topology.ts`),
+`GroupCallGrid`, `GroupCallBanner`, and group handling in `CallController`.
+
+**Model** — the same `Call`, with `groupId` set. `status` is `accepted` from the start until the last
+person leaves, then `ended`. `activeParticipants` is who's in it right now (user, tab `deviceId`,
+`seenAt`, `muted`, `cameraOff`); `participantIds` is everyone who ever joined; `calleeIds` the members who
+were rung; `declinedIds` the rung members who declined.
+
+**Rules**
+
+| Rule | How |
+|---|---|
+| Who can start | `canSendGroupMessage` (so admins-only groups: admins only). Starting while a call is going → `call_in_progress`; the client joins it instead. |
+| Who can join | Any current member, while there's room. |
+| At most 4 people | `MAX_GROUP_CALL_PARTICIPANTS`. `joinGroupCall` is ONE conditional `$push` (`activeParticipants[3]` must not exist), so two people racing for the last slot can't both get in. |
+| One call per group | `GroupCallLock` (unique `groupId`), reclaimed if it points at a finished call. |
+| One call per user | The same `CallLine` as 1:1 calls — on another call → `already_in_call`. The same user from a second tab is refused too. |
+| Removed / leaving members | `removeGroupMember` and `leaveGroup` call `dropUserFromGroupCall` at once; `deleteGroup` calls `endGroupCallForDeletedGroup`. Signals from or to someone no longer in the call are refused. |
+| Ending | When the last participant leaves (`removeParticipant` → `finishIfEmpty`). |
+| Timeouts (no worker) | Each participant heart-beats every 15 s (with their mute/camera state). `pruneGroupCall` drops anyone silent for `CALL_STALE_SECONDS` (45) or no longer a member whenever the call is touched (join, heartbeat, banner, chats list, history). |
+
+**Ringing** — `ringMembers`: groups of `GROUP_CALL_RING_MAX_MEMBERS` (8) or fewer ring every other member
+who isn't on a call and has no block with the caller (`call:incoming` with `group` set). It rings for 40 s
+in the client, then stops; the call goes on. Larger groups don't ring. When the call ends, rung members
+who never joined and didn't decline get one `missed_group_call` notification (one row per group).
+
+**Live state** — every change publishes `group-call:state` (`{ groupId, call: summary | null }`) to every
+member's `user:{id}` topic (and to anyone just removed). It drives the "Ongoing call · N of 4 · Join"
+banner, the chats list's call indicator (`InboxItem.activeCall`), and the in-call grid.
+
+**Signaling** — `relayGroupSignal`: the body names the recipient (`to`); sender and recipient must both be
+in the call right now and the sender still a member; same validation, size limits and rate limit as 1:1;
+delivered to the recipient's tab; never logged. **Offer rule:** between two participants, the one with the
+smaller user id makes the offer (`shouldOffer`), so two peers never offer to each other at once.
+
+**ICE** — `getGroupIceServers`: only for someone in the call right now.
+
+**Media topology** — the client only talks to `GroupMediaTopology` (`addPeer`, `removePeer`,
+`handleSignal`, `peers`, `close`). `MeshTopology` implements it with one `CallSession` (the 1:1 peer
+connection) per other participant. A media server (SFU) can replace it without changing the controller
+or screens.
+
+**History** — `listCalls` includes group calls you joined or were rung for, with the group, who started
+it and how many joined. From a member's side: rung and never joined → "missed"; declined → "declined".
+
 ## Not built (see `docs/ROADMAP.md`)
 
-No ringtone; no speaker selection; a reload hangs up; only the caller restarts ICE; no camera switch or
-screen share; no "call" entry in the chat; TURN-relayed calls longer than the credential TTL may drop.
+1:1: no ringtone; no speaker selection; a reload hangs up; only the caller restarts ICE; no camera switch
+or screen share; no "call" entry in the chat; TURN-relayed calls longer than the credential TTL may drop.
+
+Group: a group call doesn't ring again in a tab opened after it started (the banner offers Join); a peer
+whose connection fails is retried only on the next participant update; no active-speaker highlight;
+groups of 9+ members get no ring and no missed-call notification; the mesh is capped at 4 people.

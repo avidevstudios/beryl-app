@@ -27,7 +27,7 @@ helper.
 **Indexes** — `{userId, createdAt}`, `{userId, read}`, unique partial `{dedupeKey}`,
 `{type, entityId}`.
 **Types in use** — `follow`, `friendship`, `group_added`, `group_admin`, `message_reaction`, and (Phase 12)
-`group_join_request`, `group_join_approved`, and (Phase 12b) `missed_call`. Older
+`group_join_request`, `group_join_approved`, (Phase 12b) `missed_call`, and (Phase 12c) `missed_group_call`. Older
 enum values (`message`, `call`, …) are unused and filtered out of every read.
 
 **One row per source (`dedupeKey`)**
@@ -40,6 +40,7 @@ enum values (`message`, `call`, …) are unused and filtered out of every read.
 | join request (to each admin) | `join_request:{admin}:{group}:{requester}` |
 | join approved | `join_approved:{requester}:{group}` |
 | missed call | `missed_call:{callee}:{caller}` (one row per caller; repeated missed calls update it, quietly inside the cooldown) |
+| missed group call | `missed_group_call:{member}:{group}` (one row per group) |
 
 ## Triggers
 
@@ -52,6 +53,7 @@ enum values (`message`, `call`, …) are unused and filtered out of every read.
 | Someone reacts to your message | `message_reaction` | `toggleReaction` (`message-actions.service.ts`) |
 | Someone asks to join a group you admin (link, or a non-admin's add, with approvals on) | `group_join_request` (actor = the requester) | `joinGroupByLink`, `requestApprovalForMembers` (`group-invite.service.ts`) |
 | You missed a call (no answer within 40 s, the caller hung up while ringing, or you were on another call) | `missed_call` (actor = the caller; links to `/calls`) | `call.service.ts` when a call ends as missed / cancelled / busy |
+| You were rung for a group call (groups of 8 or fewer) and never joined or declined it | `missed_group_call` (actor = who started it; links to `/calls`) | `group-call.service.ts` when the call ends |
 | Your request to join was approved | `group_join_approved` (actor = the admin); a non-admin's add that was approved sends `group_added` from that member instead | `approveJoinRequest` |
 
 Ordinary messages **never** create a notification — they reach the user as `inbox:update` on the same

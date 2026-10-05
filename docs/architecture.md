@@ -52,8 +52,8 @@ there is exactly one place that decides if a message is allowed.
 
 ## 2. Calling architecture
 
-> **Status:** 1:1 voice/video calls are built (Phase 12b) — details in `docs/calling.md`. Group calls
-> are not built yet.
+> **Status:** 1:1 voice/video calls (Phase 12b) and group calls of up to 4 people (Phase 12c) are
+> built — details in `docs/calling.md`.
 
 **Media**: WebRTC `RTCPeerConnection`, browser-native, free, no vendor
 (`lib/calls/call-session.ts`).
@@ -83,8 +83,12 @@ symmetric NATs / strict networks, realistically 10–20% of real-world calls) is
 `TURN_SHARED_SECRET` produce time-limited credentials (the "TURN REST API" scheme coturn implements).
 No TURN server is set up yet (Phase 16).
 
-**Group calls (not built)**: planned as a full mesh of peer connections for small groups (fine up to
-~4 participants), with an SFU (e.g. LiveKit) as the upgrade path for larger calls.
+**Group calls (Phase 12c)**: a full mesh — one peer connection per pair of participants — capped at 4
+people. The client reaches media only through `GroupMediaTopology` (`lib/calls/group-topology.ts`), so
+an SFU (e.g. LiveKit) can replace the mesh for larger calls without touching the call controller or
+screens. Signals are relayed pair to pair by the server (both must be in the call; the smaller user id
+offers). One call per group (`GroupCallLock`), one call per user (`CallLine`), and atomic joins; the call
+ends when the last person leaves or everyone goes silent (lazy 45 s check, no worker).
 
 **What's stored vs. ephemeral**: the `Call` record (participants, type, status, timestamps, duration)
 for history. SDP and ICE candidates are never stored or logged — relayed and discarded.
