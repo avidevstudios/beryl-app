@@ -36,6 +36,9 @@ export const APP_NOTIFICATION_TYPES = [
   "missed_call",
   // Phase 12c — you were rung for a group call and never joined it.
   "missed_group_call",
+  // Phase 13b — on your channel videos (actor = who liked / commented).
+  "video_like",
+  "video_comment",
 ] as const;
 export type AppNotificationType = (typeof APP_NOTIFICATION_TYPES)[number];
 
@@ -75,6 +78,8 @@ export interface CreateNotificationInput {
   emoji?: string;
   /** missed_call: the call and its kind. */
   callId?: Types.ObjectId;
+  /** Phase 13b — video_like / video_comment: the video. */
+  videoId?: Types.ObjectId;
   callType?: "voice" | "video";
 }
 
@@ -104,6 +109,10 @@ function dedupeKey(recipient: Types.ObjectId, actor: Types.ObjectId, input: Omit
     case "missed_group_call":
       // One row per group: repeated missed calls in the same group update it.
       return `missed_group_call:${recipient}:${input.groupId?.toString() ?? ""}`;
+    case "video_like":
+    case "video_comment":
+      // One row per person per video (more comments from them update it, quietly inside the cooldown).
+      return `${input.type}:${recipient}:${input.videoId?.toString() ?? ""}:${actor}`;
   }
 }
 
@@ -181,6 +190,7 @@ export async function createNotifications(
       ...(input.messageId ? { entityId: input.messageId, entityType: "message" } : {}),
       ...(input.emoji ? { emoji: input.emoji } : {}),
       ...(input.callId ? { entityId: input.callId, entityType: `call_${input.callType ?? "voice"}` } : {}),
+      ...(input.videoId ? { entityId: input.videoId, entityType: "video" } : {}),
     };
     const ops = entries.map(({ recipient, key, fresh }) => ({
       updateOne: {
@@ -277,6 +287,27 @@ export async function removeJoinRequestNotifications(groupId: Types.ObjectId, re
   });
 }
 
+/** Phase 13b — a like taken back, or someone's last comment on a video deleted: their row for that video goes. Never throws. */
+export async function removeVideoNotification(
+  type: "video_like" | "video_comment",
+  recipientId: Types.ObjectId,
+  actorId: Types.ObjectId,
+  videoId: Types.ObjectId
+): Promise<void> {
+  await safely(`removing a ${type} notification`, async () => {
+    await connectToDatabase();
+    await Notification.deleteMany({ type, userId: recipientId, actorId, entityId: videoId });
+  });
+}
+
+/** Phase 13b — a deleted video takes its like/comment notifications with it. Never throws. */
+export async function removeNotificationsForVideo(videoId: Types.ObjectId): Promise<void> {
+  await safely("removing a deleted video's notifications", async () => {
+    await connectToDatabase();
+    await Notification.deleteMany({ type: { $in: ["video_like", "video_comment"] }, entityId: videoId });
+  });
+}
+
 /** A deleted group takes every notification pointing at it (added, admin, reactions, join requests). Never throws. */
 export async function removeNotificationsForGroup(groupId: Types.ObjectId): Promise<void> {
   await safely("removing a deleted group's notifications", async () => {
@@ -285,7 +316,7 @@ export async function removeNotificationsForGroup(groupId: Types.ObjectId): Prom
   });
 }
 
-type LeanNotification = Pick<INotification, "_id" | "userId" | "type" | "read" | "createdAt" | "actorId" | "groupId" | "chatId" | "emoji" | "entityType">;
+type LeanNotification = Pick<INotification, "_id" | "userId" | "type" | "read" | "createdAt" | "actorId" | "groupId" | "chatId" | "emoji" | "entityType" | "entityId">;
 
 async function blockedUserIds(userId: Types.ObjectId): Promise<Types.ObjectId[]> {
   const blocks = await Block.find({ $or: [{ blockerId: userId }, { blockedId: userId }] }).select("blockerId blockedId").lean();
@@ -319,6 +350,7 @@ async function toViews(rows: LeanNotification[]): Promise<NotificationView[]> {
     // Pending requests are reviewed in group info.
     else if (type === "group_join_request") href = group ? `/groups/${group._id.toString()}/info` : null;
     else if (type === "missed_call" || type === "missed_group_call") href = "/calls";
+    else if ((type === "video_like" || type === "video_comment") && row.entityId) href = `/channels/v/${row.entityId.toString()}`;
     else if (row.chatId) href = `/chat/${row.chatId.toString()}`;
     else if (row.groupId) href = group ? `/groups/${group._id.toString()}` : null;
 

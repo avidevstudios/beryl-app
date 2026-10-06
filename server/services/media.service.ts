@@ -27,6 +27,7 @@ import { getChatIfParticipant } from "@/server/services/chat.service";
 import { canMessage } from "@/server/services/relationship.service";
 import { canSendGroupMessage, canChangeGroupInfo } from "@/server/services/group-permission.service";
 import type { MediaRejectionReason, SignedUploadPayload, SignUploadRequest, UploadedAssetRef } from "@/types/media";
+import { ChannelProfile } from "@/models/ChannelProfile";
 
 /**
  * Phase 7 media pipeline — reusable across upload purposes (chat/group
@@ -69,6 +70,9 @@ export function uploadFolderFor(ctx: UploadContext): string {
     case "status":
       // Phase 13a — a status belongs to its author: one pinned folder per user.
       return `beryl/status/${uploader}`;
+    case "channel_video":
+      // Phase 13b — your own channel's videos.
+      return `beryl/channels/${uploader}/videos`;
   }
 }
 
@@ -108,6 +112,12 @@ export async function authorizeUploadContext(
     case "status":
       // Your own status only: the target is you.
       return targetId === userId.toString() ? { allowed: true } : { allowed: false, reason: "invalid_context" };
+    case "channel_video":
+      // Your own channel only — and you need one.
+      if (targetId !== userId.toString()) return { allowed: false, reason: "invalid_context" };
+      return (await ChannelProfile.exists({ userId: new Types.ObjectId(targetId) }))
+        ? { allowed: true }
+        : { allowed: false, reason: "no_channel" };
   }
 }
 

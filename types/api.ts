@@ -351,7 +351,9 @@ export type AppNotificationType =
   | "group_join_request"
   | "group_join_approved"
   | "missed_call"
-  | "missed_group_call";
+  | "missed_group_call"
+  | "video_like"
+  | "video_comment";
 
 export interface AppNotification {
   notificationId: string;
@@ -526,4 +528,42 @@ export interface StatusFeed {
 
 export interface StatusViewer extends StatusAuthor {
   viewedAt: string;
+}
+
+// Phase 13b — channel videos (mirrors server/services/channel-video.service.ts).
+
+export interface VideoPost {
+  videoId: string;
+  channel: { userId: string; username: string; displayName: string; avatarUrl: string | null };
+  url: string;
+  posterUrl: string;
+  width: number | null;
+  height: number | null;
+  durationSeconds: number | null;
+  caption: string | null;
+  createdAt: string;
+  likeCount: number;
+  commentCount: number;
+  viewCount: number;
+  likedByMe: boolean;
+  isMine: boolean;
+  followingChannel: boolean;
+}
+
+export interface VideoPage {
+  items: VideoPost[];
+  nextCursor: string | null;
+}
+
+export interface VideoCommentItem {
+  commentId: string;
+  author: { userId: string; name: string; username: string; avatarUrl: string | null };
+  text: string;
+  createdAt: string;
+  canDelete: boolean;
+}
+
+export interface VideoCommentPage {
+  items: VideoCommentItem[];
+  nextCursor: string | null;
 }

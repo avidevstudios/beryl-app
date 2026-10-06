@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { ChannelProfileCard } from "@/components/profile/channel-profile-card";
+import { ChannelVideos } from "@/components/channels/channel-videos";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Spinner } from "@/components/ui/spinner";
 import { useChannelProfile } from "@/hooks/use-channel-profile";
@@ -39,6 +40,8 @@ export default function ChannelProfilePage({ params }: { params: { username: str
         variant="full"
         onMessage={() => router.push(`/chat/new?userId=${channelProfile.userId}`)}
       />
+      {/* Phase 13b */}
+      <ChannelVideos username={channelProfile.username} />
     </div>
   );
 }

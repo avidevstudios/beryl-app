@@ -109,7 +109,10 @@ export const GROUP_AVATAR_MAX_BYTES = 5 * MB;
 export const STATUS_VIDEO_MAX_BYTES = 50 * MB;
 export const STATUS_VIDEO_MAX_SECONDS = 60;
 
-export type UploadPurpose = "chat_message" | "group_message" | "group_avatar" | "status";
+/** Phase 13b — channel videos: at most 3 minutes, same 100 MB cap as other videos. */
+export const CHANNEL_VIDEO_MAX_SECONDS = 3 * 60;
+
+export type UploadPurpose = "chat_message" | "group_message" | "group_avatar" | "status" | "channel_video";
 
 /** Which kinds each upload purpose may produce. */
 export const ALLOWED_KINDS_FOR_PURPOSE: Record<UploadPurpose, readonly MediaKind[]> = {
@@ -117,6 +120,7 @@ export const ALLOWED_KINDS_FOR_PURPOSE: Record<UploadPurpose, readonly MediaKind
   group_message: MEDIA_KINDS,
   group_avatar: ["image"],
   status: ["image", "video"],
+  channel_video: ["video"],
 };
 
 export function maxBytesFor(purpose: UploadPurpose, kind: MediaKind): number {
@@ -128,6 +132,7 @@ export function maxBytesFor(purpose: UploadPurpose, kind: MediaKind): number {
 /** Max playback length for a purpose — enforced only when Cloudinary reports a duration. */
 export function maxDurationFor(purpose: UploadPurpose, kind: MediaKind): number | undefined {
   if (purpose === "status" && kind === "video") return STATUS_VIDEO_MAX_SECONDS;
+  if (purpose === "channel_video" && kind === "video") return CHANNEL_VIDEO_MAX_SECONDS;
   return MAX_DURATION_SECONDS_FOR_KIND[kind];
 }
 

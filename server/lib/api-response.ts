@@ -125,3 +125,18 @@ export function statusDenied(result: { reason: string; resetAt?: Date; attachmen
   // canMessage's refusals for a reply (blocked, privacy).
   return jsonError(403, "You can't reply to this person.", result.reason);
 }
+
+const VIDEO_ERRORS: Record<string, { status: number; message: string }> = {
+  not_found: { status: 404, message: "This video isn't available." },
+  no_channel: { status: 403, message: "Create your channel before posting videos." },
+  forbidden: { status: 403, message: "You can't do that." },
+};
+
+/** Phase 13b — a refused channel-video action. The reason goes in `code`; the message is user-presentable. */
+export function videoDenied(result: { reason: string; resetAt?: Date; attachmentReason?: MediaRejectionReason }) {
+  if (result.reason === "rate_limited" && result.resetAt) return Errors.rateLimited(result.resetAt);
+  if (result.reason === "invalid_attachment" && result.attachmentReason) return mediaRejected(result.attachmentReason);
+  const known = VIDEO_ERRORS[result.reason];
+  if (known) return jsonError(known.status, known.message, result.reason);
+  return Errors.forbidden(result.reason);
+}

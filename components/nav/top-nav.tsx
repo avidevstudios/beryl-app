@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MessageCircle, Users, Search, LogOut, Phone, CircleDashed } from "lucide-react";
+import { MessageCircle, Users, Search, LogOut, Phone, CircleDashed, Clapperboard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { NotificationBell } from "@/components/notifications/notification-bell";
@@ -48,6 +48,9 @@ export function TopNav() {
         >
           <CircleDashed className="h-5 w-5 text-text" />
           {unseenStatus > 0 && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" aria-hidden="true" />}
+        </Link>
+        <Link href="/channels" className="rounded p-2 hover:bg-surface-elevated" aria-label="Channels">
+          <Clapperboard className="h-5 w-5 text-text" />
         </Link>
         <Link href="/calls" className="rounded p-2 hover:bg-surface-elevated" aria-label="Calls">
           <Phone className="h-5 w-5 text-text" />
