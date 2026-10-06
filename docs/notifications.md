@@ -27,7 +27,7 @@ helper.
 **Indexes** — `{userId, createdAt}`, `{userId, read}`, unique partial `{dedupeKey}`,
 `{type, entityId}`.
 **Types in use** — `follow`, `friendship`, `group_added`, `group_admin`, `message_reaction`, and (Phase 12)
-`group_join_request`, `group_join_approved`, (Phase 12b) `missed_call`, and (Phase 12c) `missed_group_call`. Older
+`group_join_request`, `group_join_approved`, (Phase 12b) `missed_call`, (Phase 12c) `missed_group_call`, and (Phase 13b) `video_like`, `video_comment`. Older
 enum values (`message`, `call`, …) are unused and filtered out of every read.
 
 **One row per source (`dedupeKey`)**
@@ -41,6 +41,7 @@ enum values (`message`, `call`, …) are unused and filtered out of every read.
 | join approved | `join_approved:{requester}:{group}` |
 | missed call | `missed_call:{callee}:{caller}` (one row per caller; repeated missed calls update it, quietly inside the cooldown) |
 | missed group call | `missed_group_call:{member}:{group}` (one row per group) |
+| video like / comment | `video_like:{owner}:{video}:{actor}`, `video_comment:{owner}:{video}:{actor}` (one row per person per video) |
 
 ## Triggers
 
@@ -54,6 +55,7 @@ enum values (`message`, `call`, …) are unused and filtered out of every read.
 | Someone asks to join a group you admin (link, or a non-admin's add, with approvals on) | `group_join_request` (actor = the requester) | `joinGroupByLink`, `requestApprovalForMembers` (`group-invite.service.ts`) |
 | You missed a call (no answer within 40 s, the caller hung up while ringing, or you were on another call) | `missed_call` (actor = the caller; links to `/calls`) | `call.service.ts` when a call ends as missed / cancelled / busy |
 | You were rung for a group call (groups of 8 or fewer) and never joined or declined it | `missed_group_call` (actor = who started it; links to `/calls`) | `group-call.service.ts` when the call ends |
+| Someone liked / commented on your channel video | `video_like` / `video_comment` (links to `/channels/v/{video}`) | `setVideoLike`, `addVideoComment` (`channel-video.service.ts`) |
 | Your request to join was approved | `group_join_approved` (actor = the admin); a non-admin's add that was approved sends `group_added` from that member instead | `approveJoinRequest` |
 
 Ordinary messages **never** create a notification — they reach the user as `inbox:update` on the same
@@ -68,6 +70,7 @@ topic (unified list + optional browser notification).
 | Unfollow | the unfollower's follow/friendship row to that person | follow route `DELETE` → `removeFollowNotifications` |
 | Removed from / leaving a group | that member's `group_added` + `group_admin` | `removeGroupMember`, `leaveGroup` → `removeGroupNotifications` |
 | Demoted | that member's `group_admin` | `demoteAdmin` → `removeGroupNotifications` |
+| Like removed / someone's last comment on a video deleted / video deleted | that `video_like` / `video_comment` row / all of the video's rows | `removeVideoNotification`, `removeNotificationsForVideo` |
 | Group deleted (or last member leaves) | every row for the group, reactions included | `deleteGroup`, `leaveGroup` → `removeNotificationsForGroup` |
 | Join request approved, declined (silently), cancelled, or the person added directly | every admin's `group_join_request` for that requester | `approveJoinRequest`, `declineJoinRequest`, `cancelJoinRequest`, `clearJoinRequests` → `removeJoinRequestNotifications` |
 | Removed from / leaving a group, or demoted | also that user's join-request rows (and `group_join_approved` on removal/leave) | `removeGroupNotifications` |
