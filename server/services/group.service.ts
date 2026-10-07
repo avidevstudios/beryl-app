@@ -29,7 +29,7 @@ import {
   removeGroupInviteData,
 } from "@/server/services/group-invite.service";
 import { dropUserFromGroupCall, endGroupCallForDeletedGroup } from "@/server/services/group-call.service";
-import { allowGroup, type GroupPermissionResult, type GroupDenialReason } from "@/types/group";
+import { allowGroup, denyGroup, type GroupPermissionResult, type GroupDenialReason } from "@/types/group";
 import type { MediaRejectionReason, UploadedAssetRef } from "@/types/media";
 
 const DEFAULT_LIMIT = 20;
@@ -349,10 +349,11 @@ export async function removeGroupMember(
   const gid = toId(groupId);
   const target = toId(targetUserId);
 
-  await Promise.all([
-    GroupMember.deleteOne({ groupId: gid, userId: target }),
-    Group.updateOne({ _id: gid }, { $inc: { memberCount: -1 } }),
-  ]);
+  // Only the request that actually removed the membership changes the count (two admins removing the
+  // same member at once, or a double click, can't take memberCount down twice).
+  const removed = await GroupMember.deleteOne({ groupId: gid, userId: target });
+  if (removed.deletedCount === 0) return denyGroup("not_found");
+  await Group.updateOne({ _id: gid }, { $inc: { memberCount: -1 } });
   // Phase 11: the group leaves the removed member's list live, and its added/admin notifications go.
   await publishInboxUpdate([target], { kind: "group", id: gid.toString(), reason: "removed" });
   await removeGroupNotifications(gid, [target]);
@@ -385,7 +386,9 @@ export async function leaveGroup(
   const membership = await getGroupMembership(gid, uid);
   if (!membership.isMember) return { ok: false, reason: "not_member" };
 
-  await GroupMember.deleteOne({ groupId: gid, userId: uid });
+  // A second, simultaneous leave finds nothing to delete and stops here (no double count change).
+  const left = await GroupMember.deleteOne({ groupId: gid, userId: uid });
+  if (left.deletedCount === 0) return { ok: false, reason: "not_member" };
   await publishInboxUpdate([uid], { kind: "group", id: gid.toString(), reason: "removed" });
   await removeGroupNotifications(gid, [uid]);
   await dropUserFromGroupCall(gid, uid);

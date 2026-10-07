@@ -227,7 +227,11 @@ export async function createStatus(authorId: string | Types.ObjectId, input: Cre
 export async function deleteStatus(statusId: string, userId: string | Types.ObjectId): Promise<{ ok: true } | { ok: false; reason: "not_found" }> {
   await connectToDatabase();
   if (!Types.ObjectId.isValid(statusId)) return { ok: false, reason: "not_found" };
-  const deleted = await Status.findOneAndDelete({ _id: new Types.ObjectId(statusId), authorId: toId(userId) }).lean<LeanStatus>();
+  // Ownership first, then the delete by _id alone: of several simultaneous deletes, only one gets the
+  // document — and only that one runs the cleanup below.
+  const owned = await Status.findOne({ _id: new Types.ObjectId(statusId), authorId: toId(userId) }).select("_id").lean();
+  if (!owned) return { ok: false, reason: "not_found" };
+  const deleted = await Status.findOneAndDelete({ _id: owned._id }).lean<LeanStatus>();
   if (!deleted) return { ok: false, reason: "not_found" };
   await StatusView.deleteMany({ statusId: deleted._id });
   if (deleted.media) destroyResource(deleted.media.publicId, deleted.media.resourceType).catch(() => {});
