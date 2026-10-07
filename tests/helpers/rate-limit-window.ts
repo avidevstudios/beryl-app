@@ -20,3 +20,22 @@ export function startAtFreshRateLimitWindow(windowSeconds: number): void {
     vi.useRealTimers();
   });
 }
+
+/**
+ * Puts the limiter's counter for `key` at `count` in the current window, so
+ * a rate-limit test needs only a call or two instead of `limit` real calls
+ * (hundreds of writes are slow on WiredTiger). Mirrors MongoRateLimiter's
+ * storage in server/lib/rate-limit.ts: one RateLimit row per
+ * ("<key>:<windowSeconds>s", epoch-aligned windowStart). Use together with
+ * startAtFreshRateLimitWindow so the window can't roll over mid-test.
+ */
+export async function seedRateLimit(key: string, windowSeconds: number, count: number): Promise<void> {
+  const { RateLimit } = await import("@/models/RateLimit");
+  const windowMs = windowSeconds * 1000;
+  const windowStart = new Date(Math.floor(Date.now() / windowMs) * windowMs);
+  await RateLimit.updateOne(
+    { key: `${key}:${windowSeconds}s`, windowStart },
+    { $set: { count, expiresAt: new Date(windowStart.getTime() + windowMs + 60_000) } },
+    { upsert: true }
+  );
+}

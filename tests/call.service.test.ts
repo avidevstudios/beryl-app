@@ -29,7 +29,7 @@ import { getCurrentUserId } from "@/server/lib/session";
 import { POST as signalRoute } from "@/app/api/calls/[callId]/signal/route";
 import { GET as iceRoute } from "@/app/api/calls/[callId]/ice-servers/route";
 import { POST as startRoute } from "@/app/api/calls/route";
-import { startAtFreshRateLimitWindow } from "./helpers/rate-limit-window";
+import { startAtFreshRateLimitWindow, seedRateLimit } from "./helpers/rate-limit-window";
 
 vi.mock("@/server/lib/session", () => ({ getCurrentUserId: vi.fn() }));
 
@@ -346,7 +346,9 @@ describe("signaling relay", () => {
     startAtFreshRateLimitWindow(CALL_SIGNAL_RATE_LIMIT.windowSeconds);
     const { a, b } = await pair();
     const callId = await connected(a, b);
-    for (let i = 0; i < CALL_SIGNAL_RATE_LIMIT.limit; i++) await relaySignal(callId, a, offer);
+    // The limiter starts one short of its limit: the next signal is the last allowed, the one after is refused.
+    await seedRateLimit(`call-signal:${a}:${callId}`, CALL_SIGNAL_RATE_LIMIT.windowSeconds, CALL_SIGNAL_RATE_LIMIT.limit - 1);
+    expect(await relaySignal(callId, a, offer)).toEqual({ ok: true });
     expect(await relaySignal(callId, a, offer)).toMatchObject({ ok: false, reason: "rate_limited" });
   });
 

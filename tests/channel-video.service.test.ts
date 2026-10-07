@@ -38,7 +38,7 @@ import * as commentsRoute from "@/app/api/videos/[videoId]/comments/route";
 import { listNotifications } from "@/server/services/notification.service";
 import { fetchResource, destroyResource, type CloudinaryResource } from "@/server/services/media/cloudinary";
 import { CHANNEL_VIDEO_MAX_SECONDS } from "@/lib/media-config";
-import { startAtFreshRateLimitWindow } from "./helpers/rate-limit-window";
+import { startAtFreshRateLimitWindow, seedRateLimit } from "./helpers/rate-limit-window";
 import type { UploadedAssetRef } from "@/types/media";
 
 const CLOUD = "beryl-test-cloud";
@@ -460,13 +460,18 @@ describe("rate limits on like, comment and view", () => {
     const owner = await makeUser();
     const fan = await makeUser();
     const id = await post(owner);
-    for (let i = 0; i < VIDEO_LIKE_RATE_LIMIT.limit; i++) await setVideoLike(id, fan, i % 2 === 0);
-    expect(await setVideoLike(id, fan, true)).toMatchObject({ ok: false, reason: "rate_limited" });
-    for (let i = 0; i < VIDEO_COMMENT_RATE_LIMIT.limit; i++) await addVideoComment(id, fan, `c${i}`);
+    // Each limiter starts one short of its limit: the next call is the last allowed, the one after is refused.
+    await seedRateLimit(`video-like:${fan}`, VIDEO_LIKE_RATE_LIMIT.windowSeconds, VIDEO_LIKE_RATE_LIMIT.limit - 1);
+    await seedRateLimit(`video-comment:${fan}`, VIDEO_COMMENT_RATE_LIMIT.windowSeconds, VIDEO_COMMENT_RATE_LIMIT.limit - 1);
+    await seedRateLimit(`video-view:${fan}`, VIDEO_VIEW_RATE_LIMIT.windowSeconds, VIDEO_VIEW_RATE_LIMIT.limit - 1);
+
+    expect(await setVideoLike(id, fan, true)).toMatchObject({ ok: true, liked: true });
+    expect(await setVideoLike(id, fan, false)).toMatchObject({ ok: false, reason: "rate_limited" });
+    expect(await addVideoComment(id, fan, "last one")).toMatchObject({ ok: true });
     expect(await addVideoComment(id, fan, "one more")).toMatchObject({ ok: false, reason: "rate_limited" });
-    for (let i = 0; i < VIDEO_VIEW_RATE_LIMIT.limit; i++) await recordVideoView(id, fan);
+    expect(await recordVideoView(id, fan)).toEqual({ ok: true });
     expect(await recordVideoView(id, fan)).toMatchObject({ ok: false, reason: "rate_limited" });
-    expect((await getVideo(id, owner))?.viewCount).toBe(1);
+    expect(await getVideo(id, owner)).toMatchObject({ likeCount: 1, commentCount: 1, viewCount: 1 });
   });
 });
 

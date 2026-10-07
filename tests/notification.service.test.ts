@@ -18,7 +18,7 @@ import {
   NOTIFICATION_READ_RATE_LIMIT,
 } from "@/server/services/notification.service";
 import { getCapturedRealtimeEvents, clearCapturedRealtimeEvents } from "@/server/services/realtime/realtime-provider";
-import { startAtFreshRateLimitWindow } from "./helpers/rate-limit-window";
+import { startAtFreshRateLimitWindow, seedRateLimit } from "./helpers/rate-limit-window";
 
 async function makeUser(name = "Test User") {
   const id = new Types.ObjectId();
@@ -203,7 +203,9 @@ describe("mark read", () => {
     startAtFreshRateLimitWindow(NOTIFICATION_READ_RATE_LIMIT.windowSeconds);
     const me = await makeUser();
     const id = new Types.ObjectId().toString();
-    for (let i = 0; i < NOTIFICATION_READ_RATE_LIMIT.limit; i++) await markNotificationRead(me, id);
+    // The limiter starts one short of its limit: the next call is the last allowed, the one after is refused.
+    await seedRateLimit(`notifications-read:${me}`, NOTIFICATION_READ_RATE_LIMIT.windowSeconds, NOTIFICATION_READ_RATE_LIMIT.limit - 1);
+    await markNotificationRead(me, id);
     const limited = await markNotificationRead(me, id);
     expect(limited.ok).toBe(false);
     if (!limited.ok) expect(limited.reason).toBe("rate_limited");

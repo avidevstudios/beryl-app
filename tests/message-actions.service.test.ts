@@ -25,7 +25,7 @@ import {
 } from "@/server/services/message-actions.service";
 import { getLastCapturedRealtimeEvent, clearCapturedRealtimeEvents } from "@/server/services/realtime/realtime-provider";
 import { MESSAGE_ACTION_RATE_LIMITS } from "@/lib/message-actions-config";
-import { startAtFreshRateLimitWindow } from "./helpers/rate-limit-window";
+import { startAtFreshRateLimitWindow, seedRateLimit } from "./helpers/rate-limit-window";
 
 async function makeUser(name = "Test User") {
   const id = new Types.ObjectId();
@@ -458,7 +458,10 @@ describe("toggleReaction", () => {
     startAtFreshRateLimitWindow(MESSAGE_ACTION_RATE_LIMITS.reaction.windowSeconds);
     const { a, b, chatId } = await makeFriendChat();
     const id = await send(chatId, a, "spam me");
-    for (let i = 0; i < MESSAGE_ACTION_RATE_LIMITS.reaction.limit; i++) await toggleReaction(id, b, "❤️");
+    // The limiter starts one short of its limit: the next reaction is the last allowed, the one after is refused.
+    const { limit, windowSeconds } = MESSAGE_ACTION_RATE_LIMITS.reaction;
+    await seedRateLimit(`message-reaction:${b}`, windowSeconds, limit - 1);
+    expect((await toggleReaction(id, b, "❤️")).ok).toBe(true);
     const limited = await toggleReaction(id, b, "❤️");
     expect(limited.ok).toBe(false);
     if (!limited.ok) expect(limited.reason).toBe("rate_limited");
