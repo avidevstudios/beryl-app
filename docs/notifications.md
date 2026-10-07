@@ -11,10 +11,12 @@ single-recipient wrapper. One call:
 
 1. Skips the actor themselves and anyone with a block in either direction (one batched
    `getRelationshipStates` lookup).
-2. Checks a per-actor cooldown for each recipient (see *Rules*).
-3. Upserts every row in one `bulkWrite`, keyed by `dedupeKey` (one row per source). A duplicate-key
+2. Phase 14: skips anyone who switched this type off in Settings → Notifications (one batched
+   `User` query on `notificationPrefs.<switch>: false`) — no row, no push. See *Preferences*.
+3. Checks a per-actor cooldown for each recipient (see *Rules*).
+4. Upserts every row in one `bulkWrite`, keyed by `dedupeKey` (one row per source). A duplicate-key
    race between concurrent requests is retried once and lands in the same row.
-4. Pushes the rows that are fresh in this cooldown window as `notification:new`, in one batched
+5. Pushes the rows that are fresh in this cooldown window as `notification:new`, in one batched
    broadcast.
 
 These functions **never throw**: any failure is logged (`[notifications] … failed — the action itself
@@ -114,10 +116,29 @@ topic (unified list + optional browser notification).
   notify independently. The limiter uses fixed windows, so a toggle straddling a window boundary can
   push twice.
 
+## Preferences (Phase 14)
+
+Per-type switches in Settings → Notifications, stored on `User.notificationPrefs`; the map from type
+to switch is `NOTIFICATION_PREF_FOR_TYPE` in `lib/notification-prefs.ts`:
+
+| Switch | Types |
+|---|---|
+| `follows` | `follow`, `friendship` |
+| `groups` | `group_added`, `group_admin`, `group_join_request`, `group_join_approved` |
+| `reactions` | `message_reaction` |
+| `calls` | `missed_call`, `missed_group_call` (incoming calls still ring) |
+| `channel` | `video_like`, `video_comment` |
+
+A missing switch means on, so every existing user keeps every notification. A switched-off type is
+filtered in `createNotifications` before anything is written — no row, no push, no popup. Rows created
+before it was switched off stay. `GET/PATCH /api/settings/notifications` (`getNotificationPrefs`,
+`updateNotificationPrefs`, rate-limited with the other settings changes).
+
 ## Browser notifications (client only)
 
 `lib/notifications.ts`. Off until the user opts in per browser (localStorage); permission is only
-requested from a click (the toggle on `/notifications` or the one-time prompt). A popup shows only
+requested from a click (the toggle in Settings → Notifications — moved there from `/notifications`
+in Phase 14 — or the one-time prompt). A popup shows only
 when the tab is hidden, the user opted in, permission is granted, and it isn't muted or their own
 (`shouldShowDesktopNotification`). Clicking focuses the tab and opens the target.
 **There is no Web Push and no service worker** — nothing arrives with no Beryl tab open, and Android
@@ -145,5 +166,6 @@ Chrome shows nothing (Phase 16).
   failure, cooldown, concurrent duplicates, indexes, every cleanup path, batched fan-out, `muted` flag.
 - `tests/realtime-token.service.test.ts` — `user:{id}` granted only to its owner.
 - `tests/components/notifications.test.tsx` — wording, the popup rule, the bell, the opt-in toggle.
+- `tests/notification-prefs.service.test.ts` — every type on and off (row and push), fan-out, the route.
 
 Gaps: no tests for `UserRealtime` (`components/realtime/user-realtime.tsx`) or pagination cursors.
