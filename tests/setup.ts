@@ -53,7 +53,15 @@ function reportMongodTrouble(what: string) {
 // mongodb-memory-server probes a random port by listening on it and only
 // retries on EADDRINUSE. On Windows, ports inside a reserved range (Hyper-V/
 // WSL, see `netsh interface ipv4 show excludedportrange protocol=tcp`)
-// fail with EACCES instead, so try a fresh random port a few times.
+// fail with EACCES instead; and with parallel workers, another process can
+// take the port between the probe and mongod binding it, so mongod exits at
+// startup with code 48 (MongoDB's "network port unavailable"). Both are
+// port-picking races, not database failures: try a fresh random port.
+function isPortRace(err: unknown): boolean {
+  if ((err as NodeJS.ErrnoException).code === "EACCES") return true;
+  return err instanceof Error && /closed unexpectedly with code "48"/.test(err.message);
+}
+
 async function createMongod(attempts = 5): Promise<MongoMemoryServer> {
   for (let attempt = 1; ; attempt++) {
     try {
@@ -61,7 +69,8 @@ async function createMongod(attempts = 5): Promise<MongoMemoryServer> {
         instance: { storageEngine: "wiredTiger", args: ["--wiredTigerCacheSizeGB", "0.25"] },
       });
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== "EACCES" || attempt >= attempts) throw err;
+      if (!isPortRace(err) || attempt >= attempts) throw err;
+      console.error(`[test mongod] startup attempt ${attempt} lost a port race (${err instanceof Error ? err.message : String(err)}); retrying`);
     }
   }
 }
