@@ -10,6 +10,7 @@ import { realtimeProvider } from "@/server/services/realtime/realtime-provider";
 import { userTopic } from "@/server/services/realtime/user-topic.service";
 import { encodeCursor, decodeCursor, cursorFilter } from "@/server/lib/cursor-pagination";
 import { rateLimiter } from "@/server/lib/rate-limit";
+import { NOTIFICATION_PREF_FOR_TYPE } from "@/lib/notification-prefs";
 
 /**
  * Phase 11 — in-app notifications. Created by the services where the
@@ -168,10 +169,16 @@ export async function createNotifications(
     if (candidates.length === 0) return;
 
     const states = await getRelationshipStates(actor, candidates);
-    const recipients = candidates.filter((id) => {
+    const unblocked = candidates.filter((id) => {
       const state = states.get(id.toString());
       return state && !state.isBlockedByViewer && !state.isBlockedByTarget;
     });
+    if (unblocked.length === 0) return;
+
+    // Phase 14: a type switched off in Settings → Notifications creates nothing — no row, no push.
+    const prefKey = NOTIFICATION_PREF_FOR_TYPE[input.type];
+    const optedOut = await User.find({ _id: { $in: unblocked }, [`notificationPrefs.${prefKey}`]: false }).select("_id").lean();
+    const recipients = unblocked.filter((id) => !optedOut.some((u) => u._id.equals(id)));
     if (recipients.length === 0) return;
 
     const entries = await Promise.all(

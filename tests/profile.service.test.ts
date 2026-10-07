@@ -102,19 +102,18 @@ describe("getPersonalProfileView", () => {
 });
 
 describe("updatePersonalProfile", () => {
-  it("updates name, bio, avatarUrl and nested privacy fields", async () => {
+  // Phase 14: photos are set only through a verified upload (tests/settings-profile.service.test.ts).
+  it("updates name, bio and nested privacy fields", async () => {
     const a = await makeUser();
     await updatePersonalProfile(a, {
       name: "New Name",
       bio: "New bio",
-      avatarUrl: "https://cdn.example.com/a.jpg",
       privacy: { whoCanMessage: "everyone" },
     });
 
     const updated = await User.findById(a);
     expect(updated?.name).toBe("New Name");
     expect(updated?.bio).toBe("New bio");
-    expect(updated?.avatarUrl).toBe("https://cdn.example.com/a.jpg");
     expect(updated?.privacy.whoCanMessage).toBe("everyone");
   });
 
@@ -166,19 +165,19 @@ describe("getChannelProfileView", () => {
 });
 
 describe("updateChannelProfile", () => {
-  it("updates displayName, bio, avatarUrl and coverUrl", async () => {
+  it("updates displayName and bio", async () => {
     const a = await makeUser();
     await ChannelProfile.create({ userId: a, username: "creator_a", displayName: "Old Name" });
 
     const success = await updateChannelProfile(a, {
       displayName: "New Display Name",
-      coverUrl: "https://cdn.example.com/cover.jpg",
+      bio: "Channel bio",
     });
     expect(success).toBe(true);
 
     const updated = await ChannelProfile.findOne({ userId: a });
     expect(updated?.displayName).toBe("New Display Name");
-    expect(updated?.coverUrl).toBe("https://cdn.example.com/cover.jpg");
+    expect(updated?.bio).toBe("Channel bio");
   });
 
   it("returns false when the user has no channel to update", async () => {

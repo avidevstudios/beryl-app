@@ -1,34 +1,41 @@
 import { z } from "zod";
+import { NOTIFICATION_PREF_KEYS } from "@/lib/notification-prefs";
 
-const httpsUrlSchema = z
-  .string()
-  .trim()
-  .url("Must be a valid URL.")
-  .refine((v) => v.startsWith("https://"), "URL must use https://.");
+/**
+ * All fields optional — this is a PATCH; only supplied fields are updated.
+ * Strict: unknown keys are rejected. Phase 14: photos are no longer set by
+ * URL here — only through a verified upload (PUT /api/profile/photo), and
+ * only the privacy settings the server enforces can be changed
+ * (findByUsername was never enforced and is left out).
+ */
+export const updatePersonalProfileSchema = z
+  .object({
+    name: z.string().trim().min(1, "Enter your name.").max(60).optional(),
+    bio: z.string().trim().max(160).optional(),
+    privacy: z
+      .object({
+        findByPhone: z.enum(["everyone", "contacts", "nobody"]).optional(),
+        whoCanMessage: z.enum(["everyone", "contacts", "friends"]).optional(),
+        whoCanSeeLastSeen: z.enum(["everyone", "contacts", "nobody"]).optional(),
+        // The default audience for a new status: friends, or followers ("everyone").
+        whoCanSeeStatus: z.enum(["everyone", "friends"]).optional(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
 
-/** All fields optional — this is a PATCH; only supplied fields are updated. */
-export const updatePersonalProfileSchema = z.object({
-  name: z.string().trim().min(1).max(60).optional(),
-  bio: z.string().trim().max(160).optional(),
-  avatarUrl: httpsUrlSchema.optional(),
-  privacy: z
-    .object({
-      findByPhone: z.enum(["everyone", "contacts", "nobody"]).optional(),
-      findByUsername: z.enum(["everyone", "nobody"]).optional(),
-      whoCanMessage: z.enum(["everyone", "contacts", "friends"]).optional(),
-      whoCanSeeLastSeen: z.enum(["everyone", "contacts", "nobody"]).optional(),
-      whoCanSeeStatus: z.enum(["everyone", "contacts", "friends", "custom"]).optional(),
-    })
-    .partial()
-    .optional(),
-});
+export const updateChannelProfileSchema = z
+  .object({
+    displayName: z.string().trim().min(1).max(60).optional(),
+    bio: z.string().trim().max(160).optional(),
+  })
+  .strict();
 
-export const updateChannelProfileSchema = z.object({
-  displayName: z.string().trim().min(1).max(60).optional(),
-  bio: z.string().trim().max(160).optional(),
-  avatarUrl: httpsUrlSchema.optional(),
-  coverUrl: httpsUrlSchema.optional(),
-});
+/** Phase 14 — Settings → Notifications. */
+export const updateNotificationPrefsSchema = z
+  .object(Object.fromEntries(NOTIFICATION_PREF_KEYS.map((key) => [key, z.boolean().optional()])) as Record<(typeof NOTIFICATION_PREF_KEYS)[number], z.ZodOptional<z.ZodBoolean>>)
+  .strict();
 
 export type UpdatePersonalProfileInput = z.infer<typeof updatePersonalProfileSchema>;
 export type UpdateChannelProfileInput = z.infer<typeof updateChannelProfileSchema>;

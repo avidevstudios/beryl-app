@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MessageCircle, Users, Search, LogOut, Phone, CircleDashed, Clapperboard } from "lucide-react";
+import { MessageCircle, Users, Search, LogOut, Phone, CircleDashed, Clapperboard, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { NotificationBell } from "@/components/notifications/notification-bell";
@@ -59,6 +59,9 @@ export function TopNav() {
           <Search className="h-5 w-5 text-text" />
         </Link>
         <NotificationBell />
+        <Link href="/settings" className="rounded p-2 hover:bg-surface-elevated" aria-label="Settings">
+          <Settings className="h-5 w-5 text-text" />
+        </Link>
         <ThemeToggle />
         {data?.user && (
           // Phase 8: your own profile page holds phone/channel setup.

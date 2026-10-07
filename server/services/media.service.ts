@@ -73,6 +73,12 @@ export function uploadFolderFor(ctx: UploadContext): string {
     case "channel_video":
       // Phase 13b — your own channel's videos.
       return `beryl/channels/${uploader}/videos`;
+    case "profile_photo":
+      // Phase 14 — your own profile photo.
+      return `beryl/users/${uploader}/photo`;
+    case "channel_photo":
+      // Phase 14 — your own channel's photo.
+      return `beryl/channels/${uploader}/photo`;
   }
 }
 
@@ -112,7 +118,11 @@ export async function authorizeUploadContext(
     case "status":
       // Your own status only: the target is you.
       return targetId === userId.toString() ? { allowed: true } : { allowed: false, reason: "invalid_context" };
+    case "profile_photo":
+      // Your own profile only: the target is you.
+      return targetId === userId.toString() ? { allowed: true } : { allowed: false, reason: "invalid_context" };
     case "channel_video":
+    case "channel_photo":
       // Your own channel only — and you need one.
       if (targetId !== userId.toString()) return { allowed: false, reason: "invalid_context" };
       return (await ChannelProfile.exists({ userId: new Types.ObjectId(targetId) }))

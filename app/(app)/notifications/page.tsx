@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 import { useInView } from "react-intersection-observer";
 import { Bell } from "lucide-react";
 import { NotificationItem } from "@/components/notifications/notification-item";
-import { DesktopNotificationsToggle } from "@/components/notifications/desktop-notifications-toggle";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { useMarkAllNotificationsRead, useMarkNotificationRead, useNotifications } from "@/hooks/use-notifications";
 
-/** Phase 11 — all notifications (mockup-2), with mark-all-read and the desktop notifications setting. */
+/** Phase 11 — all notifications (mockup-2), with mark-all-read. Phase 14: the switches live in Settings → Notifications. */
 export default function NotificationsPage() {
   const query = useNotifications();
   const markRead = useMarkNotificationRead();
@@ -34,9 +34,13 @@ export default function NotificationsPage() {
         </Button>
       </div>
 
-      <div className="mx-4 mt-3 rounded-lg border border-border bg-surface p-3">
-        <DesktopNotificationsToggle />
-      </div>
+      <p className="mx-4 mt-1 text-sm text-text-muted">
+        Choose what you&apos;re notified about and turn on desktop notifications in{" "}
+        <Link href="/settings/notifications" className="text-primary hover:underline">
+          Settings
+        </Link>
+        .
+      </p>
 
       <div className="mt-2 px-2">
         {query.isLoading ? (

@@ -27,9 +27,7 @@ export async function POST(req: NextRequest) {
   const existingUser = await findUserByEmail(parsed.data.email);
 
   if (existingUser) {
-    const deviceName = req.headers.get("user-agent")?.slice(0, 80) ?? "Unknown device";
     const token = await issueSession(existingUser._id, {
-      deviceName,
       userAgent: req.headers.get("user-agent") ?? undefined,
       ip: req.headers.get("x-forwarded-for") ?? undefined,
     });

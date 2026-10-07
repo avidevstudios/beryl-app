@@ -36,9 +36,7 @@ export async function POST(req: NextRequest) {
     await user.save();
   }
 
-  const deviceName = req.headers.get("user-agent")?.slice(0, 80) ?? "Unknown device";
   const token = await issueSession(user._id, {
-    deviceName,
     userAgent: req.headers.get("user-agent") ?? undefined,
     ip: req.headers.get("x-forwarded-for") ?? undefined,
   });

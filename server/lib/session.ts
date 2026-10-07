@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
+import { Types } from "mongoose";
 import { connectToDatabase } from "@/lib/mongodb";
 import { Session } from "@/models/Misc";
 
@@ -47,24 +48,39 @@ export async function getSession(): Promise<SessionPayload | null> {
   return verifySessionToken(token);
 }
 
-/** Throws-free helper for API routes: returns the userId, but ONLY if the
- * underlying Session record is still valid (not revoked). A signed JWT
- * alone is not sufficient — this is what makes "log out this device" /
- * "log out all other devices" (settings screen) actually take effect
- * immediately, rather than waiting for a 30-day token to expire on its
- * own. */
-export async function getCurrentUserId(): Promise<string | null> {
+/** How stale lastActiveAt may get before a request refreshes it — keeps most requests to a single read. */
+export const LAST_ACTIVE_WRITE_INTERVAL_MS = 5 * 60 * 1000;
+
+/**
+ * The signed-in session for this request, but ONLY if its Session record
+ * is still valid (exists, belongs to the token's user, not revoked). A
+ * signed JWT alone is not sufficient — this is what makes "log out this
+ * device" / "log out all other devices" (Settings → Devices) take effect
+ * on the very next request, rather than when a 30-day token expires.
+ *
+ * Cost: one indexed _id lookup per request; lastActiveAt is written at
+ * most every LAST_ACTIVE_WRITE_INTERVAL_MS, never awaited.
+ */
+export async function getCurrentSession(): Promise<SessionPayload | null> {
   const session = await getSession();
-  if (!session) return null;
+  if (!session || !Types.ObjectId.isValid(session.sessionId)) return null;
 
   await connectToDatabase();
-  const record = await Session.findById(session.sessionId).select("revokedAt");
-  if (!record || record.revokedAt) return null;
+  const record = await Session.findById(session.sessionId).select("userId revokedAt lastActiveAt").lean();
+  if (!record || record.revokedAt || record.userId.toString() !== session.userId) return null;
 
-  // Best-effort — don't fail the request if this write hiccups.
-  Session.updateOne({ _id: session.sessionId }, { $set: { lastActiveAt: new Date() } }).catch(() => {});
+  const now = Date.now();
+  if (!record.lastActiveAt || now - record.lastActiveAt.getTime() > LAST_ACTIVE_WRITE_INTERVAL_MS) {
+    // Best-effort — don't fail the request if this write hiccups.
+    Session.updateOne({ _id: record._id, revokedAt: { $exists: false } }, { $set: { lastActiveAt: new Date(now) } }).catch(() => {});
+  }
 
-  return session.userId;
+  return session;
+}
+
+/** Throws-free helper for API routes and pages: the signed-in userId, or null (see getCurrentSession). */
+export async function getCurrentUserId(): Promise<string | null> {
+  return (await getCurrentSession())?.userId ?? null;
 }
 
 export async function setSessionCookie(token: string): Promise<void> {

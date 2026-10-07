@@ -3,11 +3,11 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { User, type IUser } from "@/models/User";
 import { Session } from "@/models/Misc";
 import { createSessionToken } from "@/server/lib/session";
+import { parseUserAgent } from "@/lib/user-agent";
 import { nanoid } from "nanoid";
 import bcrypt from "bcryptjs";
 
 export interface DeviceInfo {
-  deviceName: string;
   userAgent?: string;
   ip?: string;
 }
@@ -53,11 +53,17 @@ export async function issueSession(userId: Types.ObjectId, device: DeviceInfo): 
   const sessionRef = nanoid(32);
   const refreshTokenHash = await bcrypt.hash(sessionRef, 10);
 
+  // Phase 14: what the Devices screen shows, read from the user agent once at sign-in.
+  const userAgent = device.userAgent?.slice(0, 512);
+  const parsed = parseUserAgent(userAgent);
   const session = await Session.create({
     userId,
     refreshTokenHash,
-    deviceName: device.deviceName,
-    userAgent: device.userAgent,
+    deviceName: parsed.label,
+    browser: parsed.browser,
+    os: parsed.os,
+    deviceType: parsed.deviceType,
+    userAgent,
     ip: device.ip,
   });
 

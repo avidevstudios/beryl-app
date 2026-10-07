@@ -567,3 +567,26 @@ export interface VideoCommentPage {
   items: VideoCommentItem[];
   nextCursor: string | null;
 }
+
+// ---------------------------------------------------------------------------
+// Phase 14 — Settings (server/services/session.service.ts, block.service.ts)
+// ---------------------------------------------------------------------------
+
+export interface SessionInfo {
+  sessionId: string;
+  label: string;
+  browser: string;
+  os: string;
+  deviceType: "mobile" | "tablet" | "desktop";
+  createdAt: string;
+  lastActiveAt: string;
+  current: boolean;
+}
+
+export interface BlockedUser {
+  userId: string;
+  name: string;
+  username: string;
+  avatarUrl: string | null;
+  blockedAt: string;
+}

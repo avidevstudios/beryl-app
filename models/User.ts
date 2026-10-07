@@ -18,6 +18,8 @@ export interface IUser extends Document {
     whoCanSeeLastSeen: "everyone" | "contacts" | "nobody";
     whoCanSeeStatus: "everyone" | "contacts" | "friends" | "custom";
   };
+  /** Phase 14 — per-type notification switches (lib/notification-prefs.ts). Missing = on. */
+  notificationPrefs?: Partial<Record<"follows" | "groups" | "reactions" | "calls" | "channel", boolean>>;
   lastSeenAt?: Date;
   isOnline: boolean;
   createdAt: Date;
@@ -49,6 +51,14 @@ const userSchema = new Schema<IUser>(
       whoCanMessage: { type: String, enum: ["everyone", "contacts", "friends"], default: "friends" },
       whoCanSeeLastSeen: { type: String, enum: ["everyone", "contacts", "nobody"], default: "everyone" },
       whoCanSeeStatus: { type: String, enum: ["everyone", "contacts", "friends", "custom"], default: "friends" },
+    },
+    // No defaults on purpose: a missing switch means "on", so existing users keep every notification.
+    notificationPrefs: {
+      follows: { type: Boolean },
+      groups: { type: Boolean },
+      reactions: { type: Boolean },
+      calls: { type: Boolean },
+      channel: { type: Boolean },
     },
     lastSeenAt: { type: Date },
     isOnline: { type: Boolean, default: false },

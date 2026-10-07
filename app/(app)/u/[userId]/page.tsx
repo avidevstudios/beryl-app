@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Spinner } from "@/components/ui/spinner";
 import { PersonalProfileActions } from "@/components/profile/personal-profile-actions";
 import { AccountSetupCard } from "@/components/profile/account-setup-card";
+import { BlockUserButton } from "@/components/settings/block-user-button";
 import { usePersonalProfile } from "@/hooks/use-personal-profile";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { ApiError } from "@/lib/api-client";
@@ -51,6 +52,10 @@ export default function PersonalProfilePage({ params }: { params: { userId: stri
         <PersonalProfileActions profile={profile} queryKeyToUpdate={["personal-profile", params.userId]} />
       </div>
       {profile.relationship.isSelf && me && <AccountSetupCard me={me} />}
+      {/* Phase 14 */}
+      {!profile.relationship.isSelf && !profile.relationship.isBlocked && (
+        <BlockUserButton userId={profile.userId} name={profile.name} />
+      )}
     </div>
   );
 }

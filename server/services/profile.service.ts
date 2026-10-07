@@ -101,7 +101,6 @@ export async function updatePersonalProfile(
 
   if (input.name !== undefined) update.name = input.name;
   if (input.bio !== undefined) update.bio = input.bio;
-  if (input.avatarUrl !== undefined) update.avatarUrl = input.avatarUrl;
   if (input.privacy) {
     for (const [key, value] of Object.entries(input.privacy)) {
       if (value !== undefined) update[`privacy.${key}`] = value;
@@ -195,8 +194,6 @@ export async function updateChannelProfile(
 
   if (input.displayName !== undefined) update.displayName = input.displayName;
   if (input.bio !== undefined) update.bio = input.bio;
-  if (input.avatarUrl !== undefined) update.avatarUrl = input.avatarUrl;
-  if (input.coverUrl !== undefined) update.coverUrl = input.coverUrl;
 
   if (Object.keys(update).length === 0) return true;
 

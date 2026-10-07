@@ -3,7 +3,15 @@ import { MAX_ATTACHMENTS_PER_MESSAGE, MAX_ATTACHMENT_FILE_NAME_LENGTH } from "@/
 
 const objectId = z.string().length(24);
 
-export const uploadPurposeSchema = z.enum(["chat_message", "group_message", "group_avatar", "status", "channel_video"]);
+export const uploadPurposeSchema = z.enum([
+  "chat_message",
+  "group_message",
+  "group_avatar",
+  "status",
+  "channel_video",
+  "profile_photo",
+  "channel_photo",
+]);
 
 export const signUploadSchema = z.object({
   purpose: uploadPurposeSchema,
@@ -34,5 +42,10 @@ export const attachmentsSchema = z
   .max(MAX_ATTACHMENTS_PER_MESSAGE, `You can attach at most ${MAX_ATTACHMENTS_PER_MESSAGE} files.`);
 
 export const groupAvatarSchema = z.object({
+  asset: uploadedAssetRefSchema,
+});
+
+/** Phase 14 — PUT /api/profile/photo and /api/channel/photo. */
+export const photoUploadSchema = z.object({
   asset: uploadedAssetRefSchema,
 });

@@ -20,7 +20,12 @@ export function usePresenceHeartbeat(): void {
     let timer: ReturnType<typeof setInterval> | null = null;
 
     const ping = () => {
-      void fetch("/api/presence/heartbeat", { method: "POST", credentials: "include" }).catch(() => {});
+      void fetch("/api/presence/heartbeat", { method: "POST", credentials: "include" })
+        .then((res) => {
+          // Phase 14: this device was signed out (Settings → Devices, or the session expired).
+          if (res?.status === 401) window.location.assign("/login");
+        })
+        .catch(() => {});
     };
     const goOffline = (event?: PageTransitionEvent) => {
       // persisted = entering the back/forward cache; the page may come right back.

@@ -112,7 +112,10 @@ export const STATUS_VIDEO_MAX_SECONDS = 60;
 /** Phase 13b — channel videos: at most 3 minutes, same 100 MB cap as other videos. */
 export const CHANNEL_VIDEO_MAX_SECONDS = 3 * 60;
 
-export type UploadPurpose = "chat_message" | "group_message" | "group_avatar" | "status" | "channel_video";
+/** Phase 14 — your profile photo and your channel's photo: images only, same 5 MB cap as a group photo. */
+export const PROFILE_PHOTO_MAX_BYTES = 5 * MB;
+
+export type UploadPurpose = "chat_message" | "group_message" | "group_avatar" | "status" | "channel_video" | "profile_photo" | "channel_photo";
 
 /** Which kinds each upload purpose may produce. */
 export const ALLOWED_KINDS_FOR_PURPOSE: Record<UploadPurpose, readonly MediaKind[]> = {
@@ -121,10 +124,13 @@ export const ALLOWED_KINDS_FOR_PURPOSE: Record<UploadPurpose, readonly MediaKind
   group_avatar: ["image"],
   status: ["image", "video"],
   channel_video: ["video"],
+  profile_photo: ["image"],
+  channel_photo: ["image"],
 };
 
 export function maxBytesFor(purpose: UploadPurpose, kind: MediaKind): number {
   if (purpose === "group_avatar") return Math.min(GROUP_AVATAR_MAX_BYTES, MAX_BYTES_FOR_KIND[kind]);
+  if (purpose === "profile_photo" || purpose === "channel_photo") return Math.min(PROFILE_PHOTO_MAX_BYTES, MAX_BYTES_FOR_KIND[kind]);
   if (purpose === "status" && kind === "video") return STATUS_VIDEO_MAX_BYTES;
   return MAX_BYTES_FOR_KIND[kind];
 }

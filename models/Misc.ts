@@ -235,6 +235,10 @@ export interface ISession extends Document {
   userId: Types.ObjectId;
   refreshTokenHash: string;
   deviceName: string;
+  /** Phase 14 — read from the user agent at sign-in. Sessions from before Phase 14 don't have them (see session.service.ts). */
+  browser?: string;
+  os?: string;
+  deviceType?: "mobile" | "tablet" | "desktop";
   userAgent?: string;
   ip?: string;
   lastActiveAt: Date;
@@ -247,6 +251,9 @@ const sessionSchema = new Schema<ISession>(
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     refreshTokenHash: { type: String, required: true },
     deviceName: { type: String, required: true },
+    browser: { type: String },
+    os: { type: String },
+    deviceType: { type: String, enum: ["mobile", "tablet", "desktop"] },
     userAgent: { type: String },
     ip: { type: String },
     lastActiveAt: { type: Date, default: Date.now },
