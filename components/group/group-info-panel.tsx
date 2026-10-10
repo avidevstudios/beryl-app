@@ -98,7 +98,7 @@ export function GroupInfoPanel({ groupId }: GroupInfoPanelProps) {
         >
           <span>{actionError}</span>
           <button type="button" onClick={() => setActionError(null)} aria-label="Dismiss">
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       )}
@@ -129,7 +129,7 @@ export function GroupInfoPanel({ groupId }: GroupInfoPanelProps) {
               <h1 className="text-xl font-semibold text-text">{info.name}</h1>
               {info.canChangeInfo && (
                 <Button variant="ghost" size="sm" onClick={() => setEditingDetails(true)} aria-label="Edit group name and description">
-                  <Pencil className="h-4 w-4" />
+                  <Pencil className="h-4 w-4" aria-hidden="true" />
                 </Button>
               )}
             </div>
@@ -148,7 +148,7 @@ export function GroupInfoPanel({ groupId }: GroupInfoPanelProps) {
           <h2 className="text-sm font-medium text-text-muted">Members ({members.length})</h2>
           {info.canAddMembers && !addingMembers && (
             <Button variant="ghost" size="sm" onClick={() => setAddingMembers(true)}>
-              <UserPlus className="h-4 w-4" /> Add members
+              <UserPlus className="h-4 w-4" aria-hidden="true" /> Add members
             </Button>
           )}
         </div>
@@ -194,7 +194,7 @@ export function GroupInfoPanel({ groupId }: GroupInfoPanelProps) {
             aria-expanded={settingsOpen}
           >
             <span className="flex items-center gap-2">
-              <Settings className="h-4 w-4 text-text-muted" /> Group settings
+              <Settings className="h-4 w-4 text-text-muted" aria-hidden="true" /> Group settings
             </span>
             <span className="text-text-muted">{settingsOpen ? "Hide" : "Show"}</span>
           </button>
@@ -214,11 +214,11 @@ export function GroupInfoPanel({ groupId }: GroupInfoPanelProps) {
 
       <div className="mt-6 flex flex-col gap-2">
         <Button variant="secondary" onClick={handleLeave} disabled={leaveMutation.isPending}>
-          <LogOut className="h-4 w-4" /> Leave group
+          <LogOut className="h-4 w-4" aria-hidden="true" /> Leave group
         </Button>
         {info.isCreator && (
           <Button variant="destructive" onClick={handleDelete} disabled={deleteMutation.isPending}>
-            <Trash2 className="h-4 w-4" /> Delete group
+            <Trash2 className="h-4 w-4" aria-hidden="true" /> Delete group
           </Button>
         )}
       </div>

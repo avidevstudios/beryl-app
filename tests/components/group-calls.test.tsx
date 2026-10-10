@@ -228,7 +228,7 @@ describe("CallManager — group calls", () => {
   });
 
   it("starting while a call is going joins it instead", async () => {
-    const { post } = setup({ startError: new ApiError(409, "There's already a call in this group — join it instead.", "call_in_progress") });
+    const { post } = setup({ startError: new ApiError(409, "There's already a call in this group. Join it instead.", "call_in_progress") });
     await act(() => useCallStore.getState().actions!.startGroupCall({ groupId: "g1", name: "Team", avatarUrl: null }, "video"));
     expect(post).toHaveBeenCalledWith("/api/calls/gc1/join", { deviceId: "tab-test-1111" });
     expect(await screen.findByRole("group", { name: "Ann" })).toBeInTheDocument();
@@ -347,6 +347,6 @@ describe("CallHistory — group calls", () => {
         callType: "voice",
         href: "/calls",
       }).action
-    ).toBe("started a voice call in Team — missed");
+    ).toBe("started a voice call in Team (missed)");
   });
 });

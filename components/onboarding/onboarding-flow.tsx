@@ -88,7 +88,7 @@ export function OnboardingFlow() {
   return (
     <OnboardingCard title="You're all set" subtitle="You can add a phone number or a channel any time from your profile.">
       <div className="flex flex-col items-center gap-4">
-        <CheckCircle2 className="h-12 w-12 text-primary" />
+        <CheckCircle2 className="h-12 w-12 text-primary" aria-hidden="true" />
         <Button className="w-full" onClick={() => router.push(nextPathFromLocation() ?? "/chat")}>
           Start chatting
         </Button>

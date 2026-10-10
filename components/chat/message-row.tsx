@@ -71,7 +71,7 @@ export function MessageRow({ message, viewerId, actions, handlers, ...bubbleProp
               onClick={() => setMenuOpen((open) => !open)}
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-text-muted opacity-0 transition-opacity hover:bg-surface-elevated focus:opacity-100 group-hover:opacity-100 aria-expanded:opacity-100"
             >
-              <ChevronDown className="h-4 w-4" />
+              <ChevronDown className="h-4 w-4" aria-hidden="true" />
             </button>
           ) : null
         }

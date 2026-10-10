@@ -47,7 +47,7 @@ export function GroupList() {
   if (items.length === 0) {
     return (
       <EmptyState
-        icon={<Users className="h-8 w-8" />}
+        icon={<Users className="h-8 w-8" aria-hidden="true" />}
         title="No groups yet"
         description="Create a group to start chatting with several people at once."
       />

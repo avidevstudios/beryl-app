@@ -1,6 +1,13 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentUserId } from "@/server/lib/session";
 import { JoinGroupCard } from "@/components/group/join-group-card";
+
+export const metadata: Metadata = {
+  title: "Join group",
+  description: "Join a group from an invite link.",
+  robots: { index: false, follow: false },
+};
 
 /** Phase 12 — an invite link. Signed-out visitors sign in first and come back here (?next=). */
 export default async function JoinGroupPage({ params }: { params: { token: string } }) {

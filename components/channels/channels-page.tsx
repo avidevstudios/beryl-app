@@ -34,7 +34,7 @@ export function ChannelsPage() {
       <div className="mb-3 flex items-center justify-between">
         <h1 className="text-xl font-semibold text-text">Channels</h1>
         <Button size="sm" onClick={() => setPosting((p) => !p)} disabled={!me}>
-          <Plus className="h-4 w-4" /> Post a video
+          <Plus className="h-4 w-4" aria-hidden="true" /> Post a video
         </Button>
       </div>
 
@@ -44,7 +44,7 @@ export function ChannelsPage() {
             <VideoComposer currentUserId={me.user.userId} onDone={() => setPosting(false)} />
           ) : (
             <div className="rounded-xl border border-border p-3">
-              <p className="mb-2 text-sm text-text">Create your channel first — it's where your videos live.</p>
+              <p className="mb-2 text-sm text-text">Create your channel first. It's where your videos live.</p>
               <ChannelSetupForm
                 defaultUsername={me.user.username}
                 defaultDisplayName={me.user.name}
@@ -79,6 +79,16 @@ export function ChannelsPage() {
         <div className="flex justify-center py-10">
           <Spinner className="h-6 w-6" />
         </div>
+      ) : feed.isError ? (
+        <EmptyState
+          title="Couldn't load videos"
+          description="Something went wrong. Try again."
+          action={
+            <Button variant="secondary" size="sm" onClick={() => feed.refetch()}>
+              Retry
+            </Button>
+          }
+        />
       ) : videos.length === 0 ? (
         <EmptyState
           title="No videos yet"

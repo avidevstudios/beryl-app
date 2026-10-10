@@ -34,14 +34,14 @@ export function VideoGrid({ videos, onOpen, hasMore, loadingMore, onLoadMore, sh
                 <div className="absolute inset-x-0 bottom-0 flex items-center gap-2 bg-gradient-to-t from-black/70 to-transparent p-2 text-xs text-white">
                   {v.isMine && (
                     <span className="flex items-center gap-0.5" aria-label={`${v.viewCount} views`}>
-                      <Eye className="h-3.5 w-3.5" /> {v.viewCount}
+                      <Eye className="h-3.5 w-3.5" aria-hidden="true" /> {v.viewCount}
                     </span>
                   )}
                   <span className="flex items-center gap-0.5" aria-label={`${v.likeCount} likes`}>
-                    <Heart className="h-3.5 w-3.5" /> {v.likeCount}
+                    <Heart className="h-3.5 w-3.5" aria-hidden="true" /> {v.likeCount}
                   </span>
                   <span className="flex items-center gap-0.5" aria-label={`${v.commentCount} comments`}>
-                    <MessageCircle className="h-3.5 w-3.5" /> {v.commentCount}
+                    <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" /> {v.commentCount}
                   </span>
                 </div>
               </div>

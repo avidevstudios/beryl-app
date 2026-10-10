@@ -28,7 +28,7 @@ describe("describeNotification", () => {
   it("words every type", () => {
     const g = { groupId: "g1", name: "Travel Buddies" };
     expect(describeNotification(notification({ type: "follow" }))).toEqual({ actorName: "Sarah Daily", action: "started following you" });
-    expect(describeNotification(notification({ type: "friendship" })).action).toBe("followed you back — you're now friends");
+    expect(describeNotification(notification({ type: "friendship" })).action).toBe("followed you back. You're now friends");
     expect(describeNotification(notification({ type: "group_added", group: g })).action).toBe("added you to Travel Buddies");
     expect(describeNotification(notification({ type: "group_admin", group: g })).action).toBe("made you an admin of Travel Buddies");
     expect(describeNotification(notification({ type: "message_reaction", emoji: "❤️" })).action).toBe("reacted ❤️ to your message");

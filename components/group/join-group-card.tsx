@@ -35,7 +35,7 @@ export function JoinGroupCard({ token }: { token: string }) {
     const message = preview.error instanceof ApiError ? preview.error.message : "This invite link is invalid or has expired.";
     return (
       <div className="flex flex-col items-center gap-4">
-        <EmptyState title="Can't open this invite" description={message} />
+        <EmptyState titleAs="h1" title="Can't open this invite" description={message} />
         <Link href="/chat" className="text-sm font-medium text-primary">
           Go to your chats
         </Link>

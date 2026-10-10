@@ -5,6 +5,7 @@ import { Mic, MicOff, Phone, PhoneOff, Video, VideoOff, X } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { GroupCallGrid } from "@/components/calls/group-call-grid";
 import { cn } from "@/lib/utils";
+import { useFocusTrap } from "@/hooks/use-focus-trap";
 import type { CallActions, CallUiState } from "@/store/call-store";
 
 export function formatCallDuration(totalSeconds: number): string {
@@ -122,9 +123,24 @@ export function CallScreen({ call, actions }: CallScreenProps) {
   const groupGrid = Boolean(call.group) && call.phase === "active";
   const showVideo = call.type === "video" && inCall && !call.group;
   const hasLocalVideo = Boolean(call.localStream?.getVideoTracks().length);
+  const dialogRef = useFocusTrap<HTMLDivElement>({ focusContainer: true });
+
+  // Escape only closes the "call ended" screen; it never ends or declines a live call.
+  const { dismiss } = actions;
+  const ended = call.phase === "ended";
+  useEffect(() => {
+    if (!ended) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") dismiss();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [ended, dismiss]);
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label={
@@ -132,7 +148,7 @@ export function CallScreen({ call, actions }: CallScreenProps) {
           ? `Group ${call.type === "video" ? "video" : "voice"} call in ${call.group.name}`
           : `${call.type === "video" ? "Video" : "Voice"} call with ${call.peer.name}`
       }
-      className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-slate-950 px-6 py-10 text-white"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-slate-950 px-6 py-10 text-white focus:outline-none"
     >
       {showVideo && (
         <video
@@ -190,10 +206,10 @@ export function CallScreen({ call, actions }: CallScreenProps) {
         {call.phase === "incoming" && (
           <>
             <RoundButton label="Decline" tone="danger" onClick={() => void actions.decline()}>
-              <PhoneOff className="h-6 w-6" />
+              <PhoneOff className="h-6 w-6" aria-hidden="true" />
             </RoundButton>
             <RoundButton label="Accept" tone="accept" onClick={() => void actions.accept()}>
-              {call.type === "video" ? <Video className="h-6 w-6" /> : <Phone className="h-6 w-6" />}
+              {call.type === "video" ? <Video className="h-6 w-6" aria-hidden="true" /> : <Phone className="h-6 w-6" aria-hidden="true" />}
             </RoundButton>
           </>
         )}
@@ -201,7 +217,7 @@ export function CallScreen({ call, actions }: CallScreenProps) {
         {(call.phase === "outgoing" || inCall) && (
           <>
             <RoundButton label={call.muted ? "Unmute" : "Mute"} tone={call.muted ? "active" : "neutral"} onClick={actions.toggleMute}>
-              {call.muted ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
+              {call.muted ? <MicOff className="h-6 w-6" aria-hidden="true" /> : <Mic className="h-6 w-6" aria-hidden="true" />}
             </RoundButton>
             {call.type === "video" && hasLocalVideo && (
               <RoundButton
@@ -209,18 +225,18 @@ export function CallScreen({ call, actions }: CallScreenProps) {
                 tone={call.cameraOff ? "active" : "neutral"}
                 onClick={actions.toggleCamera}
               >
-                {call.cameraOff ? <VideoOff className="h-6 w-6" /> : <Video className="h-6 w-6" />}
+                {call.cameraOff ? <VideoOff className="h-6 w-6" aria-hidden="true" /> : <Video className="h-6 w-6" aria-hidden="true" />}
               </RoundButton>
             )}
             <RoundButton label={call.group ? "Leave" : "End"} tone="danger" onClick={() => void actions.hangUp()}>
-              <PhoneOff className="h-6 w-6" />
+              <PhoneOff className="h-6 w-6" aria-hidden="true" />
             </RoundButton>
           </>
         )}
 
         {call.phase === "ended" && (
           <RoundButton label="Close" onClick={actions.dismiss}>
-            <X className="h-6 w-6" />
+            <X className="h-6 w-6" aria-hidden="true" />
           </RoundButton>
         )}
       </div>

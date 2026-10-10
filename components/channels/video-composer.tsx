@@ -54,7 +54,7 @@ export function VideoComposer({ currentUserId, onDone }: { currentUserId: string
           <Spinner /> Uploading… {Math.round(upload.state.progress * 100)}%
         </p>
       )}
-      {upload.state.status === "error" && <p className="text-sm text-error">{upload.state.message}</p>}
+      {upload.state.status === "error" && <p role="alert" className="text-sm text-error">{upload.state.message}</p>}
       {previewUrl && upload.state.status === "ready" && <video src={previewUrl} controls className="max-h-64 rounded-lg" />}
       <textarea
         value={caption}

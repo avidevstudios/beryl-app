@@ -56,7 +56,7 @@ const END_LABELS: Record<CallStatus, { outgoing: string; incoming: string }> = {
   declined: { outgoing: "Call declined", incoming: "Call declined" },
   cancelled: { outgoing: "Call cancelled", incoming: "Missed call" },
   missed: { outgoing: "No answer", incoming: "Missed call" },
-  busy: { outgoing: "Busy — they're on another call", incoming: "Missed call" },
+  busy: { outgoing: "Busy: they're on another call", incoming: "Missed call" },
 };
 
 function messageOf(err: unknown, fallback: string): string {

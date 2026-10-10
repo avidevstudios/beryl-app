@@ -72,8 +72,8 @@ export async function getCallMedia(
         stream,
         notice:
           name === "NotFoundError"
-            ? "No camera found — continuing with audio only."
-            : "Your camera is in use by another app or tab — continuing with audio only.",
+            ? "No camera found. Continuing with audio only."
+            : "Your camera is in use by another app or tab. Continuing with audio only.",
       };
     } catch (audioErr) {
       throw toMediaError(audioErr, false);

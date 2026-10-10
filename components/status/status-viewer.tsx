@@ -11,6 +11,7 @@ import { useDeleteStatus, useRecordStatusView, useReplyToStatus, useStatusViewer
 import { ApiError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import type { StatusAuthor, StatusItem } from "@/types/api";
+import { useFocusTrap } from "@/hooks/use-focus-trap";
 
 export interface ViewerGroup {
   author: StatusAuthor;
@@ -51,6 +52,7 @@ export function StatusViewer({ groups, startGroup, startIndex, onClose }: Status
   /** Statuses deleted while the viewer is open (the feed refreshes on close). */
   const [removed, setRemoved] = useState<Set<string>>(() => new Set());
   const videoRef = useRef<HTMLVideoElement>(null);
+  const dialogRef = useFocusTrap<HTMLDivElement>();
   const recorded = useRef(new Set<string>());
 
   const recordView = useRecordStatusView();
@@ -118,8 +120,8 @@ export function StatusViewer({ groups, startGroup, startIndex, onClose }: Status
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (typing) return;
       if (e.key === "Escape") onClose();
+      else if (typing) return;
       else if (e.key === "ArrowRight") next();
       else if (e.key === "ArrowLeft") prev();
     };
@@ -160,7 +162,7 @@ export function StatusViewer({ groups, startGroup, startIndex, onClose }: Status
   };
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={`${group.author.name}'s status`} className="fixed inset-0 z-50 flex flex-col bg-black text-white">
+    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`${group.author.name}'s status`} className="fixed inset-0 z-50 flex flex-col bg-black text-white focus:outline-none">
       {/* Progress: one bar per status of this person. */}
       <div className="flex gap-1 px-3 pt-3" aria-hidden="true">
         {group.statuses.map((s, i) => (
@@ -182,7 +184,7 @@ export function StatusViewer({ groups, startGroup, startIndex, onClose }: Status
         </div>
         {status.type === "video" && (
           <button type="button" onClick={() => setMuted((m) => !m)} aria-label={muted ? "Unmute" : "Mute"} className="rounded p-2 hover:bg-white/10">
-            {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+            {muted ? <VolumeX className="h-5 w-5" aria-hidden="true" /> : <Volume2 className="h-5 w-5" aria-hidden="true" />}
           </button>
         )}
         {group.isMine && (
@@ -193,15 +195,15 @@ export function StatusViewer({ groups, startGroup, startIndex, onClose }: Status
               aria-label={`Seen by ${status.viewCount ?? 0}`}
               className="flex items-center gap-1 rounded px-2 py-1 text-sm hover:bg-white/10"
             >
-              <Eye className="h-4 w-4" /> {status.viewCount ?? 0}
+              <Eye className="h-4 w-4" aria-hidden="true" /> {status.viewCount ?? 0}
             </button>
             <button type="button" onClick={handleDelete} aria-label="Delete status" className="rounded p-2 hover:bg-white/10" disabled={deleteStatus.isPending}>
-              <Trash2 className="h-5 w-5" />
+              <Trash2 className="h-5 w-5" aria-hidden="true" />
             </button>
           </>
         )}
         <button type="button" onClick={onClose} aria-label="Close" className="rounded p-2 hover:bg-white/10">
-          <X className="h-5 w-5" />
+          <X className="h-5 w-5" aria-hidden="true" />
         </button>
       </header>
 
@@ -242,10 +244,10 @@ export function StatusViewer({ groups, startGroup, startIndex, onClose }: Status
           <p className="absolute bottom-4 left-1/2 max-w-md -translate-x-1/2 rounded bg-black/60 px-3 py-1.5 text-center text-sm">{status.text}</p>
         )}
         <button type="button" onClick={prev} aria-label="Previous" className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-2 hover:bg-white/20">
-          <ChevronLeft className="h-6 w-6" />
+          <ChevronLeft className="h-6 w-6" aria-hidden="true" />
         </button>
         <button type="button" onClick={next} aria-label="Next" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-2 hover:bg-white/20">
-          <ChevronRight className="h-6 w-6" />
+          <ChevronRight className="h-6 w-6" aria-hidden="true" />
         </button>
 
         {viewersOpen && (
@@ -279,10 +281,10 @@ export function StatusViewer({ groups, startGroup, startIndex, onClose }: Status
             maxLength={MAX_STATUS_REPLY_LENGTH}
             placeholder={`Reply to ${group.author.name}…`}
             aria-label="Reply"
-            className="min-w-0 flex-1 rounded-full bg-white/10 px-4 py-2 text-sm text-white placeholder:text-white/50 focus:outline-none"
+            className="min-w-0 flex-1 rounded-full bg-white/10 px-4 py-2 text-sm text-white placeholder:text-white/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
           />
           <Button type="submit" size="icon" aria-label="Send reply" disabled={!reply.trim() || sendReply.isPending} className={cn("rounded-full")}>
-            <Send className="h-4 w-4" />
+            <Send className="h-4 w-4" aria-hidden="true" />
           </Button>
         </form>
       )}

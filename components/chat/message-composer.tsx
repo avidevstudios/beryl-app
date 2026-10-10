@@ -31,9 +31,9 @@ interface MessageComposerProps {
 const ACCEPT = Object.keys(ALLOWED_MIME_TYPES).join(",");
 
 function KindIcon({ kind }: { kind: MediaKind }) {
-  if (kind === "video") return <Film className="h-5 w-5 text-text-muted" />;
-  if (kind === "audio") return <Music className="h-5 w-5 text-text-muted" />;
-  return <FileText className="h-5 w-5 text-text-muted" />;
+  if (kind === "video") return <Film className="h-5 w-5 text-text-muted" aria-hidden="true" />;
+  if (kind === "audio") return <Music className="h-5 w-5 text-text-muted" aria-hidden="true" />;
+  return <FileText className="h-5 w-5 text-text-muted" aria-hidden="true" />;
 }
 
 export function MessageComposer({
@@ -129,7 +129,7 @@ export function MessageComposer({
             onClick={editing ? onCancelEdit : onCancelReply}
             aria-label={editing ? "Cancel editing" : "Cancel reply"}
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
       )}
@@ -160,7 +160,7 @@ export function MessageComposer({
           </div>
           {isUploading && <Spinner />}
           <Button type="button" variant="ghost" size="sm" onClick={resetUpload} aria-label="Remove attachment">
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
       )}
@@ -188,7 +188,7 @@ export function MessageComposer({
               disabled={isUploading}
               aria-label="Attach file"
             >
-              <Paperclip className="h-4 w-4" />
+              <Paperclip className="h-4 w-4" aria-hidden="true" />
             </Button>
           </>
         )}
@@ -209,7 +209,7 @@ export function MessageComposer({
           autoComplete="off"
         />
         <Button type="submit" size="icon" disabled={!canSubmit} aria-label={editing ? "Save edit" : "Send message"}>
-          {editing ? <Check className="h-4 w-4" /> : <Send className="h-4 w-4" />}
+          {editing ? <Check className="h-4 w-4" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}
         </Button>
       </form>
     </div>

@@ -42,7 +42,7 @@ export function VideoComments({ videoId }: { videoId: string }) {
           className="min-w-0 flex-1 rounded-full border border-border bg-surface px-3 py-1.5 text-sm"
         />
         <Button type="submit" size="icon" aria-label="Post comment" disabled={!text.trim() || add.isPending}>
-          <Send className="h-4 w-4" />
+          <Send className="h-4 w-4" aria-hidden="true" />
         </Button>
       </form>
       {error && (
@@ -70,7 +70,7 @@ export function VideoComments({ videoId }: { videoId: string }) {
                   aria-label={`Delete comment by ${c.author.name}`}
                   className="rounded p-1 text-text-muted hover:bg-surface-elevated"
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </button>
               )}
             </li>

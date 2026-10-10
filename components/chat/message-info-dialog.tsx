@@ -8,7 +8,7 @@ import { useMessageInfo } from "@/hooks/use-message-actions";
 import type { ReceiptPerson } from "@/types/api";
 
 function formatWhen(iso: string | null, known: boolean): string {
-  if (!known) return "—";
+  if (!known) return "Not yet";
   if (!iso) return "Yes";
   return new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }

@@ -37,7 +37,7 @@ export default function SearchPage() {
       <div className="mt-4">
         {!activeQuery && (
           <EmptyState
-            icon={<Search className="h-8 w-8" />}
+            icon={<Search className="h-8 w-8" aria-hidden="true" />}
             title="Find people on Beryl"
             description="Search by phone number to message someone directly, or by username to find their channel."
           />
@@ -61,7 +61,7 @@ export default function SearchPage() {
             <PersonalProfileResult profile={phoneSearch.data.profile} />
           ) : (
             <EmptyState
-              icon={<SearchX className="h-8 w-8" />}
+              icon={<SearchX className="h-8 w-8" aria-hidden="true" />}
               title="No account found"
               description="No one on Beryl uses this phone number, or they've limited who can find them this way."
             />
@@ -77,7 +77,7 @@ export default function SearchPage() {
             />
           ) : (
             <EmptyState
-              icon={<SearchX className="h-8 w-8" />}
+              icon={<SearchX className="h-8 w-8" aria-hidden="true" />}
               title="No channel found"
               description="No one has a channel with this username yet. People only appear in username search once they set up a channel."
             />

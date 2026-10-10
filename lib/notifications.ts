@@ -13,7 +13,7 @@ export function describeNotification(n: AppNotification): { actorName: string; a
     case "follow":
       return { actorName, action: "started following you" };
     case "friendship":
-      return { actorName, action: "followed you back — you're now friends" };
+      return { actorName, action: "followed you back. You're now friends" };
     case "group_added":
       return { actorName, action: `added you to ${groupName}` };
     case "group_admin":
@@ -23,13 +23,13 @@ export function describeNotification(n: AppNotification): { actorName: string; a
     case "group_join_approved":
       return { actorName, action: `approved your request to join ${groupName}` };
     case "missed_call":
-      return { actorName, action: `called you — missed ${n.callType === "video" ? "video" : "voice"} call` };
+      return { actorName, action: `called you (missed ${n.callType === "video" ? "video" : "voice"} call)` };
     case "video_like":
       return { actorName, action: "liked your video" };
     case "video_comment":
       return { actorName, action: "commented on your video" };
     case "missed_group_call":
-      return { actorName, action: `started a ${n.callType === "video" ? "video" : "voice"} call in ${groupName} — missed` };
+      return { actorName, action: `started a ${n.callType === "video" ? "video" : "voice"} call in ${groupName} (missed)` };
     case "message_reaction":
       return {
         actorName,

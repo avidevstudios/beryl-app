@@ -110,7 +110,7 @@ export function useMessageInteractions({
   const scrollToMessage = useCallback((messageId: string) => {
     const el = document.getElementById(`message-${messageId}`);
     if (!el) {
-      setActionError("The original message isn't loaded — scroll up to find it.");
+      setActionError("The original message isn't loaded. Scroll up to find it.");
       return;
     }
     el.scrollIntoView({ behavior: "smooth", block: "center" });

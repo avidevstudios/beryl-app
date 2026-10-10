@@ -47,9 +47,19 @@ export default function NotificationsPage() {
           <div className="flex justify-center py-10">
             <Spinner className="h-6 w-6" />
           </div>
+        ) : query.isError ? (
+          <EmptyState
+            title="Couldn't load notifications"
+            description="Something went wrong. Try again."
+            action={
+              <Button variant="secondary" size="sm" onClick={() => query.refetch()}>
+                Retry
+              </Button>
+            }
+          />
         ) : items.length === 0 ? (
           <EmptyState
-            icon={<Bell className="h-8 w-8" />}
+            icon={<Bell className="h-8 w-8" aria-hidden="true" />}
             title="No notifications yet"
             description="New followers, group invites and reactions to your messages show up here."
           />

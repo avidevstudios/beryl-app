@@ -41,7 +41,7 @@ export default function BlockedUsersPage() {
           <Spinner className="h-6 w-6" />
         </div>
       ) : error ? (
-        <p className="text-sm text-error">Couldn&apos;t load blocked users.</p>
+        <p role="alert" className="text-sm text-error">Couldn&apos;t load blocked users.</p>
       ) : (
         <BlockedUsersList users={data?.users ?? []} onUnblock={unblock} pendingUserId={pending} />
       )}

@@ -25,7 +25,7 @@ export function SearchBar({ onQueryChange, placeholder }: SearchBarProps) {
 
   return (
     <div className="relative">
-      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
+      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" aria-hidden="true" />
       <Input
         value={value}
         onChange={(e) => setValue(e.target.value)}
@@ -35,7 +35,7 @@ export function SearchBar({ onQueryChange, placeholder }: SearchBarProps) {
       />
       {value.length > 0 && kind !== "invalid" && (
         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted" title={kind}>
-          {kind === "phone" ? <Phone className="h-4 w-4" /> : <AtSign className="h-4 w-4" />}
+          {kind === "phone" ? <Phone className="h-4 w-4" aria-hidden="true" /> : <AtSign className="h-4 w-4" aria-hidden="true" />}
         </span>
       )}
     </div>

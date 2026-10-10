@@ -1,5 +1,11 @@
+import type { Metadata } from "next";
 import { Inbox } from "@/components/inbox/inbox";
 import type { InboxFilter } from "@/types/api";
+
+export const metadata: Metadata = {
+  title: "Chats",
+  description: "Your private chats and groups.",
+};
 
 const FILTERS: InboxFilter[] = ["all", "unread", "groups"];
 

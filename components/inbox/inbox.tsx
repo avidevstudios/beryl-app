@@ -54,7 +54,7 @@ export function Inbox({ initialFilter = "all" }: { initialFilter?: InboxFilter }
       <div className="flex items-center justify-between px-4 pt-4">
         <h1 className="text-lg font-semibold text-text">Chats</h1>
         <Link href="/groups/new" className="rounded p-2 hover:bg-surface-elevated" aria-label="New group" title="New group">
-          <UsersRound className="h-5 w-5 text-primary" />
+          <UsersRound className="h-5 w-5 text-primary" aria-hidden="true" />
         </Link>
       </div>
 
@@ -106,9 +106,9 @@ export function Inbox({ initialFilter = "all" }: { initialFilter?: InboxFilter }
           />
         ) : items.length === 0 ? (
           q ? (
-            <EmptyState icon={<Search className="h-8 w-8" />} title="No matches" description={`Nothing called "${q}" in your chats.`} />
+            <EmptyState icon={<Search className="h-8 w-8" aria-hidden="true" />} title="No matches" description={`Nothing called "${q}" in your chats.`} />
           ) : (
-            <EmptyState icon={<MessageCircle className="h-8 w-8" />} title={EMPTY[filter].title} description={EMPTY[filter].description} />
+            <EmptyState icon={<MessageCircle className="h-8 w-8" aria-hidden="true" />} title={EMPTY[filter].title} description={EMPTY[filter].description} />
           )
         ) : (
           <div>

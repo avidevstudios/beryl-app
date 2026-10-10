@@ -14,10 +14,16 @@ export default function SharedVideoPage({ params }: { params: { videoId: string 
   if (isLoading) {
     return (
       <div className="flex justify-center py-20">
+        <h1 className="sr-only">Video</h1>
         <Spinner className="h-6 w-6" />
       </div>
     );
   }
-  if (!data) return <EmptyState title="Video not available" description="It may have been deleted, or you can't see it." />;
-  return <VideoPlayer videos={[data.video]} startIndex={0} onClose={() => router.push("/channels")} />;
+  if (!data) return <EmptyState titleAs="h1" title="Video not available" description="It may have been deleted, or you can't see it." />;
+  return (
+    <>
+      <h1 className="sr-only">Video by {data.video.channel.displayName}</h1>
+      <VideoPlayer videos={[data.video]} startIndex={0} onClose={() => router.push("/channels")} />
+    </>
+  );
 }

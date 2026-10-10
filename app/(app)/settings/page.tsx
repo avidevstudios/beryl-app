@@ -1,5 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Bell, ChevronRight, Lock, MonitorSmartphone, Palette, UserCircle, UserX } from "lucide-react";
+
+export const metadata: Metadata = {
+  title: "Settings",
+  description: "Your profile, privacy, devices, notifications and appearance settings.",
+};
 
 const SECTIONS = [
   { href: "/settings/profile", icon: UserCircle, title: "Profile", description: "Name, bio and photos" },

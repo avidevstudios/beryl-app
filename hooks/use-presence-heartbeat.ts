@@ -3,6 +3,10 @@
 import { useEffect } from "react";
 import { HEARTBEAT_INTERVAL_MS } from "@/lib/presence-config";
 
+/** The server allows 10 heartbeats a minute, so one minute always clears the window. */
+const RATE_LIMIT_BACKOFF_MS = 60_000;
+const MAX_RATE_LIMIT_BACKOFF_MS = 5 * 60_000;
+
 /**
  * Phase 9 — heartbeat presence. While the app is open AND the tab is
  * visible, pings POST /api/presence/heartbeat every HEARTBEAT_INTERVAL_MS
@@ -14,16 +18,27 @@ import { HEARTBEAT_INTERVAL_MS } from "@/lib/presence-config";
  * threshold ends presence on its own if the user really left. Only an
  * actual page unload (pagehide that isn't a back/forward-cache entry) and
  * logout mark the user offline immediately.
+ *
+ * A 429 pauses pinging (no immediate retry, including on tab return) for
+ * RATE_LIMIT_BACKOFF_MS, doubling on repeated 429s up to the cap. Being
+ * rate limited only means presence is already fresh, so it's never logged.
  */
 export function usePresenceHeartbeat(): void {
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | null = null;
+    let pausedUntil = 0;
+    let backoff = RATE_LIMIT_BACKOFF_MS;
 
     const ping = () => {
+      if (Date.now() < pausedUntil) return;
       void fetch("/api/presence/heartbeat", { method: "POST", credentials: "include" })
         .then((res) => {
           // Phase 14: this device was signed out (Settings → Devices, or the session expired).
           if (res?.status === 401) window.location.assign("/login");
+          else if (res?.status === 429) {
+            pausedUntil = Date.now() + backoff;
+            backoff = Math.min(backoff * 2, MAX_RATE_LIMIT_BACKOFF_MS);
+          } else if (res?.ok) backoff = RATE_LIMIT_BACKOFF_MS;
         })
         .catch(() => {});
     };

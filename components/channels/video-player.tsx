@@ -9,6 +9,7 @@ import { VideoComments } from "@/components/channels/video-comments";
 import { useDeleteVideo, useFollowChannel, useRecordVideoView, useUpdateVideoCaption, useVideoLike } from "@/hooks/use-videos";
 import { MAX_VIDEO_CAPTION_LENGTH, VIEW_AFTER_SECONDS } from "@/lib/channel-config";
 import { ApiError } from "@/lib/api-client";
+import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { cn } from "@/lib/utils";
 import type { VideoPost } from "@/types/api";
 
@@ -42,6 +43,7 @@ export function VideoPlayer({ videos, startIndex, onClose }: VideoPlayerProps) {
   const [gone, setGone] = useState<Set<string>>(() => new Set());
   const [captions, setCaptions] = useState<Record<string, string | null>>({});
   const viewed = useRef(new Set<string>());
+  const dialogRef = useFocusTrap<HTMLDivElement>();
 
   const like = useVideoLike();
   const recordView = useRecordVideoView();
@@ -59,9 +61,13 @@ export function VideoPlayer({ videos, startIndex, onClose }: VideoPlayerProps) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (editing !== null) setEditing(null);
+        else onClose();
+        return;
+      }
       if (editing !== null || (e.target as HTMLElement | null)?.tagName === "INPUT") return;
-      if (e.key === "Escape") onClose();
-      else if (e.key === "ArrowRight" || e.key === "ArrowDown") setIndex((i) => Math.min(i + 1, list.length - 1));
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") setIndex((i) => Math.min(i + 1, list.length - 1));
       else if (e.key === "ArrowLeft" || e.key === "ArrowUp") setIndex((i) => Math.max(i - 1, 0));
     };
     window.addEventListener("keydown", onKey);
@@ -134,7 +140,7 @@ export function VideoPlayer({ videos, startIndex, onClose }: VideoPlayerProps) {
     );
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={`Video by ${video.channel.displayName}`} className="fixed inset-0 z-50 flex bg-black text-white">
+    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Video by ${video.channel.displayName}`} className="fixed inset-0 z-50 flex bg-black text-white focus:outline-none">
       <div className="relative flex min-w-0 flex-1 flex-col">
         <header className="flex items-center gap-3 p-3">
           <Link href={`/channel/${video.channel.username}`} className="flex min-w-0 flex-1 items-center gap-2" onClick={onClose}>
@@ -147,7 +153,7 @@ export function VideoPlayer({ videos, startIndex, onClose }: VideoPlayerProps) {
             </Button>
           )}
           <button type="button" onClick={onClose} aria-label="Close" className="rounded p-2 hover:bg-white/10">
-            <X className="h-5 w-5" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </header>
 
@@ -171,7 +177,7 @@ export function VideoPlayer({ videos, startIndex, onClose }: VideoPlayerProps) {
             aria-label="Previous video"
             className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-2 hover:bg-white/20 disabled:opacity-30"
           >
-            <ChevronLeft className="h-6 w-6" />
+            <ChevronLeft className="h-6 w-6" aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -180,7 +186,7 @@ export function VideoPlayer({ videos, startIndex, onClose }: VideoPlayerProps) {
             aria-label="Next video"
             className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-2 hover:bg-white/20 disabled:opacity-30"
           >
-            <ChevronRight className="h-6 w-6" />
+            <ChevronRight className="h-6 w-6" aria-hidden="true" />
           </button>
         </div>
 
@@ -211,7 +217,7 @@ export function VideoPlayer({ videos, startIndex, onClose }: VideoPlayerProps) {
           )}
           <div className="flex flex-wrap items-center gap-1">
             <button type="button" onClick={() => setMuted((m) => !m)} aria-label={muted ? "Unmute" : "Mute"} className="rounded p-2 hover:bg-white/10">
-              {muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+              {muted ? <VolumeX className="h-5 w-5" aria-hidden="true" /> : <Volume2 className="h-5 w-5" aria-hidden="true" />}
             </button>
             <button
               type="button"
@@ -220,7 +226,7 @@ export function VideoPlayer({ videos, startIndex, onClose }: VideoPlayerProps) {
               aria-label={liked ? "Unlike" : "Like"}
               className="flex items-center gap-1 rounded px-2 py-1.5 hover:bg-white/10"
             >
-              <Heart className={cn("h-5 w-5", liked && "fill-red-500 text-red-500")} /> <span className="text-sm">{likeCount}</span>
+              <Heart className={cn("h-5 w-5", liked && "fill-red-500 text-red-500")} aria-hidden="true" /> <span className="text-sm">{likeCount}</span>
             </button>
             <button
               type="button"
@@ -229,21 +235,21 @@ export function VideoPlayer({ videos, startIndex, onClose }: VideoPlayerProps) {
               aria-label="Comments"
               className="flex items-center gap-1 rounded px-2 py-1.5 hover:bg-white/10"
             >
-              <MessageCircle className="h-5 w-5" /> <span className="text-sm">{video.commentCount}</span>
+              <MessageCircle className="h-5 w-5" aria-hidden="true" /> <span className="text-sm">{video.commentCount}</span>
             </button>
             <button type="button" onClick={() => void copyLink()} aria-label="Copy link" className="rounded p-2 hover:bg-white/10">
-              <Link2 className="h-5 w-5" />
+              <Link2 className="h-5 w-5" aria-hidden="true" />
             </button>
             {video.isMine && (
               <>
                 <span className="ml-2 flex items-center gap-1 text-xs text-white/70" aria-label={`${video.viewCount} views`}>
-                  <Eye className="h-4 w-4" /> {video.viewCount}
+                  <Eye className="h-4 w-4" aria-hidden="true" /> {video.viewCount}
                 </span>
                 <button type="button" onClick={() => setEditing(caption ?? "")} aria-label="Edit caption" className="ml-auto rounded p-2 hover:bg-white/10">
-                  <Pencil className="h-5 w-5" />
+                  <Pencil className="h-5 w-5" aria-hidden="true" />
                 </button>
                 <button type="button" onClick={handleDelete} aria-label="Delete video" className="rounded p-2 hover:bg-white/10" disabled={remove.isPending}>
-                  <Trash2 className="h-5 w-5" />
+                  <Trash2 className="h-5 w-5" aria-hidden="true" />
                 </button>
               </>
             )}

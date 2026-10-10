@@ -19,6 +19,7 @@ const PANEL_SIZE = 8;
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
   const { data: count } = useUnreadNotificationCount();
   const unread = count?.unreadCount ?? 0;
 
@@ -28,7 +29,9 @@ export function NotificationBell() {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      buttonRef.current?.focus();
     };
     document.addEventListener("pointerdown", onPointer);
     document.addEventListener("keydown", onKey);
@@ -41,13 +44,14 @@ export function NotificationBell() {
   return (
     <div ref={ref} className="relative">
       <button
+        ref={buttonRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
         aria-expanded={open}
         className="relative rounded p-2 hover:bg-surface-elevated"
       >
-        <Bell className="h-5 w-5 text-text" />
+        <Bell className="h-5 w-5 text-text" aria-hidden="true" />
         {unread > 0 && (
           <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-error px-1 text-[10px] font-medium text-white">
             {unread > 99 ? "99+" : unread}
@@ -67,7 +71,8 @@ function NotificationPanel({ onNavigate }: { onNavigate: () => void }) {
   const unread = query.data?.pages[0]?.unreadCount ?? 0;
 
   return (
-    <div className="absolute right-0 top-full z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-surface p-2 shadow-xl">
+    // Fixed below sm: the nav scrolls sideways there and would clip an absolutely positioned panel.
+    <div className="fixed inset-x-4 top-14 z-40 mt-2 rounded-lg border border-border bg-surface p-2 shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:w-80 sm:max-w-[calc(100vw-2rem)]">
       <div className="mb-1 flex items-center justify-between px-2 py-1">
         <h2 className="font-medium text-text">Notifications</h2>
         {unread > 0 && (

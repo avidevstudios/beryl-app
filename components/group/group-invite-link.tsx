@@ -75,14 +75,14 @@ export function GroupInviteLink({ groupId, onError }: GroupInviteLinkProps) {
       await navigator.clipboard.writeText(link);
       setCopied(true);
     } catch {
-      onError("Couldn't copy — select the link and copy it manually.");
+      onError("Couldn't copy. Select the link and copy it manually.");
     }
   };
 
   return (
     <section className="mt-6 rounded-xl border border-border p-4" aria-label="Invite via link">
       <h2 className="flex items-center gap-2 text-sm font-medium text-text">
-        <Link2 className="h-4 w-4 text-text-muted" /> Invite via link
+        <Link2 className="h-4 w-4 text-text-muted" aria-hidden="true" /> Invite via link
       </h2>
 
       {active ? (
@@ -105,7 +105,7 @@ export function GroupInviteLink({ groupId, onError }: GroupInviteLinkProps) {
             className="min-w-0 flex-1 rounded border border-border bg-surface px-2 py-1.5 text-xs text-text"
           />
           <Button size="sm" variant="secondary" onClick={copy}>
-            {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+            {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
             {copied ? "Copied" : "Copy"}
           </Button>
         </div>
@@ -148,12 +148,12 @@ export function GroupInviteLink({ groupId, onError }: GroupInviteLinkProps) {
             </select>
           </label>
           <Button size="sm" onClick={generate} disabled={createMutation.isPending}>
-            {createMutation.isPending ? <Spinner /> : active ? <RotateCcw className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
+            {createMutation.isPending ? <Spinner /> : active ? <RotateCcw className="h-4 w-4" aria-hidden="true" /> : <Link2 className="h-4 w-4" aria-hidden="true" />}
             {active ? "Reset link" : "Create link"}
           </Button>
           {active && invite.canManage && (
             <Button size="sm" variant="ghost" onClick={revoke} disabled={revokeMutation.isPending}>
-              <Trash2 className="h-4 w-4" /> Revoke
+              <Trash2 className="h-4 w-4" aria-hidden="true" /> Revoke
             </Button>
           )}
         </div>

@@ -41,7 +41,7 @@ export function MemberPicker({ currentUserId, excludeUserIds = [], selected, onT
     return (
       <EmptyState
         title="No friends to add"
-        description="Friends are people who follow each other back — add some from Search first."
+        description="Friends are people who follow each other back. Add some from Search first."
       />
     );
   }

@@ -19,6 +19,16 @@ export function ChannelVideos({ username }: { username: string }) {
       </div>
     );
   }
+  if (query.isError) {
+    return (
+      <p role="alert" className="px-4 py-6 text-center text-sm text-text-muted">
+        Couldn&apos;t load videos.{" "}
+        <button type="button" onClick={() => void query.refetch()} className="text-primary hover:underline">
+          Retry
+        </button>
+      </p>
+    );
+  }
   if (videos.length === 0) return <p className="px-4 py-6 text-center text-sm text-text-muted">No videos yet.</p>;
 
   return (

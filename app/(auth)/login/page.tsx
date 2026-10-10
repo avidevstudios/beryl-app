@@ -29,6 +29,7 @@ export default function LoginPage() {
 
   const debouncedUsername = useDebouncedValue(username, 350);
   const availability = useUsernameAvailability(debouncedUsername, step === "profile");
+  const usernameTaken = debouncedUsername.length >= 3 && availability.data !== undefined && !availability.data.available;
 
   const handleRequestOtp = async (e: FormEvent) => {
     e.preventDefault();
@@ -71,7 +72,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-6">
+    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-6">
       <h1 className="mb-1 text-2xl font-semibold text-primary">Beryl</h1>
       <p className="mb-8 text-text-muted">Connect, share, and stay closer.</p>
 
@@ -89,7 +90,7 @@ export default function LoginPage() {
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
           />
-          {formError && <p className="text-sm text-error">{formError}</p>}
+          {formError && <p role="alert" className="text-sm text-error">{formError}</p>}
           <Button type="submit" disabled={requestOtp.isPending}>
             {requestOtp.isPending && <Spinner />}
             Send code
@@ -113,7 +114,7 @@ export default function LoginPage() {
             placeholder="123456"
             className="tracking-[0.5em]"
           />
-          {formError && <p className="text-sm text-error">{formError}</p>}
+          {formError && <p role="alert" className="text-sm text-error">{formError}</p>}
           <Button type="submit" disabled={verifyOtp.isPending || code.length !== 6}>
             {verifyOtp.isPending && <Spinner />}
             Verify
@@ -133,7 +134,7 @@ export default function LoginPage() {
 
       {step === "profile" && (
         <form onSubmit={handleCompleteProfile} className="flex flex-col gap-3">
-          <p className="text-sm text-text-muted">Almost there — set up your profile.</p>
+          <p className="text-sm text-text-muted">Almost there. Set up your profile.</p>
           <label htmlFor="name" className="text-sm font-medium text-text">
             Your name
           </label>
@@ -149,23 +150,27 @@ export default function LoginPage() {
               value={username}
               onChange={(e) => setUsername(e.target.value.toLowerCase())}
               placeholder="john.doe"
+              aria-invalid={usernameTaken || undefined}
+              aria-describedby={usernameTaken ? "username-error" : undefined}
               className="pr-8"
             />
             {debouncedUsername.length >= 3 && availability.data && (
               <span className="absolute right-2 top-1/2 -translate-y-1/2">
                 {availability.data.available ? (
-                  <Check className="h-4 w-4 text-success" />
+                  <Check className="h-4 w-4 text-success" role="img" aria-label="Username available" />
                 ) : (
-                  <X className="h-4 w-4 text-error" />
+                  <X className="h-4 w-4 text-error" aria-hidden="true" />
                 )}
               </span>
             )}
           </div>
-          {debouncedUsername.length >= 3 && availability.data && !availability.data.available && (
-            <p className="text-sm text-error">{availability.data.reason ?? "That username is taken."}</p>
+          {usernameTaken && (
+            <p id="username-error" role="alert" className="text-sm text-error">
+              {availability.data?.reason ?? "That username is taken."}
+            </p>
           )}
 
-          {formError && <p className="text-sm text-error">{formError}</p>}
+          {formError && <p role="alert" className="text-sm text-error">{formError}</p>}
           <Button
             type="submit"
             disabled={completeProfile.isPending || (availability.data ? !availability.data.available : false)}
@@ -175,6 +180,6 @@ export default function LoginPage() {
           </Button>
         </form>
       )}
-    </div>
+    </main>
   );
 }

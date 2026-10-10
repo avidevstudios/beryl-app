@@ -73,7 +73,7 @@ export function PhotoSetting({ kind, userId, name, avatarUrl }: PhotoSettingProp
           }}
         />
         <Button variant="secondary" size="sm" onClick={() => inputRef.current?.click()} disabled={busy}>
-          <Camera className="h-4 w-4" />
+          <Camera className="h-4 w-4" aria-hidden="true" />
           {state.status === "uploading" ? `Uploading… ${Math.round(state.progress * 100)}%` : photo.isPending ? "Saving…" : "Change photo"}
         </Button>
         {avatarUrl && (
@@ -86,7 +86,7 @@ export function PhotoSetting({ kind, userId, name, avatarUrl }: PhotoSettingProp
               photo.mutate(null, { onError: (err) => setSaveError(err.message || "Couldn't remove the photo.") });
             }}
           >
-            <Trash2 className="h-4 w-4" /> Remove photo
+            <Trash2 className="h-4 w-4" aria-hidden="true" /> Remove photo
           </Button>
         )}
         <p className="text-xs text-text-muted">JPG, PNG, GIF or WebP, up to 5 MB.</p>

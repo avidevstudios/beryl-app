@@ -185,13 +185,14 @@ export function GroupChatWindow({ groupId }: GroupChatWindowProps) {
   if (infoLoading || history.isLoading) {
     return (
       <div className="flex h-full items-center justify-center">
+        <h1 className="sr-only">Group</h1>
         <Spinner className="h-6 w-6" />
       </div>
     );
   }
 
   if (!info) {
-    return <EmptyState title="Couldn't load this group" description="Something went wrong. Try again." />;
+    return <EmptyState titleAs="h1" title="Couldn't load this group" description="Something went wrong. Try again." />;
   }
 
   const typingNames = Array.from(typingUserIds)
@@ -202,12 +203,12 @@ export function GroupChatWindow({ groupId }: GroupChatWindowProps) {
     <div className="flex h-[calc(100vh-3.5rem)] flex-col">
       <header className="flex items-center gap-3 border-b border-border p-3">
         <Link href="/groups" className="md:hidden" aria-label="Back to groups">
-          <ArrowLeft className="h-5 w-5 text-text" />
+          <ArrowLeft className="h-5 w-5 text-text" aria-hidden="true" />
         </Link>
         <Link href={`/groups/${groupId}/info`} className="flex flex-1 items-center gap-3">
           <Avatar src={info.avatarUrl} name={info.name} size="sm" />
           <div>
-            <p className="font-medium text-text">{info.name}</p>
+            <h1 className="font-medium text-text">{info.name}</h1>
             <p className="text-xs text-text-muted">
               {typingNames.length > 0 ? `${typingNames.join(", ")} typing…` : `${info.memberCount} members`}
             </p>
@@ -231,12 +232,12 @@ export function GroupChatWindow({ groupId }: GroupChatWindowProps) {
                   : callActions?.startGroupCall({ groupId, name: info.name, avatarUrl: info.avatarUrl }, type))
               }
             >
-              <Icon className="h-5 w-5 text-primary" />
+              <Icon className="h-5 w-5 text-primary" aria-hidden="true" />
             </button>
           );
         })}
         <Link href={`/groups/${groupId}/info`} aria-label="Group info">
-          <Info className="h-5 w-5 text-text-muted" />
+          <Info className="h-5 w-5 text-text-muted" aria-hidden="true" />
         </Link>
       </header>
       <GroupCallBanner groupId={groupId} />
@@ -286,7 +287,7 @@ export function GroupChatWindow({ groupId }: GroupChatWindowProps) {
         <div role="alert" className="flex items-center gap-2 border-t border-border bg-error/10 px-3 py-2 text-sm text-error">
           <span className="flex-1">{interactions.actionError}</span>
           <button type="button" onClick={interactions.clearActionError} aria-label="Dismiss">
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       )}

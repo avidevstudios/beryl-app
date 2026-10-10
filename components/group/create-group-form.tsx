@@ -64,7 +64,7 @@ export function CreateGroupForm() {
         <p className="mb-2 text-sm font-medium text-text">Add members ({selected.size} selected)</p>
         <MemberPicker currentUserId={currentUser.user.userId} selected={selected} onToggle={toggleMember} />
       </div>
-      {formError && <p className="text-sm text-error">{formError}</p>}
+      {formError && <p role="alert" className="text-sm text-error">{formError}</p>}
       <Button type="submit" disabled={!name.trim() || createMutation.isPending}>
         {createMutation.isPending && <Spinner />}
         Create group

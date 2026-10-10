@@ -133,7 +133,7 @@ export function CallHistory() {
                     void (group ? actions?.startGroupCall(group, call.type) : actions?.startCall(call.peer, call.type))
                   }
                 >
-                  <Icon className={cn("h-5 w-5", missed ? "text-error" : "text-primary")} />
+                  <Icon className={cn("h-5 w-5", missed ? "text-error" : "text-primary")} aria-hidden="true" />
                 </Button>
               </li>
             );

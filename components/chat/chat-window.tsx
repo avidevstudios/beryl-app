@@ -167,6 +167,7 @@ export function ChatWindow({ chatId, otherUser, canMessage }: ChatWindowProps) {
   if (history.isLoading) {
     return (
       <div className="flex h-full items-center justify-center">
+        <h1 className="sr-only">Chat with {otherUser.name}</h1>
         <Spinner className="h-6 w-6" />
       </div>
     );
@@ -176,12 +177,12 @@ export function ChatWindow({ chatId, otherUser, canMessage }: ChatWindowProps) {
     <div className="flex h-[calc(100vh-3.5rem)] flex-col">
       <header className="flex items-center gap-3 border-b border-border p-3">
         <Link href="/chat" className="md:hidden" aria-label="Back to chats">
-          <ArrowLeft className="h-5 w-5 text-text" />
+          <ArrowLeft className="h-5 w-5 text-text" aria-hidden="true" />
         </Link>
         <Link href={`/u/${otherUser.userId}`} className="flex flex-1 items-center gap-3">
           <Avatar src={otherUser.avatarUrl} name={otherUser.name} size="sm" online={otherUser.isOnline} />
           <div>
-            <p className="font-medium text-text">{otherUser.name}</p>
+            <h1 className="font-medium text-text">{otherUser.name}</h1>
             <p className="text-xs text-text-muted">
               {otherIsTyping
                 ? "typing…"
@@ -201,7 +202,7 @@ export function ChatWindow({ chatId, otherUser, canMessage }: ChatWindowProps) {
           disabled={!callActions || inCall}
           onClick={() => void callActions?.startCall(otherUser, "voice")}
         >
-          <Phone className="h-5 w-5 text-primary" />
+          <Phone className="h-5 w-5 text-primary" aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -210,7 +211,7 @@ export function ChatWindow({ chatId, otherUser, canMessage }: ChatWindowProps) {
           disabled={!callActions || inCall}
           onClick={() => void callActions?.startCall(otherUser, "video")}
         >
-          <Video className="h-5 w-5 text-primary" />
+          <Video className="h-5 w-5 text-primary" aria-hidden="true" />
         </button>
       </header>
 
@@ -258,7 +259,7 @@ export function ChatWindow({ chatId, otherUser, canMessage }: ChatWindowProps) {
         <div role="alert" className="flex items-center gap-2 border-t border-border bg-error/10 px-3 py-2 text-sm text-error">
           <span className="flex-1">{interactions.actionError}</span>
           <button type="button" onClick={interactions.clearActionError} aria-label="Dismiss">
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       )}

@@ -44,6 +44,26 @@ describe("PresenceHeartbeat (Phase 9 bugfix)", () => {
     expect(heartbeats()).toBe(2); // pings again right away on return
   });
 
+  it("backs off after a 429 instead of pinging again right away", async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockResolvedValueOnce({ ok: false, status: 429 });
+      render(<PresenceHeartbeat />);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(heartbeats()).toBe(1);
+
+      setVisibility("hidden");
+      setVisibility("visible"); // tab return during the back-off: no immediate retry
+      await vi.advanceTimersByTimeAsync(45_000); // the regular interval is skipped too
+      expect(heartbeats()).toBe(1);
+
+      await vi.advanceTimersByTimeAsync(45_000); // past the 60 s back-off
+      expect(heartbeats()).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("an actual unload sends the offline beacon; entering the back/forward cache doesn't", () => {
     render(<PresenceHeartbeat />);
     pageHide(true);

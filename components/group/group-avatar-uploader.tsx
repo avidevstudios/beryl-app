@@ -75,7 +75,7 @@ export function GroupAvatarUploader({ groupId, name, avatarUrl, canChange }: Gro
             }}
           />
           <Button variant="ghost" size="sm" onClick={() => inputRef.current?.click()} disabled={busy}>
-            <Camera className="h-4 w-4" />
+            <Camera className="h-4 w-4" aria-hidden="true" />
             {state.status === "uploading"
               ? `Uploading… ${Math.round(state.progress * 100)}%`
               : updateAvatar.isPending

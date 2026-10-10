@@ -77,7 +77,7 @@ function AttachmentContent({ attachment, isMine }: { attachment: AttachmentView;
             isMine ? "bg-primary-foreground/10" : "bg-background/60"
           )}
         >
-          <FileText className="h-5 w-5 shrink-0" />
+          <FileText className="h-5 w-5 shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate">{attachment.fileName ?? "File"}</span>
           {attachment.sizeBytes !== null && <span className="shrink-0 text-xs opacity-70">{formatBytes(attachment.sizeBytes)}</span>}
         </a>
@@ -86,11 +86,11 @@ function AttachmentContent({ attachment, isMine }: { attachment: AttachmentView;
 }
 
 function DeliveryTicks({ status, state }: { status: MessageStatus; state: DeliveryState }) {
-  if (status === "pending") return <Clock className="h-3 w-3" aria-label="Sending" />;
-  if (status === "failed") return <AlertCircle className="h-3 w-3 text-error" aria-label="Failed to send" />;
-  if (state === "read") return <CheckCheck className="h-3.5 w-3.5 text-sky-300" aria-label="Read" />;
-  if (state === "delivered") return <CheckCheck className="h-3.5 w-3.5" aria-label="Delivered" />;
-  return <Check className="h-3.5 w-3.5" aria-label="Sent" />;
+  if (status === "pending") return <Clock className="h-3 w-3" role="img" aria-label="Sending" />;
+  if (status === "failed") return <AlertCircle className="h-3 w-3 text-error" role="img" aria-label="Failed to send" />;
+  if (state === "read") return <CheckCheck className="h-3.5 w-3.5 text-sky-300" role="img" aria-label="Read" />;
+  if (state === "delivered") return <CheckCheck className="h-3.5 w-3.5" role="img" aria-label="Delivered" />;
+  return <Check className="h-3.5 w-3.5" role="img" aria-label="Sent" />;
 }
 
 /** Counts under the bubble; hover (title) or tap a count to see who reacted. */
@@ -188,7 +188,7 @@ export function MessageBubble({
           )}
         >
           {message.isForwarded && (
-            <p className={cn("mb-1 flex items-center gap-1 text-[11px] italic", isMine ? "text-primary-foreground/70" : "text-text-muted")}>
+            <p className={cn("mb-1 flex items-center gap-1 text-[11px] italic", isMine ? "text-primary-foreground/80" : "text-text-muted")}>
               <Forward className="h-3 w-3" aria-hidden />
               Forwarded
             </p>
@@ -237,7 +237,7 @@ export function MessageBubble({
           <div
             className={cn(
               "mt-1 flex items-center justify-end gap-1 text-[11px]",
-              isMine ? "text-primary-foreground/70" : "text-text-muted"
+              isMine ? "text-primary-foreground/80" : "text-text-muted"
             )}
           >
             {message.editedAt && <span>(edited)</span>}

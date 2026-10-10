@@ -81,7 +81,7 @@ export function FollowList({ userId, kind }: FollowListProps) {
 
       {items.length === 0 ? (
         <EmptyState
-          icon={<Users className="h-8 w-8" />}
+          icon={<Users className="h-8 w-8" aria-hidden="true" />}
           title={filter === "friends" ? "No friends here yet" : kind === "followers" ? "No followers yet" : "Not following anyone yet"}
           description={filter === "friends" ? "Friends are people who follow each other back." : undefined}
         />

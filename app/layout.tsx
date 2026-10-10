@@ -3,9 +3,16 @@ import type { ReactNode } from "react";
 import { Providers } from "@/app/providers";
 import "./globals.css";
 
+const description = "Private and group messaging, status, channels, and calls.";
+
+// No share image yet: og:image / twitter:image wait for a real one from the owner.
 export const metadata: Metadata = {
-  title: "Beryl",
-  description: "Private and group messaging, status, channels, and calls.",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"),
+  title: { default: "Beryl", template: "%s | Beryl" },
+  description,
+  applicationName: "Beryl",
+  openGraph: { type: "website", siteName: "Beryl", title: "Beryl", description },
+  twitter: { card: "summary", title: "Beryl", description },
 };
 
 // Runs before React hydrates, reading the same localStorage key

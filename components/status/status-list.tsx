@@ -23,7 +23,12 @@ export function firstUnseenIndex(group: Pick<StatusGroup, "statuses">): number {
 
 function PersonRow({ group, onOpen }: { group: StatusGroup; onOpen: () => void }) {
   return (
-    <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-surface-elevated">
+    <button
+      type="button"
+      onClick={onOpen}
+      data-status-author={group.author.userId}
+      className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-surface-elevated"
+    >
       <span className={cn("rounded-full p-0.5 ring-2", group.allViewed ? "ring-border" : "ring-primary")}>
         <Avatar src={group.author.avatarUrl} name={group.author.name} size="md" />
       </span>
@@ -57,6 +62,19 @@ export function StatusList() {
       </div>
     );
   }
+  if (feed.isError) {
+    return (
+      <EmptyState
+        title="Couldn't load status updates"
+        description="Something went wrong. Try again."
+        action={
+          <Button variant="secondary" size="sm" onClick={() => feed.refetch()}>
+            Retry
+          </Button>
+        }
+      />
+    );
+  }
   const data = feed.data ?? { mine: [], recent: [], viewed: [] };
   const self = { userId: me.user.userId, name: me.user.name, username: me.user.username, avatarUrl: me.user.avatarUrl ?? null };
 
@@ -68,8 +86,13 @@ export function StatusList() {
     });
   const openMine = () => setViewer({ groups: [{ author: self, statuses: data.mine, canReply: false, isMine: true }], group: 0, index: 0 });
   const closeViewer = () => {
+    const openedId = viewer?.groups[viewer.group]?.author.userId;
     setViewer(null);
-    void queryClient.invalidateQueries({ queryKey: ["status"] });
+    // The refresh can move the person's row (Recent → Viewed), so focus it again once the list has settled.
+    void queryClient.invalidateQueries({ queryKey: ["status"] }).then(() => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      document.querySelector<HTMLElement>(`[data-status-author="${openedId}"]`)?.focus();
+    });
   };
 
   return (
@@ -77,7 +100,12 @@ export function StatusList() {
       <h1 className="mb-3 text-xl font-semibold text-text">Status</h1>
 
       <div className="flex items-center gap-3 rounded-lg px-2 py-2">
-        <button type="button" onClick={data.mine.length ? openMine : () => setComposing(true)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+        <button
+          type="button"
+          onClick={data.mine.length ? openMine : () => setComposing(true)}
+          data-status-author={self.userId}
+          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+        >
           <span className={cn("rounded-full p-0.5", data.mine.length > 0 && "ring-2 ring-primary")}>
             <Avatar src={self.avatarUrl} name={self.name} size="md" />
           </span>
@@ -91,7 +119,7 @@ export function StatusList() {
           </span>
         </button>
         <Button size="icon" variant="ghost" aria-label="Add status" onClick={() => setComposing((v) => !v)}>
-          <Plus className="h-5 w-5" />
+          <Plus className="h-5 w-5" aria-hidden="true" />
         </Button>
       </div>
 

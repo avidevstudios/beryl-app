@@ -20,7 +20,7 @@ export function BlockUserButton({ userId, name }: { userId: string; name: string
   if (!confirming) {
     return (
       <Button variant="ghost" size="sm" onClick={() => setConfirming(true)}>
-        <Ban className="h-4 w-4" /> Block
+        <Ban className="h-4 w-4" aria-hidden="true" /> Block
       </Button>
     );
   }

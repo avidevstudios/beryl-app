@@ -47,7 +47,7 @@ export function ChatList() {
   if (items.length === 0) {
     return (
       <EmptyState
-        icon={<MessageCircle className="h-8 w-8" />}
+        icon={<MessageCircle className="h-8 w-8" aria-hidden="true" />}
         title="No chats yet"
         description="Search for someone by phone number or username to start a conversation."
       />

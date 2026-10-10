@@ -6,7 +6,7 @@ export function SettingsHeader({ title, description }: { title: string; descript
   return (
     <div className="mb-4">
       <Link href="/settings" className="inline-flex items-center gap-1 text-sm text-text-muted hover:text-text">
-        <ChevronLeft className="h-4 w-4" /> Settings
+        <ChevronLeft className="h-4 w-4" aria-hidden="true" /> Settings
       </Link>
       <h1 className="mt-2 text-lg font-semibold text-text">{title}</h1>
       {description && <p className="text-sm text-text-muted">{description}</p>}

@@ -39,7 +39,7 @@ export function FollowButton({
   if (relationship.isBlocked) {
     return (
       <Button variant="secondary" size="sm" disabled>
-        <Ban className="h-4 w-4" /> Blocked
+        <Ban className="h-4 w-4" aria-hidden="true" /> Blocked
       </Button>
     );
   }
@@ -49,7 +49,7 @@ export function FollowButton({
   const messageButton =
     relationship.canMessage && onMessage ? (
       <Button variant="primary" size="sm" onClick={onMessage}>
-        <MessageCircle className="h-4 w-4" /> Message
+        <MessageCircle className="h-4 w-4" aria-hidden="true" /> Message
       </Button>
     ) : null;
 
@@ -57,7 +57,7 @@ export function FollowButton({
   if (relationship.isFriend) {
     followControl = (
       <Button variant="secondary" size="sm" disabled>
-        <Check className="h-4 w-4" /> Friends
+        <Check className="h-4 w-4" aria-hidden="true" /> Friends
       </Button>
     );
   } else if (relationship.isFollowing) {
@@ -68,14 +68,14 @@ export function FollowButton({
         onClick={() => mutation.mutate(false)}
         disabled={mutation.isPending}
       >
-        {mutation.isPending ? <Spinner /> : <Check className="h-4 w-4" />}
+        {mutation.isPending ? <Spinner /> : <Check className="h-4 w-4" aria-hidden="true" />}
         Following
       </Button>
     );
   } else {
     followControl = (
       <Button variant="primary" size="sm" onClick={() => mutation.mutate(true)} disabled={mutation.isPending}>
-        {mutation.isPending ? <Spinner /> : <UserPlus className="h-4 w-4" />}
+        {mutation.isPending ? <Spinner /> : <UserPlus className="h-4 w-4" aria-hidden="true" />}
         {relationship.isFollowedBy ? "Follow back" : "Follow"}
       </Button>
     );

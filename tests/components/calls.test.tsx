@@ -428,6 +428,6 @@ describe("CallHistory", () => {
         callType: "video",
         href: "/calls",
       }).action
-    ).toBe("called you — missed video call");
+    ).toBe("called you (missed video call)");
   });
 });

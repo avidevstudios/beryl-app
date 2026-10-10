@@ -46,7 +46,9 @@ export function MessageActionsMenu({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key !== "Escape") return;
+      onClose();
+      triggerRef?.current?.focus();
     };
     const onPointer = (e: PointerEvent) => {
       const target = e.target as Node;
@@ -61,7 +63,9 @@ export function MessageActionsMenu({
     };
   }, [onClose, triggerRef]);
 
+  // Focus goes back to the trigger first, so a dialog the action opens (Info, Forward) returns focus there.
   const run = (fn: () => void) => () => {
+    triggerRef?.current?.focus();
     fn();
     onClose();
   };

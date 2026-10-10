@@ -57,7 +57,9 @@ export function ProfileSettingsForm({ nameLabel, initialName, initialBio, onSave
         <Button type="submit" size="sm" disabled={!changed || !name.trim() || isSaving}>
           {isSaving ? "Saving…" : "Save"}
         </Button>
-        {saved && !changed && <span className="text-sm text-success">Saved</span>}
+        <span role="status" className="text-sm text-success">
+          {saved && !changed ? "Saved" : null}
+        </span>
       </div>
     </form>
   );

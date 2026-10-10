@@ -1,4 +1,10 @@
+import type { Metadata } from "next";
 import { FollowList } from "@/components/follow/follow-list";
+
+export const metadata: Metadata = {
+  title: "Following",
+  description: "People this person follows.",
+};
 
 export default function FollowingPage({ params }: { params: { userId: string } }) {
   return (

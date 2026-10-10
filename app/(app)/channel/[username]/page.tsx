@@ -24,6 +24,7 @@ export default function ChannelProfilePage({ params }: { params: { username: str
     const notFound = error instanceof ApiError && error.status === 404;
     return (
       <EmptyState
+        titleAs="h1"
         title={notFound ? "Channel not found" : "Couldn't load this channel"}
         description={notFound ? "This username doesn't exist, or the account isn't reachable." : "Something went wrong. Try again."}
       />

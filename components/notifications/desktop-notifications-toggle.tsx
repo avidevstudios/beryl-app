@@ -40,7 +40,7 @@ export function DesktopNotificationsToggle() {
         <p className="font-medium text-text">Desktop notifications</p>
         <p className="text-text-muted">
           {state.permission === "denied"
-            ? "Blocked in your browser settings — allow notifications for this site to turn them on."
+            ? "Blocked in your browser settings. Allow notifications for this site to turn them on."
             : "New messages and activity while Beryl is in the background. Muted chats stay quiet."}
         </p>
       </div>

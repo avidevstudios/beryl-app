@@ -37,7 +37,7 @@ export function InboxRow({ item, isTyping, onToggleMute }: InboxRowProps) {
                   className="flex shrink-0 items-center gap-0.5 rounded-full bg-success/15 px-1.5 text-xs font-normal text-success"
                   aria-label={`Ongoing ${item.activeCall.type} call, ${item.activeCall.participantCount} in call`}
                 >
-                  {item.activeCall.type === "video" ? <Video className="h-3 w-3" /> : <Phone className="h-3 w-3" />}
+                  {item.activeCall.type === "video" ? <Video className="h-3 w-3" aria-hidden="true" /> : <Phone className="h-3 w-3" aria-hidden="true" />}
                   {item.activeCall.participantCount}
                 </span>
               )}
@@ -70,7 +70,7 @@ export function InboxRow({ item, isTyping, onToggleMute }: InboxRowProps) {
         title={item.isMuted ? "Unmute" : "Mute"}
         className="mr-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-text-muted hover:bg-surface focus:opacity-100 md:opacity-0 md:group-hover:opacity-100"
       >
-        {item.isMuted ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
+        {item.isMuted ? <Bell className="h-4 w-4" aria-hidden="true" /> : <BellOff className="h-4 w-4" aria-hidden="true" />}
       </button>
     </div>
   );

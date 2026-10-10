@@ -21,7 +21,7 @@ export default function DevicesPage() {
           <Spinner className="h-6 w-6" />
         </div>
       ) : error ? (
-        <p className="text-sm text-error">Couldn&apos;t load your devices.</p>
+        <p role="alert" className="text-sm text-error">Couldn&apos;t load your devices.</p>
       ) : (
         <SessionsList
           sessions={data?.sessions ?? []}

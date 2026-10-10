@@ -49,7 +49,7 @@ export function PersonalProfileActions({ profile, queryKeyToUpdate, variant = "f
             href={`/chat/new?userId=${profile.userId}`}
             className={buttonVariants({ variant: "primary", size: "sm" })}
           >
-            <MessageCircle className="h-4 w-4" /> Message
+            <MessageCircle className="h-4 w-4" aria-hidden="true" /> Message
           </Link>
         )}
       </div>

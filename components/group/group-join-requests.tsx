@@ -40,7 +40,7 @@ export function GroupJoinRequests({ groupId, onError }: GroupJoinRequestsProps) 
             </p>
           </div>
           <Button size="sm" onClick={() => decide(r.userId, "approve")} disabled={review.isPending} aria-label={`Approve ${r.name}`}>
-            <Check className="h-4 w-4" /> Approve
+            <Check className="h-4 w-4" aria-hidden="true" /> Approve
           </Button>
           <Button
             size="sm"
@@ -49,7 +49,7 @@ export function GroupJoinRequests({ groupId, onError }: GroupJoinRequestsProps) 
             disabled={review.isPending}
             aria-label={`Decline ${r.name}`}
           >
-            <X className="h-4 w-4" /> Decline
+            <X className="h-4 w-4" aria-hidden="true" /> Decline
           </Button>
         </div>
       ))}

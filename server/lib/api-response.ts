@@ -91,7 +91,7 @@ const CALL_ERRORS: Record<string, { status: number; message: string }> = {
   already_in_call: { status: 409, message: "You're already in a call." },
   self: { status: 400, message: "You can't call yourself." },
   // Phase 12c — group calls.
-  call_in_progress: { status: 409, message: "There's already a call in this group — join it instead." },
+  call_in_progress: { status: 409, message: "There's already a call in this group. Join it instead." },
   call_full: { status: 409, message: "This call is full." },
   bad_recipient: { status: 400, message: "That person isn't in this call." },
   insufficient_role: { status: 403, message: "Only admins can start calls in this group." },

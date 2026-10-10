@@ -113,7 +113,7 @@ export function StatusComposer({ currentUserId, onDone }: StatusComposerProps) {
             placeholder="What's on your mind?"
             aria-label="Status text"
             rows={4}
-            className="rounded-lg p-4 text-center text-lg font-medium text-white placeholder:text-white/60 focus:outline-none"
+            className="rounded-lg p-4 text-center text-lg font-medium text-white placeholder:text-white/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
             style={{ backgroundColor: background }}
           />
           <div className="flex gap-2" role="radiogroup" aria-label="Background colour">
@@ -151,7 +151,7 @@ export function StatusComposer({ currentUserId, onDone }: StatusComposerProps) {
               <Spinner /> Uploading… {Math.round(upload.state.progress * 100)}%
             </p>
           )}
-          {upload.state.status === "error" && <p className="text-sm text-error">{upload.state.message}</p>}
+          {upload.state.status === "error" && <p role="alert" className="text-sm text-error">{upload.state.message}</p>}
           {previewUrl && upload.state.status === "ready" &&
             (kind === "image" ? (
               // eslint-disable-next-line @next/next/no-img-element

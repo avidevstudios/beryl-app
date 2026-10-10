@@ -26,6 +26,7 @@ export default function PersonalProfilePage({ params }: { params: { userId: stri
     const notFound = error instanceof ApiError && error.status === 404;
     return (
       <EmptyState
+        titleAs="h1"
         title={notFound ? "Profile not found" : "Couldn't load this profile"}
         description={notFound ? "This person isn't reachable." : "Something went wrong. Try again."}
       />
