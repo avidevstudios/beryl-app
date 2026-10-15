@@ -61,7 +61,7 @@ const chatSchema = new Schema<IChat>(
 );
 
 chatSchema.index({ participantIds: 1 });
-chatSchema.index({ participantsKey: 1 }, { unique: true });
+// participantsKey is indexed by `unique: true` on the field.
 // Chat list pagination (server/services/chat.service.ts) sorts by
 // (updatedAt DESC, _id DESC) — updatedAt bumps whenever lastMessage/
 // unreadCounts change, i.e. exactly on real conversation activity.

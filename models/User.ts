@@ -66,7 +66,6 @@ const userSchema = new Schema<IUser>(
   { timestamps: true }
 );
 
-userSchema.index({ username: 1 }, { unique: true });
-userSchema.index({ phoneNumber: 1 }, { unique: true, sparse: true });
+// username and phoneNumber are indexed by `unique: true` on their fields; a second schema.index() made Mongoose 8.9+ warn about duplicates.
 
 export const User: Model<IUser> = models.User || model<IUser>("User", userSchema);

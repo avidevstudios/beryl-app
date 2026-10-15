@@ -30,7 +30,7 @@ const channelProfileSchema = new Schema<IChannelProfile>(
   { timestamps: true }
 );
 
-channelProfileSchema.index({ username: 1 }, { unique: true });
+// username is indexed by `unique: true` on the field.
 
 export const ChannelProfile: Model<IChannelProfile> =
   models.ChannelProfile || model<IChannelProfile>("ChannelProfile", channelProfileSchema);

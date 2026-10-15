@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { headers } from "next/headers";
+import { NONCE_HEADER } from "@/lib/security/headers";
 import { Providers } from "@/app/providers";
 import "./globals.css";
 
@@ -29,11 +31,15 @@ const themeInitScript = `
 })();
 `;
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Phase I-2 — the per-request CSP nonce from middleware.ts. Reading it also
+  // renders every page per request, which a nonce-based CSP requires.
+  const nonce = (await headers()).get(NONCE_HEADER) ?? undefined;
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        {/* Browsers hide a script's nonce after parsing (it reads as ""), so React would report a false mismatch. */}
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="min-h-screen bg-background font-sans text-text antialiased">
         <Providers>{children}</Providers>
