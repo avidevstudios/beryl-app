@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Tabs } from "@/components/ui/tabs";
 import { useInbox, useMuteConversation } from "@/hooks/use-inbox";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { cn } from "@/lib/utils";
@@ -70,23 +71,7 @@ export function Inbox({ initialFilter = "all" }: { initialFilter?: InboxFilter }
             maxLength={60}
           />
         </div>
-        <div role="tablist" aria-label="Filter chats" className="mt-3 flex gap-2">
-          {TABS.map((tab) => (
-            <button
-              key={tab.value}
-              type="button"
-              role="tab"
-              aria-selected={filter === tab.value}
-              onClick={() => setFilter(tab.value)}
-              className={cn(
-                "rounded-full px-3 py-1 text-sm font-medium transition-colors",
-                filter === tab.value ? "bg-primary text-primary-foreground" : "bg-surface-elevated text-text-muted hover:text-text"
-              )}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        <Tabs label="Filter chats" items={TABS} value={filter} onChange={setFilter} className="mt-3" />
       </div>
 
       <div className="mt-2 px-1">

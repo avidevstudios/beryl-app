@@ -17,16 +17,19 @@ describe("tick states on my bubbles", () => {
     expect(screen.getByLabelText("Sent")).toBeInTheDocument();
   });
 
-  it("delivered → grey double tick", () => {
+  // D-1: read is two bolder checks, not a blue one (DESIGN_SPEC.md section 8: state is never carried by colour alone).
+  it("delivered → regular double tick", () => {
     render(<MessageBubble message={base} isMine status="sent" deliveryState="delivered" />);
     const tick = screen.getByLabelText("Delivered");
     expect(tick).toBeInTheDocument();
-    expect(tick.getAttribute("class")).not.toContain("text-sky-300");
+    expect(tick.getAttribute("class")).not.toContain("[stroke-width:2.75]");
   });
 
-  it("read → blue double tick", () => {
+  it("read → bolder double tick", () => {
     render(<MessageBubble message={base} isMine status="sent" deliveryState="read" />);
-    expect(screen.getByLabelText("Read").getAttribute("class")).toContain("text-sky-300");
+    const tick = screen.getByLabelText("Read");
+    expect(tick.getAttribute("class")).toContain("[stroke-width:2.75]");
+    expect(tick.getAttribute("class")).not.toContain("text-sky-300");
   });
 
   it("no ticks on other people's bubbles", () => {

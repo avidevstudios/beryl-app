@@ -29,7 +29,7 @@ export function GroupCallBanner({ groupId }: { groupId: string }) {
   const full = count >= call.maxParticipants;
   const Icon = call.type === "video" ? Video : Phone;
   return (
-    <div role="status" className="flex items-center gap-3 border-b border-border bg-primary/10 px-3 py-2 text-sm">
+    <div role="status" className="flex items-center gap-3 border-b-hairline border-border bg-surface px-3 py-2 text-sm">
       <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
       <p className="min-w-0 flex-1 truncate text-text">
         Ongoing {call.type} call · {count} of {call.maxParticipants} in call

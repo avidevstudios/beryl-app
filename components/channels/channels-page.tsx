@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Tabs } from "@/components/ui/tabs";
 import { Spinner } from "@/components/ui/spinner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { VideoGrid } from "@/components/channels/video-grid";
@@ -57,23 +58,16 @@ export function ChannelsPage() {
         </div>
       )}
 
-      <div role="tablist" aria-label="Videos" className="mb-3 flex gap-2">
-        {(["following", "explore"] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            aria-selected={tab === t}
-            onClick={() => setTab(t)}
-            className={cn(
-              "rounded-full px-3 py-1 text-sm",
-              tab === t ? "bg-primary text-primary-foreground" : "bg-surface-elevated text-text-muted hover:text-text"
-            )}
-          >
-            {t === "following" ? "Following" : "Explore"}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label="Videos"
+        items={[
+          { value: "following", label: "Following" },
+          { value: "explore", label: "Explore" },
+        ]}
+        value={tab}
+        onChange={setTab}
+        className="mb-3"
+      />
 
       {feed.isLoading ? (
         <div className="flex justify-center py-10">

@@ -162,7 +162,7 @@ export function StatusViewer({ groups, startGroup, startIndex, onClose }: Status
   };
 
   return (
-    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`${group.author.name}'s status`} className="fixed inset-0 z-50 flex flex-col bg-black text-white focus:outline-none">
+    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`${group.author.name}'s status`} className="overlay-dark fixed inset-0 z-50 flex flex-col bg-black text-white focus:outline-none">
       {/* Progress: one bar per status of this person. */}
       <div className="flex gap-1 px-3 pt-3" aria-hidden="true">
         {group.statuses.map((s, i) => (

@@ -13,7 +13,7 @@ export default function ChatPage(props: { params: Promise<{ chatId: string }> })
 
   if (isLoading) {
     return (
-      <div className="flex h-[calc(100vh-3.5rem)] items-center justify-center">
+      <div className="flex h-dvh items-center justify-center">
         <h1 className="sr-only">Chat</h1>
         <Spinner className="h-6 w-6" />
       </div>

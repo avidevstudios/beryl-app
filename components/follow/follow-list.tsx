@@ -5,6 +5,7 @@ import { useInView } from "react-intersection-observer";
 import { Users } from "lucide-react";
 import { FollowListItem } from "@/components/follow/follow-list-item";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Tabs } from "@/components/ui/tabs";
 import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { useFollowersList, useFollowingList } from "@/hooks/use-follow-list";
@@ -61,23 +62,16 @@ export function FollowList({ userId, kind }: FollowListProps) {
 
   return (
     <div>
-      <div className="mb-2 flex gap-2 px-3 pt-3" role="tablist" aria-label="Filter list">
-        {(["all", "friends"] as const).map((f) => (
-          <button
-            key={f}
-            type="button"
-            role="tab"
-            aria-selected={filter === f}
-            onClick={() => setFilter(f)}
-            className={cn(
-              "rounded-full px-3 py-1 text-sm font-medium",
-              filter === f ? "bg-primary text-primary-foreground" : "bg-surface-elevated text-text-muted"
-            )}
-          >
-            {f === "all" ? "All" : "Friends"}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label="Filter list"
+        items={[
+          { value: "all", label: "All" },
+          { value: "friends", label: "Friends" },
+        ]}
+        value={filter}
+        onChange={setFilter}
+        className="mb-2 px-3 pt-3"
+      />
 
       {items.length === 0 ? (
         <EmptyState

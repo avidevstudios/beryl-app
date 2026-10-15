@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { Tabs } from "@/components/ui/tabs";
 import { Spinner } from "@/components/ui/spinner";
 import { MemberPicker } from "@/components/group/member-picker";
 import { useMediaUpload } from "@/hooks/use-media-upload";
@@ -86,23 +87,7 @@ export function StatusComposer({ currentUserId, onDone }: StatusComposerProps) {
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3 rounded-xl border border-border p-3" aria-label="New status">
-      <div role="tablist" className="flex gap-2">
-        {KINDS.map((k) => (
-          <button
-            key={k.value}
-            type="button"
-            role="tab"
-            aria-selected={kind === k.value}
-            onClick={() => switchKind(k.value)}
-            className={cn(
-              "rounded-full px-3 py-1 text-sm",
-              kind === k.value ? "bg-primary text-primary-foreground" : "bg-surface-elevated text-text-muted hover:text-text"
-            )}
-          >
-            {k.label}
-          </button>
-        ))}
-      </div>
+      <Tabs label="Status type" items={KINDS} value={kind} onChange={switchKind} />
 
       {kind === "text" ? (
         <>

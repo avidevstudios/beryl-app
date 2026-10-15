@@ -140,7 +140,7 @@ export function MessageComposer({
             // eslint-disable-next-line @next/next/no-img-element -- local blob: preview, not a remote image
             <img src={previewUrl} alt="" className="h-12 w-12 rounded object-cover" />
           ) : previewKind ? (
-            <span className="flex h-12 w-12 items-center justify-center rounded bg-surface-elevated">
+            <span className="flex h-12 w-12 items-center justify-center rounded bg-surface-raised text-text">
               <KindIcon kind={previewKind} />
             </span>
           ) : null}

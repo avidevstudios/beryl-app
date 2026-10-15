@@ -74,12 +74,14 @@ function AttachmentContent({ attachment, isMine }: { attachment: AttachmentView;
           rel="noopener noreferrer"
           className={cn(
             "flex items-center gap-2 rounded p-2 text-sm underline-offset-2 hover:underline",
-            isMine ? "bg-primary-foreground/10" : "bg-background/60"
+            isMine ? "bg-on-accent/10" : "bg-bg"
           )}
         >
           <FileText className="h-5 w-5 shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate">{attachment.fileName ?? "File"}</span>
-          {attachment.sizeBytes !== null && <span className="shrink-0 text-xs opacity-70">{formatBytes(attachment.sizeBytes)}</span>}
+          {attachment.sizeBytes !== null && (
+            <span className={cn("shrink-0 text-xs", isMine ? "text-bubble-sent-meta" : "text-text-muted")}>{formatBytes(attachment.sizeBytes)}</span>
+          )}
         </a>
       );
   }
@@ -88,7 +90,8 @@ function AttachmentContent({ attachment, isMine }: { attachment: AttachmentView;
 function DeliveryTicks({ status, state }: { status: MessageStatus; state: DeliveryState }) {
   if (status === "pending") return <Clock className="h-3 w-3" role="img" aria-label="Sending" />;
   if (status === "failed") return <AlertCircle className="h-3 w-3 text-error" role="img" aria-label="Failed to send" />;
-  if (state === "read") return <CheckCheck className="h-3.5 w-3.5 text-sky-300" role="img" aria-label="Read" />;
+  // Read: a bolder double check, so the state never depends on colour.
+  if (state === "read") return <CheckCheck className="h-3.5 w-3.5 [stroke-width:2.75]" role="img" aria-label="Read" />;
   if (state === "delivered") return <CheckCheck className="h-3.5 w-3.5" role="img" aria-label="Delivered" />;
   return <Check className="h-3.5 w-3.5" role="img" aria-label="Sent" />;
 }
@@ -167,7 +170,7 @@ export function MessageBubble({
           <div className="flex min-w-0 items-center gap-2 rounded-bubble border border-border px-3 py-2 text-sm italic text-text-muted">
             <Ban className="h-3.5 w-3.5 shrink-0" aria-hidden />
             <span>{isMine ? "You deleted this message" : "This message was deleted"}</span>
-            <span className="text-[11px] not-italic">{formatTime(message.createdAt)}</span>
+            <span className="text-xs not-italic">{formatTime(message.createdAt)}</span>
           </div>
           {toolbar}
         </div>
@@ -182,13 +185,13 @@ export function MessageBubble({
         <div
           className={cn(
             "min-w-0 rounded-bubble px-3 py-2 transition-shadow",
-            isMine ? "bg-primary text-primary-foreground" : "bg-surface-elevated text-text",
+            isMine ? "rounded-br-tail bg-accent text-on-accent" : "rounded-bl-tail bg-surface text-text",
             status === "failed" && "opacity-60",
-            highlighted && "ring-2 ring-sky-300"
+            highlighted && "ring-2 ring-text ring-offset-2 ring-offset-bg"
           )}
         >
           {message.isForwarded && (
-            <p className={cn("mb-1 flex items-center gap-1 text-[11px] italic", isMine ? "text-primary-foreground/80" : "text-text-muted")}>
+            <p className={cn("mb-1 flex items-center gap-1 text-xs italic", isMine ? "text-bubble-sent-meta" : "text-text-muted")}>
               <Forward className="h-3 w-3" aria-hidden />
               Forwarded
             </p>
@@ -200,7 +203,7 @@ export function MessageBubble({
               disabled={message.replyTo.isDeleted || !onQuoteClick}
               className={cn(
                 "mb-1 block w-full rounded border-l-4 px-2 py-1 text-left text-xs",
-                isMine ? "border-primary-foreground/60 bg-primary-foreground/15" : "border-primary bg-background/60"
+                isMine ? "border-on-accent/60 bg-on-accent/10" : "border-accent-text bg-bg"
               )}
             >
               {!message.replyTo.isDeleted && replySenderName && <span className="block font-medium">{replySenderName}</span>}
@@ -215,7 +218,7 @@ export function MessageBubble({
               data-testid="status-quote"
               className={cn(
                 "mb-1 rounded border-l-4 px-2 py-1 text-xs",
-                isMine ? "border-primary-foreground/60 bg-primary-foreground/15" : "border-primary bg-background/60"
+                isMine ? "border-on-accent/60 bg-on-accent/10" : "border-accent-text bg-bg"
               )}
             >
               <span className="block font-medium">Status</span>
@@ -236,8 +239,8 @@ export function MessageBubble({
           {message.text && <p className="whitespace-pre-wrap break-words text-sm">{message.text}</p>}
           <div
             className={cn(
-              "mt-1 flex items-center justify-end gap-1 text-[11px]",
-              isMine ? "text-primary-foreground/80" : "text-text-muted"
+              "mt-1 flex items-center justify-end gap-1 text-xs",
+              isMine ? "text-bubble-sent-meta" : "text-text-muted"
             )}
           >
             {message.editedAt && <span>(edited)</span>}

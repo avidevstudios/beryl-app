@@ -24,14 +24,14 @@ export function ChoiceList<T extends string>({ name, legend, hint, value, choice
       {hint && <p className="mb-2 px-1 text-xs text-text-muted">{hint}</p>}
       <div className="flex flex-col">
         {choices.map((choice) => (
-          <label key={choice.value} className="flex cursor-pointer items-start gap-3 rounded px-1 py-2 hover:bg-surface-elevated">
+          <label key={choice.value} className="flex min-h-tap cursor-pointer items-start gap-3 rounded px-1 py-2.5 hover:bg-bg">
             <input
               type="radio"
               name={name}
               value={choice.value}
               checked={value === choice.value}
               onChange={() => onChange(choice.value)}
-              className="mt-1 accent-[hsl(var(--primary))]"
+              className="mt-1 h-4 w-4 accent-primary"
             />
             <span className="text-sm">
               <span className="block text-text">{choice.label}</span>

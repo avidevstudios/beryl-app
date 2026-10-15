@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, Phone, Users, Video } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
+import { Tabs } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -63,23 +64,7 @@ export function CallHistory() {
   return (
     <div className="mx-auto max-w-lg px-4 py-6">
       <h1 className="mb-3 text-xl font-semibold text-text">Calls</h1>
-      <div role="tablist" aria-label="Filter calls" className="mb-3 flex gap-2">
-        {TABS.map((tab) => (
-          <button
-            key={tab.value}
-            role="tab"
-            type="button"
-            aria-selected={filter === tab.value}
-            onClick={() => setFilter(tab.value)}
-            className={cn(
-              "rounded-full px-3 py-1 text-sm",
-              filter === tab.value ? "bg-primary text-primary-foreground" : "bg-surface-elevated text-text-muted hover:text-text"
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <Tabs label="Filter calls" items={TABS} value={filter} onChange={setFilter} className="mb-3" />
 
       {history.isLoading ? (
         <div className="flex justify-center py-10">

@@ -200,7 +200,7 @@ export function GroupChatWindow({ groupId }: GroupChatWindowProps) {
     .filter((name): name is string => Boolean(name));
 
   return (
-    <div className="flex h-[calc(100vh-3.5rem)] flex-col">
+    <div className="flex h-dvh flex-col">
       <header className="flex items-center gap-3 border-b border-border p-3">
         <Link href="/groups" className="md:hidden" aria-label="Back to groups">
           <ArrowLeft className="h-5 w-5 text-text" aria-hidden="true" />

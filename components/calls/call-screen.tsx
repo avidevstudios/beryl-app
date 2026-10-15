@@ -148,7 +148,7 @@ export function CallScreen({ call, actions }: CallScreenProps) {
           ? `Group ${call.type === "video" ? "video" : "voice"} call in ${call.group.name}`
           : `${call.type === "video" ? "Video" : "Voice"} call with ${call.peer.name}`
       }
-      className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-slate-950 px-6 py-10 text-white focus:outline-none"
+      className="overlay-dark fixed inset-0 z-50 flex flex-col items-center justify-between bg-slate-950 px-6 py-10 text-white focus:outline-none"
     >
       {showVideo && (
         <video

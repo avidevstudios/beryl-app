@@ -3,63 +3,208 @@
 @tailwind utilities;
 
 /*
-  Wave design tokens.
-  Brand primary: #03498F -> hsl(207, 93%, 29%)
-  Values are HSL triples (no hsl() wrapper) so Tailwind can compose them
-  with opacity modifiers, e.g. bg-primary/10.
+  Phase D-1: Beryl design tokens (docs/design/DESIGN_SPEC.md section 3).
+  Colours are RGB triples (no rgb() wrapper) so Tailwind can add opacity,
+  e.g. bg-accent/10. Light values on :root, dark values on .dark. Dark is
+  the default theme; the inline script in app/layout.tsx sets the class
+  before first paint.
 */
 
 :root {
-  --background: 210 20% 98%;
-  --surface: 0 0% 100%;
-  --surface-elevated: 210 20% 100%;
-  --border: 214 15% 89%;
+  --bg: 246 244 239; /* #F6F4EF */
+  --surface: 255 255 255; /* #FFFFFF */
+  --surface-raised: 237 234 226; /* #EDEAE2 */
+  --border: 226 222 214; /* #E2DED6, dividers and card edges only (under 3:1) */
+  --border-control: 138 138 144; /* #8A8A90, inputs, outline buttons, chips */
+  --text: 28 28 30; /* #1C1C1E */
+  --text-muted: 107 107 114; /* #6B6B72 */
+  --accent: 242 107 29; /* #F26B1D, fills only */
+  --accent-hover: 255 128 64; /* #FF8040 */
+  --accent-pressed: 228 96 15; /* #E4600F */
+  --accent-text: 184 70 10; /* #B8460A, orange as text, links, rings */
+  --on-accent: 28 28 30; /* #1C1C1E, text on orange is always dark */
+  --success: 31 122 58; /* #1F7A3A */
+  --warning: 138 90 0; /* #8A5A00 */
+  --danger: 179 38 30; /* #B3261E */
+  --bubble-sent-meta: 59 26 8; /* #3B1A08 */
 
-  --primary: 207 93% 29%;
-  --primary-hover: 207 93% 24%;
-  --primary-foreground: 0 0% 100%;
+  --shadow-raised: 0 1px 2px rgb(28 28 30 / 0.08);
+  --shadow-overlay: 0 12px 32px rgb(28 28 30 / 0.16);
 
-  --text: 217 19% 15%;
-  --text-muted: 215 14% 45%;
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-slow: 320ms;
 
-  --success: 142 71% 35%;
-  --warning: 38 92% 45%;
-  --error: 0 72% 51%;
+  --grain-opacity: 0.05;
+  color-scheme: light;
 }
 
 .dark {
-  /* Deep neutral-blue, not pure black: keeps the brand blue legible and
-     avoids the "inverted light theme" look. */
-  --background: 222 28% 8%;
-  --surface: 222 24% 11%;
-  --surface-elevated: 222 22% 14%;
-  --border: 222 15% 20%;
+  --bg: 28 28 30; /* #1C1C1E */
+  --surface: 38 38 42; /* #26262A */
+  --surface-raised: 58 58 64; /* #3A3A40 */
+  --border: 58 58 64; /* #3A3A40 */
+  --border-control: 117 117 124; /* #75757C */
+  --text: 242 240 235; /* #F2F0EB */
+  --text-muted: 161 161 168; /* #A1A1A8 */
+  --accent: 242 107 29;
+  --accent-hover: 255 128 64;
+  --accent-pressed: 228 96 15;
+  --accent-text: 242 107 29; /* #F26B1D passes on dark (5.6 on bg) */
+  --on-accent: 28 28 30;
+  --success: 63 185 80; /* #3FB950 */
+  --warning: 242 176 29; /* #F2B01D */
+  --danger: 242 92 84; /* #F25C54 */
+  --bubble-sent-meta: 59 26 8;
 
-  --primary: 207 90% 45%;
-  --primary-hover: 207 90% 52%;
-  --primary-foreground: 0 0% 100%;
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.45);
 
-  --text: 210 20% 96%;
-  --text-muted: 215 12% 62%;
-
-  --success: 142 60% 45%;
-  --warning: 38 92% 55%;
-  --error: 0 72% 60%;
+  --grain-opacity: 0.06;
+  color-scheme: dark;
 }
 
-* {
-  border-color: hsl(var(--border));
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0.01ms;
+    --motion-base: 0.01ms;
+    --motion-slow: 0.01ms;
+  }
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
-body {
-  background-color: hsl(var(--background));
-  color: hsl(var(--text));
+@layer base {
+  * {
+    border-color: rgb(var(--border));
+  }
+
+  body {
+    background-color: rgb(var(--bg));
+    color: rgb(var(--text));
+  }
+
+  /* Headings: Bricolage Grotesque, weight 500 only. */
+  h1,
+  h2 {
+    font-family: var(--font-display), var(--font-body), sans-serif;
+    font-weight: 500;
+    line-height: 1.2;
+  }
+
+  /* 2 px ring in --accent-text with a 2 px offset, on every interactive element, both themes. */
+  :focus-visible {
+    outline: 2px solid rgb(var(--accent-text));
+    outline-offset: 2px;
+  }
+
+  /* Icons: one set (lucide), outline style, 1.75 px stroke. */
+  .lucide {
+    stroke-width: 1.75;
+  }
+
+  /* Full-screen overlays (call, status viewer, video player) stay dark: white ring there. */
+  .overlay-dark :focus-visible {
+    outline-color: #ffffff;
+  }
 }
 
-/* Accessible focus ring, visible in both themes */
-:focus-visible {
-  outline: 2px solid hsl(var(--primary));
-  outline-offset: 2px;
+/*
+  Grain (spec section 5): one static 200 x 200 noise tile, never a live
+  feTurbulence. It sits behind content (z-index -1 over the page colour), so
+  cards, bubbles and text are never covered by it.
+*/
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: url("/noise.png");
+  background-size: 200px 200px;
+  opacity: var(--grain-opacity);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  body::before {
+    display: none;
+  }
+}
+
+/* Settings → Appearance → "Glass and grain" off. */
+[data-effects="off"] body::before {
+  display: none;
+}
+
+@layer components {
+  /* A control drawn smaller than 44 x 44 px still takes a 44 x 44 px tap. */
+  .tap-target {
+    position: relative;
+  }
+  .tap-target::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+
+  /*
+    Glass (spec section 4): only the phone tab bar and sheets. Never chat
+    bubbles, forms, feeds or any money screen.
+  */
+  .glass {
+    background: rgba(28, 28, 30, 0.06);
+    border: 0.5px solid rgba(28, 28, 30, 0.14);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
+  .dark .glass {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.18);
+  }
+  /* Glass over a busy page needs something to read against: a tinted page colour under the blur. */
+  .glass-bar {
+    background: rgb(var(--bg) / 0.72);
+  }
+  .dark .glass-bar {
+    background: rgb(var(--surface) / 0.72);
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass,
+    .dark .glass,
+    .glass-bar,
+    .dark .glass-bar {
+      background: rgb(var(--surface));
+    }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass,
+  .dark .glass,
+  .glass-bar,
+  .dark .glass-bar {
+    background: rgb(var(--surface));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+[data-effects="off"] .glass,
+[data-effects="off"] .glass-bar {
+  background: rgb(var(--surface));
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 /* Thin scrollbars that match the surface, both themes */
@@ -68,7 +213,7 @@ body {
   height: 8px;
 }
 ::-webkit-scrollbar-thumb {
-  background-color: hsl(var(--border));
+  background-color: rgb(var(--border-control) / 0.6);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-track {

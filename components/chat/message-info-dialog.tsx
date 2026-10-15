@@ -46,7 +46,7 @@ export function MessageInfoDialog({ messageId, onClose }: { messageId: string; o
         <dl className="flex flex-col gap-3 text-sm">
           <div className="flex items-center justify-between">
             <dt className="flex items-center gap-2 text-text">
-              <CheckCheck className="h-4 w-4 text-sky-500" aria-hidden /> Read
+              <CheckCheck className="h-4 w-4 [stroke-width:2.75]" aria-hidden /> Read
             </dt>
             <dd className="text-text-muted">{formatWhen(data.readAt, data.read)}</dd>
           </div>
@@ -67,7 +67,7 @@ export function MessageInfoDialog({ messageId, onClose }: { messageId: string; o
         <div className="flex flex-col gap-4">
           <section>
             <h3 className="mb-2 flex items-center gap-2 text-sm font-medium text-text">
-              <CheckCheck className="h-4 w-4 text-sky-500" aria-hidden /> Read by
+              <CheckCheck className="h-4 w-4 [stroke-width:2.75]" aria-hidden /> Read by
             </h3>
             <PeopleList people={data.readBy} empty="No one yet" />
           </section>

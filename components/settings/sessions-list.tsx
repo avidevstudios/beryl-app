@@ -3,6 +3,7 @@
 import { Monitor, Smartphone, Tablet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { SessionInfo } from "@/types/api";
+import { Badge } from "@/components/ui/badge";
 
 interface SessionsListProps {
   sessions: SessionInfo[];
@@ -32,7 +33,7 @@ export function SessionsList({ sessions, onRevoke, onRevokeOthers, pending }: Se
               <div className="min-w-0 flex-1 text-sm">
                 <p className="font-medium text-text">
                   {session.label}
-                  {session.current && <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-xs text-primary">This device</span>}
+                  {session.current && <Badge className="ml-2">This device</Badge>}
                 </p>
                 <p className="text-xs text-text-muted">
                   Signed in {when(session.createdAt)} · Last active {when(session.lastActiveAt)}

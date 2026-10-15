@@ -8,7 +8,7 @@ import { api, ApiError } from "@/lib/api-client";
 
 function CenteredSpinner() {
   return (
-    <div className="flex h-[calc(100vh-3.5rem)] items-center justify-center">
+    <div className="flex h-dvh items-center justify-center">
       <h1 className="sr-only">New chat</h1>
       <Spinner className="h-6 w-6" />
     </div>

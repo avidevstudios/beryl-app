@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import {
   desktopNotificationsEnabled,
   desktopPermission,
@@ -44,22 +45,17 @@ export function DesktopNotificationsToggle() {
             : "New messages and activity while Beryl is in the background. Muted chats stay quiet."}
         </p>
       </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={on}
-        aria-label="Desktop notifications"
+      <Switch
+        checked={on}
+        label="Desktop notifications"
         disabled={state.permission === "denied"}
-        onClick={async () => {
+        onChange={async () => {
           if (on) setDesktopNotificationsEnabled(false);
           else if (state.permission === "granted") setDesktopNotificationsEnabled(true);
           else await enableDesktopNotifications();
           refresh();
         }}
-        className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50 ${on ? "bg-primary" : "bg-border"}`}
-      >
-        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? "left-[22px]" : "left-0.5"}`} />
-      </button>
+      />
     </div>
   );
 }
@@ -70,7 +66,7 @@ export function DesktopNotificationsPrompt() {
   if (!state || state.permission !== "default" || state.enabled || state.promptDismissed) return null;
 
   return (
-    <div className="mb-2 rounded-lg border border-border bg-surface-elevated p-3 text-sm">
+    <div className="mb-2 rounded-lg border border-hairline border-border bg-bg p-3 text-sm">
       <p className="text-text">Get notified about new messages while Beryl is in the background?</p>
       <div className="mt-2 flex gap-2">
         <Button

@@ -5,6 +5,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { describeNotification, formatRelativeTime } from "@/lib/notifications";
 import type { AppNotification } from "@/types/api";
+import { DotBadge } from "@/components/ui/badge";
 
 interface NotificationItemProps {
   notification: AppNotification;
@@ -36,7 +37,7 @@ export function NotificationItem({ notification, onOpen, compact }: Notification
       </span>
       <span className="flex shrink-0 flex-col items-end gap-1">
         <span className="text-xs text-text-muted">{formatRelativeTime(notification.createdAt)}</span>
-        {!notification.read && <span className="h-2 w-2 rounded-full bg-primary" aria-label="Unread" />}
+        {!notification.read && <DotBadge label="Unread" />}
       </span>
     </button>
   );

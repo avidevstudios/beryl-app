@@ -45,7 +45,7 @@ export function ProfileSettingsForm({ nameLabel, initialName, initialBio, onSave
         rows={3}
         value={bio}
         onChange={(e) => setBio(e.target.value)}
-        className="w-full rounded border border-border bg-surface px-3 py-2 text-sm text-text placeholder:text-text-muted focus-visible:border-primary"
+        className="w-full rounded border-hairline border-border-control bg-surface px-3 py-2 text-base text-text placeholder:text-text-muted focus-visible:border-accent-text sm:text-sm"
       />
       <p className="text-right text-xs text-text-muted">{bio.length}/160</p>
       {error && (

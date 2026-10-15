@@ -105,7 +105,7 @@ export function ForwardDialog({ onForward, onClose }: ForwardDialogProps) {
       }
     >
       {error && (
-        <p role="alert" className="mb-3 rounded bg-error/10 p-2 text-sm text-error">
+        <p role="alert" className="mb-3 rounded border-hairline border-danger p-2 text-sm text-danger">
           {error}
         </p>
       )}

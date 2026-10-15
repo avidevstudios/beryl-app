@@ -4,7 +4,7 @@ import { AppearanceSettings } from "@/components/settings/appearance-settings";
 
 export const metadata: Metadata = {
   title: "Appearance",
-  description: "Light, dark or system theme.",
+  description: "Theme, glass and grain.",
 };
 
 /** Phase 14 — Settings → Appearance. */

@@ -13,7 +13,7 @@ const SECTIONS = [
   { href: "/settings/blocked", icon: UserX, title: "Blocked users", description: "People you've blocked" },
   { href: "/settings/devices", icon: MonitorSmartphone, title: "Devices", description: "Where you're signed in" },
   { href: "/settings/notifications", icon: Bell, title: "Notifications", description: "What you're notified about" },
-  { href: "/settings/appearance", icon: Palette, title: "Appearance", description: "Light, dark or system theme" },
+  { href: "/settings/appearance", icon: Palette, title: "Appearance", description: "Theme, glass and grain" },
 ];
 
 /** Phase 14 — Settings. */

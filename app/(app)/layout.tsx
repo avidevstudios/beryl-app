@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { getCurrentUserId } from "@/server/lib/session";
-import { TopNav } from "@/components/nav/top-nav";
+import { AppShell } from "@/components/nav/app-shell";
 import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
 import { UserRealtime } from "@/components/realtime/user-realtime";
 import { CallManager } from "@/components/calls/call-manager";
@@ -17,12 +17,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (!userId) redirect("/login");
 
   return (
-    <div className="min-h-screen bg-background">
+    <>
       <PresenceHeartbeat />
       <UserRealtime />
       <CallManager />
-      <TopNav />
-      <main>{children}</main>
-    </div>
+      <AppShell>{children}</AppShell>
+    </>
   );
 }

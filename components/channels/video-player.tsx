@@ -140,7 +140,7 @@ export function VideoPlayer({ videos, startIndex, onClose }: VideoPlayerProps) {
     );
 
   return (
-    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Video by ${video.channel.displayName}`} className="fixed inset-0 z-50 flex bg-black text-white focus:outline-none">
+    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Video by ${video.channel.displayName}`} className="overlay-dark fixed inset-0 z-50 flex bg-black text-white focus:outline-none">
       <div className="relative flex min-w-0 flex-1 flex-col">
         <header className="flex items-center gap-3 p-3">
           <Link href={`/channel/${video.channel.username}`} className="flex min-w-0 flex-1 items-center gap-2" onClick={onClose}>

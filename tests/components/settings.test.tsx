@@ -166,22 +166,49 @@ describe("AppearanceSettings", () => {
     vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   });
 
-  it("System by default; Dark and Light are applied at once and remembered in this browser", async () => {
+  // D-1: dark is the default for a browser that never chose (DESIGN_SPEC.md section 2); before D-1 it was System.
+  it("Dark by default; System, Light and Dark are applied at once and remembered in this browser", async () => {
     const user = userEvent.setup();
     render(
       <ThemeProvider>
         <AppearanceSettings />
       </ThemeProvider>
     );
-    await waitFor(() => expect(screen.getByRole("radio", { name: /System/ })).toBeChecked());
-
-    await user.click(screen.getByRole("radio", { name: "Dark" }));
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked());
     expect(document.documentElement).toHaveClass("dark");
-    expect(window.localStorage.getItem("beryl-theme")).toBe("dark");
 
     await user.click(screen.getByRole("radio", { name: "Light" }));
     expect(document.documentElement).not.toHaveClass("dark");
     expect(window.localStorage.getItem("beryl-theme")).toBe("light");
+
+    // The stubbed device prefers light.
+    await user.click(screen.getByRole("radio", { name: /System/ }));
+    expect(document.documentElement).not.toHaveClass("dark");
+    expect(window.localStorage.getItem("beryl-theme")).toBe("system");
+
+    await user.click(screen.getByRole("radio", { name: "Dark" }));
+    expect(document.documentElement).toHaveClass("dark");
+    expect(window.localStorage.getItem("beryl-theme")).toBe("dark");
+  });
+
+  it("turns glass and grain off and on, and remembers it in this browser", async () => {
+    const user = userEvent.setup();
+    render(
+      <ThemeProvider>
+        <AppearanceSettings />
+      </ThemeProvider>
+    );
+    const toggle = await screen.findByRole("switch", { name: "Glass and grain" });
+    expect(toggle).toHaveAttribute("aria-checked", "true");
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+    expect(document.documentElement.dataset.effects).toBe("off");
+    expect(window.localStorage.getItem("beryl-effects")).toBe("off");
+
+    await user.click(toggle);
+    expect(document.documentElement.dataset.effects).toBeUndefined();
+    expect(window.localStorage.getItem("beryl-effects")).toBe("on");
   });
 });
 

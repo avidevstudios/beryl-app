@@ -174,7 +174,7 @@ export function ChatWindow({ chatId, otherUser, canMessage }: ChatWindowProps) {
   }
 
   return (
-    <div className="flex h-[calc(100vh-3.5rem)] flex-col">
+    <div className="flex h-dvh flex-col">
       <header className="flex items-center gap-3 border-b border-border p-3">
         <Link href="/chat" className="md:hidden" aria-label="Back to chats">
           <ArrowLeft className="h-5 w-5 text-text" aria-hidden="true" />
