@@ -164,7 +164,15 @@ export type NotificationType =
   | "group_join_request"
   | "group_join_approved"
   // Phase 12c
-  | "missed_group_call";
+  | "missed_group_call"
+  // Phase C-2
+  | "community_reply"
+  | "community_like"
+  | "community_repost"
+  | "community_mention"
+  | "community_join_request"
+  | "community_join_approved"
+  | "community_report";
 
 export interface INotification extends Document {
   _id: Types.ObjectId;
@@ -176,6 +184,8 @@ export interface INotification extends Document {
   /** Phase 11 — the group (group_added / group_admin / a group reaction) or private chat (a chat reaction) it links to. */
   groupId?: Types.ObjectId;
   chatId?: Types.ObjectId;
+  /** Phase C-2. */
+  communityId?: Types.ObjectId;
   /** Phase 11 — the reaction emoji for message_reaction. */
   emoji?: string;
   /** Phase 11 — one row per (recipient, source): see notification.service.ts dedupeKey(). Unique, so concurrent creates upsert into one row. */
@@ -207,6 +217,14 @@ const notificationSchema = new Schema<INotification>(
         "group_join_request",
         "group_join_approved",
         "missed_group_call",
+        // Phase C-2: communities.
+        "community_reply",
+        "community_like",
+        "community_repost",
+        "community_mention",
+        "community_join_request",
+        "community_join_approved",
+        "community_report",
       ],
       required: true,
     },
@@ -214,6 +232,7 @@ const notificationSchema = new Schema<INotification>(
     entityType: { type: String },
     groupId: { type: Schema.Types.ObjectId, ref: "Group" },
     chatId: { type: Schema.Types.ObjectId, ref: "Chat" },
+    communityId: { type: Schema.Types.ObjectId, ref: "Community" },
     emoji: { type: String },
     dedupeKey: { type: String },
     read: { type: Boolean, default: false },
@@ -226,6 +245,8 @@ notificationSchema.index({ userId: 1, read: 1 });
 notificationSchema.index({ dedupeKey: 1 }, { unique: true, partialFilterExpression: { dedupeKey: { $exists: true } } });
 // removeNotificationsForMessage: a message deleted for everyone takes its reaction notifications with it.
 notificationSchema.index({ type: 1, entityId: 1 });
+// Phase C-2: a deleted community takes its notifications with it.
+notificationSchema.index({ communityId: 1 }, { partialFilterExpression: { communityId: { $exists: true } } });
 
 export const Notification: Model<INotification> =
   models.Notification || model<INotification>("Notification", notificationSchema);
@@ -269,8 +290,10 @@ export const Session: Model<ISession> = models.Session || model<ISession>("Sessi
 export interface IReport extends Document {
   _id: Types.ObjectId;
   reporterId: Types.ObjectId;
-  targetType: "user" | "message" | "status" | "video" | "comment";
+  targetType: "user" | "message" | "status" | "video" | "comment" | "community_post";
   targetId: Types.ObjectId;
+  /** Phase C-2: community_post reports, for that community's moderators. */
+  communityId?: Types.ObjectId;
   reason: string;
   details?: string;
   status: "open" | "reviewed" | "dismissed";
@@ -280,8 +303,9 @@ export interface IReport extends Document {
 const reportSchema = new Schema<IReport>(
   {
     reporterId: { type: Schema.Types.ObjectId, ref: "User", required: true },
-    targetType: { type: String, enum: ["user", "message", "status", "video", "comment"], required: true },
+    targetType: { type: String, enum: ["user", "message", "status", "video", "comment", "community_post"], required: true },
     targetId: { type: Schema.Types.ObjectId, required: true },
+    communityId: { type: Schema.Types.ObjectId, ref: "Community" },
     reason: { type: String, required: true },
     details: { type: String, maxlength: 1000 },
     status: { type: String, enum: ["open", "reviewed", "dismissed"], default: "open" },

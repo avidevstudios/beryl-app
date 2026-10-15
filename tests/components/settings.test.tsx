@@ -71,7 +71,9 @@ describe("NotificationPrefsForm", () => {
     const onChange = vi.fn();
     render(<NotificationPrefsForm prefs={{ ...DEFAULT_NOTIFICATION_PREFS, calls: false }} onChange={onChange} />);
     const switches = screen.getAllByRole("switch");
-    expect(switches).toHaveLength(5);
+    // Phase C-2 added "Communities".
+    expect(switches).toHaveLength(6);
+    expect(screen.getByRole("switch", { name: "Communities" })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("switch", { name: "Missed calls" })).toHaveAttribute("aria-checked", "false");
     expect(screen.getByRole("switch", { name: "Reactions" })).toHaveAttribute("aria-checked", "true");
 

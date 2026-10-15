@@ -28,6 +28,7 @@ import { canMessage } from "@/server/services/relationship.service";
 import { canSendGroupMessage, canChangeGroupInfo } from "@/server/services/group-permission.service";
 import type { MediaRejectionReason, SignedUploadPayload, SignUploadRequest, UploadedAssetRef } from "@/types/media";
 import { ChannelProfile } from "@/models/ChannelProfile";
+import { canEditCommunity, canPostInCommunity } from "@/server/services/community-permission.service";
 
 /**
  * Phase 7 media pipeline — reusable across upload purposes (chat/group
@@ -76,6 +77,12 @@ export function uploadFolderFor(ctx: UploadContext): string {
     case "channel_post_photo":
       // Phase C-1: the photos of your own channel's photo posts.
       return `beryl/channels/${uploader}/photos`;
+    case "community_image":
+      // Phase C-2: a community's banner and avatar.
+      return `beryl/communities/${target}/images/${uploader}`;
+    case "community_post_media":
+      // Phase C-2: photos and videos in posts, per community and uploader.
+      return `beryl/communities/${target}/posts/${uploader}`;
     case "profile_photo":
       // Phase 14 — your own profile photo.
       return `beryl/users/${uploader}/photo`;
@@ -124,6 +131,16 @@ export async function authorizeUploadContext(
     case "profile_photo":
       // Your own profile only: the target is you.
       return targetId === userId.toString() ? { allowed: true } : { allowed: false, reason: "invalid_context" };
+    case "community_image": {
+      // Only the community's owner edits its look.
+      const permission = await canEditCommunity(targetId, userId);
+      return permission ? { allowed: true } : { allowed: false, reason: "not_owner" };
+    }
+    case "community_post_media": {
+      // Only active members post.
+      const permission = await canPostInCommunity(targetId, userId);
+      return permission ? { allowed: true } : { allowed: false, reason: "not_member" };
+    }
     case "channel_video":
     case "channel_post_photo":
     case "channel_photo":

@@ -5,6 +5,7 @@ import { Block } from "@/models/Relationship";
 import { User } from "@/models/User";
 import { Group, GroupMember } from "@/models/Group";
 import { Chat } from "@/models/Chat";
+import { Community } from "@/models/Community";
 import { getRelationshipStates } from "@/server/services/relationship.service";
 import { realtimeProvider } from "@/server/services/realtime/realtime-provider";
 import { userTopic } from "@/server/services/realtime/user-topic.service";
@@ -40,6 +41,15 @@ export const APP_NOTIFICATION_TYPES = [
   // Phase 13b — on your channel videos (actor = who liked / commented).
   "video_like",
   "video_comment",
+  // Phase C-2 — communities: on your posts (actor = who replied / liked / reposted / mentioned you),
+  // your approved request, and for moderators new join requests and reports (the reporter isn't shown).
+  "community_reply",
+  "community_like",
+  "community_repost",
+  "community_mention",
+  "community_join_request",
+  "community_join_approved",
+  "community_report",
 ] as const;
 export type AppNotificationType = (typeof APP_NOTIFICATION_TYPES)[number];
 
@@ -64,6 +74,8 @@ export interface NotificationView {
   emoji: string | null;
   /** Phase 12b — missed_call: which kind of call. */
   callType: "voice" | "video" | null;
+  /** Phase C-2 — community_* types. */
+  community: { communityId: string; slug: string; name: string } | null;
   /** Where clicking it goes — null if the target no longer exists. */
   href: string | null;
 }
@@ -82,6 +94,9 @@ export interface CreateNotificationInput {
   /** Phase 13b — video_like / video_comment: the video. */
   videoId?: Types.ObjectId;
   callType?: "voice" | "video";
+  /** Phase C-2 — community_* types: the community, and the post (the reply itself for community_reply). */
+  communityId?: Types.ObjectId;
+  communityPostId?: Types.ObjectId;
 }
 
 /**
@@ -114,6 +129,21 @@ function dedupeKey(recipient: Types.ObjectId, actor: Types.ObjectId, input: Omit
     case "video_comment":
       // One row per person per video (more comments from them update it, quietly inside the cooldown).
       return `${input.type}:${recipient}:${input.videoId?.toString() ?? ""}:${actor}`;
+    case "community_reply":
+    case "community_mention":
+      // One row per reply or post: each one is its own conversation.
+      return `${input.type}:${recipient}:${input.communityPostId?.toString() ?? ""}`;
+    case "community_like":
+    case "community_repost":
+      // One row per person per post (unlike / like again updates it quietly).
+      return `${input.type}:${recipient}:${input.communityPostId?.toString() ?? ""}:${actor}`;
+    case "community_join_request":
+      return `community_join_request:${recipient}:${input.communityId?.toString() ?? ""}:${actor}`;
+    case "community_join_approved":
+      return `community_join_approved:${recipient}:${input.communityId?.toString() ?? ""}`;
+    case "community_report":
+      // One row per reported post per moderator, whoever reported it.
+      return `community_report:${recipient}:${input.communityPostId?.toString() ?? ""}`;
   }
 }
 
@@ -198,6 +228,8 @@ export async function createNotifications(
       ...(input.emoji ? { emoji: input.emoji } : {}),
       ...(input.callId ? { entityId: input.callId, entityType: `call_${input.callType ?? "voice"}` } : {}),
       ...(input.videoId ? { entityId: input.videoId, entityType: "video" } : {}),
+      ...(input.communityId ? { communityId: input.communityId } : {}),
+      ...(input.communityPostId ? { entityId: input.communityPostId, entityType: "community_post" } : {}),
     };
     const ops = entries.map(({ recipient, key, fresh }) => ({
       updateOne: {
@@ -323,7 +355,10 @@ export async function removeNotificationsForGroup(groupId: Types.ObjectId): Prom
   });
 }
 
-type LeanNotification = Pick<INotification, "_id" | "userId" | "type" | "read" | "createdAt" | "actorId" | "groupId" | "chatId" | "emoji" | "entityType" | "entityId">;
+type LeanNotification = Pick<
+  INotification,
+  "_id" | "userId" | "type" | "read" | "createdAt" | "actorId" | "groupId" | "chatId" | "emoji" | "entityType" | "entityId" | "communityId"
+>;
 
 async function blockedUserIds(userId: Types.ObjectId): Promise<Types.ObjectId[]> {
   const blocks = await Block.find({ $or: [{ blockerId: userId }, { blockedId: userId }] }).select("blockerId blockedId").lean();
@@ -338,16 +373,20 @@ async function visibleFilter(userId: Types.ObjectId): Promise<FilterQuery<INotif
 async function toViews(rows: LeanNotification[]): Promise<NotificationView[]> {
   const actorIds = rows.map((r) => r.actorId).filter((id): id is Types.ObjectId => Boolean(id));
   const groupIds = rows.map((r) => r.groupId).filter((id): id is Types.ObjectId => Boolean(id));
-  const [actors, groups] = await Promise.all([
+  const communityIds = rows.map((r) => r.communityId).filter((id): id is Types.ObjectId => Boolean(id));
+  const [actors, groups, communities] = await Promise.all([
     actorIds.length > 0 ? User.find({ _id: { $in: actorIds } }).select("name username avatarUrl").lean() : [],
     groupIds.length > 0 ? Group.find({ _id: { $in: groupIds } }).select("name").lean() : [],
+    communityIds.length > 0 ? Community.find({ _id: { $in: communityIds } }).select("name slug").lean() : [],
   ]);
   const actorById = new Map(actors.map((u) => [u._id.toString(), u]));
   const groupById = new Map(groups.map((g) => [g._id.toString(), g]));
+  const communityById = new Map(communities.map((c) => [c._id.toString(), c]));
 
   return rows.map((row) => {
     const actor = row.actorId ? actorById.get(row.actorId.toString()) : undefined;
     const group = row.groupId ? groupById.get(row.groupId.toString()) : undefined;
+    const community = row.communityId ? communityById.get(row.communityId.toString()) : undefined;
     const type = row.type as AppNotificationType;
     let href: string | null = null;
     if (type === "follow" || type === "friendship") href = actor ? `/u/${actor._id.toString()}` : null;
@@ -358,6 +397,14 @@ async function toViews(rows: LeanNotification[]): Promise<NotificationView[]> {
     else if (type === "group_join_request") href = group ? `/groups/${group._id.toString()}/info` : null;
     else if (type === "missed_call" || type === "missed_group_call") href = "/calls";
     else if ((type === "video_like" || type === "video_comment") && row.entityId) href = `/channels/v/${row.entityId.toString()}`;
+    // Phase C-2: a post's page; join requests and reports go to the moderator tools.
+    else if (type.startsWith("community_")) {
+      if (!community) href = null;
+      else if (type === "community_join_request") href = `/channels/c/${community.slug}/manage?tab=requests`;
+      else if (type === "community_report") href = `/channels/c/${community.slug}/manage?tab=reports`;
+      else if (type === "community_join_approved" || !row.entityId) href = `/channels/c/${community.slug}`;
+      else href = `/channels/c/${community.slug}/post/${row.entityId.toString()}`;
+    }
     else if (row.chatId) href = `/chat/${row.chatId.toString()}`;
     else if (row.groupId) href = group ? `/groups/${group._id.toString()}` : null;
 
@@ -373,6 +420,9 @@ async function toViews(rows: LeanNotification[]): Promise<NotificationView[]> {
       chatId: row.chatId?.toString() ?? null,
       emoji: row.emoji ?? null,
       callType: row.entityType === "call_video" ? "video" : row.entityType === "call_voice" ? "voice" : null,
+      community: community ? { communityId: community._id.toString(), slug: community.slug, name: community.name } : null,
+      // A report never names who reported.
+      ...(type === "community_report" ? { actor: null } : {}),
       href,
     };
   });
@@ -460,5 +510,55 @@ export async function removeNotificationsForMessage(messageId: Types.ObjectId): 
   await safely("removing a deleted message's notifications", async () => {
     await connectToDatabase();
     await Notification.deleteMany({ type: "message_reaction", entityId: messageId });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Phase C-2 — community cleanup
+// ---------------------------------------------------------------------------
+
+/** A like or repost was undone: its notification goes. Never throws. */
+export async function removeCommunityPostNotification(
+  type: "community_like" | "community_repost",
+  recipientId: Types.ObjectId,
+  actorId: Types.ObjectId,
+  postId: Types.ObjectId
+): Promise<void> {
+  await safely(`removing a ${type} notification`, async () => {
+    await connectToDatabase();
+    await Notification.deleteMany({ userId: recipientId, actorId, type, entityId: postId });
+  });
+}
+
+/** Posts deleted or removed: every notification about them goes. Never throws. */
+export async function removeNotificationsForCommunityPosts(postIds: Types.ObjectId[]): Promise<void> {
+  if (postIds.length === 0) return;
+  await safely("removing community post notifications", async () => {
+    await connectToDatabase();
+    await Notification.deleteMany({ entityType: "community_post", entityId: { $in: postIds } });
+  });
+}
+
+/** A join request was answered or withdrawn: the moderators' request notifications go. Never throws. */
+export async function removeCommunityJoinRequestNotifications(communityId: Types.ObjectId, requesterId: Types.ObjectId): Promise<void> {
+  await safely("removing community join request notifications", async () => {
+    await connectToDatabase();
+    await Notification.deleteMany({ type: "community_join_request", communityId, actorId: requesterId });
+  });
+}
+
+/** A community was deleted: everything about it goes. Never throws. */
+export async function removeNotificationsForCommunity(communityId: Types.ObjectId): Promise<void> {
+  await safely("removing community notifications", async () => {
+    await connectToDatabase();
+    await Notification.deleteMany({ communityId });
+  });
+}
+
+/** Reports on a post were dismissed: the moderators' report notifications for it go. Never throws. */
+export async function removeCommunityReportNotifications(postId: Types.ObjectId): Promise<void> {
+  await safely("removing community report notifications", async () => {
+    await connectToDatabase();
+    await Notification.deleteMany({ type: "community_report", entityId: postId });
   });
 }

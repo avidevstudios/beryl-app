@@ -6,6 +6,7 @@ export const metadata: Metadata = {
   description: "Short videos and photo posts from channels you follow and channels to explore.",
 };
 
-export default function Channels() {
-  return <ChannelsFeed />;
+export default async function Channels(props: { searchParams: Promise<{ tab?: string }> }) {
+  const { tab } = await props.searchParams;
+  return <ChannelsFeed initialTab={tab === "following" ? "following" : "explore"} />;
 }

@@ -45,6 +45,8 @@ const FOCUSED_SCREENS: RegExp[] = [
   /^\/chat\/[^/]+/, // a chat, and /chat/new
   /^\/groups\/[^/]+/, // a group chat, group info, and /groups/new
   /^\/settings\/[^/]+/, // every settings sub-page
+  /^\/channels\/c\/[^/]+\/(post|manage)/, // a community post, community moderator tools
+  /^\/channels\/community\/new/, // creating a community
 ];
 
 export function isFocusedScreen(pathname: string): boolean {
@@ -56,5 +58,7 @@ export function isFocusedScreen(pathname: string): boolean {
  * The tab bar floats over the feed; there is no phone top bar and no bottom padding.
  */
 export function isImmersiveScreen(pathname: string): boolean {
+  // Phase C-2: the Community tab and community pages are ordinary pages.
+  if (pathname.startsWith("/channels/community") || pathname.startsWith("/channels/c/")) return false;
   return pathname === "/channels" || pathname.startsWith("/channels/");
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Plus, SquarePlay } from "lucide-react";
 import { Tabs } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -13,15 +14,17 @@ import type { VideoPost } from "@/types/api";
 
 export type FeedTab = "following" | "explore";
 
-const TABS: { value: FeedTab; label: string }[] = [
+// Phase C-2: Community is a third tab; it opens the Community screens (/channels/community).
+const TABS: { value: FeedTab | "community"; label: string }[] = [
   { value: "following", label: "Following" },
   { value: "explore", label: "Explore" },
-  // Phase C-2 adds { value: "community", label: "Community" } here.
+  { value: "community", label: "Community" },
 ];
 
 interface ChannelsFeedProps {
   /** A shared link (/channels/v/<id>): this post first, then Explore. */
   firstPost?: VideoPost | null;
+  initialTab?: FeedTab;
 }
 
 /**
@@ -29,15 +32,22 @@ interface ChannelsFeedProps {
  * default and plays the first post straight away. Dark in both themes, like
  * every full-screen media view (DESIGN_SPEC.md section 2).
  */
-export function ChannelsFeed({ firstPost = null }: ChannelsFeedProps) {
-  const [tab, setTab] = useState<FeedTab>("explore");
+export function ChannelsFeed({
+  firstPost = null,
+  initialTab = "explore",
+}: ChannelsFeedProps) {
+  const router = useRouter();
+  const [tab, setTab] = useState<FeedTab>(initialTab);
   const [composing, setComposing] = useState(false);
   const [removed, setRemoved] = useState<Set<string>>(() => new Set());
   const feed = useVideoFeed(tab);
 
   const posts = useMemo(() => {
     const loaded = feed.data?.pages.flatMap((p) => p.items) ?? [];
-    const list = firstPost && tab === "explore" ? [firstPost, ...loaded.filter((p) => p.videoId !== firstPost.videoId)] : loaded;
+    const list =
+      firstPost && tab === "explore"
+        ? [firstPost, ...loaded.filter((p) => p.videoId !== firstPost.videoId)]
+        : loaded;
     // A post can come back on a later page after a refresh: keep the first copy.
     const seen = new Set<string>();
     return list.filter((p) => {
@@ -71,8 +81,16 @@ export function ChannelsFeed({ firstPost = null }: ChannelsFeedProps) {
         <div className="flex h-dvh items-center justify-center">
           <EmptyState
             icon={<SquarePlay aria-hidden="true" />}
-            title={tab === "following" ? "Nothing from people you follow yet" : "No posts yet"}
-            description={tab === "following" ? "Posts from channels you follow show up here. Try Explore." : "Be the first to post a video or photos."}
+            title={
+              tab === "following"
+                ? "Nothing from people you follow yet"
+                : "No posts yet"
+            }
+            description={
+              tab === "following"
+                ? "Posts from channels you follow show up here. Try Explore."
+                : "Be the first to post a video or photos."
+            }
             action={
               tab === "following" ? (
                 <Button variant="secondary" onClick={() => setTab("explore")}>
@@ -87,7 +105,11 @@ export function ChannelsFeed({ firstPost = null }: ChannelsFeedProps) {
       ) : (
         <FeedScroller
           key={tab}
-          label={tab === "following" ? "Posts from channels you follow" : "Explore posts"}
+          label={
+            tab === "following"
+              ? "Posts from channels you follow"
+              : "Explore posts"
+          }
           posts={posts}
           hasMore={feed.hasNextPage}
           onLoadMore={() => {
@@ -99,10 +121,26 @@ export function ChannelsFeed({ firstPost = null }: ChannelsFeedProps) {
 
       {/* Over the feed: the tabs, and Post. */}
       <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-center bg-gradient-to-b from-black/60 to-transparent px-2 pb-6 pt-[max(8px,env(safe-area-inset-top))]">
-        <Tabs label="Channels feed" items={TABS} value={tab} onChange={setTab} variant="underline" className="pointer-events-auto border-b-0 [&_[role=tab]]:text-base [&_[role=tab]]:[text-shadow:0_1px_2px_rgb(0_0_0/0.6)]" />
+        <Tabs
+          label="Channels feed"
+          items={TABS}
+          value={tab}
+          onChange={(next) =>
+            next === "community"
+              ? router.push("/channels/community")
+              : setTab(next)
+          }
+          variant="underline"
+          className="pointer-events-auto border-b-0 [&_[role=tab]]:text-base [&_[role=tab]]:[text-shadow:0_1px_2px_rgb(0_0_0/0.6)]"
+        />
         <div className="pointer-events-auto absolute right-2 top-[max(8px,env(safe-area-inset-top))] sm:right-4">
-          <Button size="sm" onClick={() => setComposing(true)} aria-label="Post a video or photos">
-            <Plus className="h-5 w-5" aria-hidden="true" /> <span className="hidden sm:inline">Post</span>
+          <Button
+            size="sm"
+            onClick={() => setComposing(true)}
+            aria-label="Post a video or photos"
+          >
+            <Plus className="h-5 w-5" aria-hidden="true" />{" "}
+            <span className="hidden sm:inline">Post</span>
           </Button>
         </div>
       </div>

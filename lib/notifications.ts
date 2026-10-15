@@ -30,6 +30,20 @@ export function describeNotification(n: AppNotification): { actorName: string; a
       return { actorName, action: "commented on your video" };
     case "missed_group_call":
       return { actorName, action: `started a ${n.callType === "video" ? "video" : "voice"} call in ${groupName} (missed)` };
+    case "community_reply":
+      return { actorName, action: `replied to your post in ${n.community?.name ?? "a community"}` };
+    case "community_like":
+      return { actorName, action: `liked your post in ${n.community?.name ?? "a community"}` };
+    case "community_repost":
+      return { actorName, action: `reposted your post in ${n.community?.name ?? "a community"}` };
+    case "community_mention":
+      return { actorName, action: `mentioned you in ${n.community?.name ?? "a community"}` };
+    case "community_join_request":
+      return { actorName, action: `asked to join ${n.community?.name ?? "your community"}` };
+    case "community_join_approved":
+      return { actorName, action: `approved your request to join ${n.community?.name ?? "a community"}` };
+    case "community_report":
+      return { actorName: "A post", action: `in ${n.community?.name ?? "your community"} was reported. Review it` };
     case "message_reaction":
       return {
         actorName,

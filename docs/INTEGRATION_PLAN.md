@@ -87,3 +87,9 @@ The order above was changed by the owner on 2026-10-15: C-1 and C-2 come before 
 - **C-1:** Channels becomes a full-screen TikTok-style feed: Following and Explore tabs (Explore opens by default), one post per screen, sound on, and photo posts (1 to 10 photos) next to videos.
 - **C-2:** a Community tab inside Channels, built like X Communities. Beryva's communities idea is rebuilt there on Beryl's stack (sign-in, database layer, realtime, uploads), not copied from Beryva. This replaces "communities: decide later". Beryva's events stay out for now.
 - New phase order: C-1, C-2, then I-3, I-4, I-5, D-2, Phase 16, Naira (section 10).
+
+### Status (2026-10-15)
+
+- C-1 is done (commit `a232199`).
+- C-2 is built: the Community tab in Channels, on Beryl's sign-in, database layer, rate limiter, uploads and notifications. Nothing was copied from Beryva; its notes were read for ideas only (for example, a community you can't see answers "not found" instead of revealing it exists). How it works: `docs/communities.md`.
+- Next: **I-3**, the Beryva web3 core and wallet linking.

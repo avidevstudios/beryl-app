@@ -16,10 +16,11 @@ export function validateFileForPurpose(file: File, purpose: UploadPurpose): File
   const entry = ALLOWED_MIME_TYPES[file.type.toLowerCase()];
   if (!entry) return { ok: false, message: "That file type isn't supported." };
   if (!ALLOWED_KINDS_FOR_PURPOSE[purpose].includes(entry.kind)) {
-    if (purpose === "group_avatar" || purpose === "profile_photo" || purpose === "channel_photo" || purpose === "channel_post_photo") {
+    if (purpose === "group_avatar" || purpose === "profile_photo" || purpose === "channel_photo" || purpose === "channel_post_photo" || purpose === "community_image") {
       return { ok: false, message: "Choose an image file." };
     }
     if (purpose === "channel_video") return { ok: false, message: "Choose a video file." };
+    if (purpose === "community_post_media") return { ok: false, message: "Choose photos or a video." };
     return { ok: false, message: purpose === "status" ? "Choose a photo or a video." : "That file type isn't allowed here." };
   }
   const max = maxBytesFor(purpose, entry.kind);

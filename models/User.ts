@@ -19,7 +19,7 @@ export interface IUser extends Document {
     whoCanSeeStatus: "everyone" | "contacts" | "friends" | "custom";
   };
   /** Phase 14 — per-type notification switches (lib/notification-prefs.ts). Missing = on. */
-  notificationPrefs?: Partial<Record<"follows" | "groups" | "reactions" | "calls" | "channel", boolean>>;
+  notificationPrefs?: Partial<Record<"follows" | "groups" | "reactions" | "calls" | "channel" | "communities", boolean>>;
   lastSeenAt?: Date;
   isOnline: boolean;
   createdAt: Date;
@@ -59,6 +59,8 @@ const userSchema = new Schema<IUser>(
       reactions: { type: Boolean },
       calls: { type: Boolean },
       channel: { type: Boolean },
+      // Phase C-2
+      communities: { type: Boolean },
     },
     lastSeenAt: { type: Date },
     isOnline: { type: Boolean, default: false },

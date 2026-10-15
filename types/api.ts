@@ -353,7 +353,14 @@ export type AppNotificationType =
   | "missed_call"
   | "missed_group_call"
   | "video_like"
-  | "video_comment";
+  | "video_comment"
+  | "community_reply"
+  | "community_like"
+  | "community_repost"
+  | "community_mention"
+  | "community_join_request"
+  | "community_join_approved"
+  | "community_report";
 
 export interface AppNotification {
   notificationId: string;
@@ -366,6 +373,8 @@ export interface AppNotification {
   emoji: string | null;
   /** Phase 12b/12c — missed_call / missed_group_call only. */
   callType?: "voice" | "video" | null;
+  /** Phase C-2 — community_* only. */
+  community?: { communityId: string; slug: string; name: string } | null;
   href: string | null;
 }
 
@@ -601,4 +610,93 @@ export interface BlockedUser {
   username: string;
   avatarUrl: string | null;
   blockedAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Phase C-2 — Communities (mirrors server/services/community.service.ts and community-post.service.ts)
+// ---------------------------------------------------------------------------
+
+export interface CommunityItem {
+  communityId: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  topic: string;
+  topicLabel: string;
+  bannerUrl: string | null;
+  avatarUrl: string | null;
+  rules: { title: string; details: string | null }[];
+  joinType: "open" | "request";
+  memberCount: number;
+  postCount: number;
+  createdAt: string;
+  viewer: {
+    role: "owner" | "moderator" | "member" | null;
+    status: "active" | "pending" | null;
+    muted: boolean;
+    canRead: boolean;
+    canPost: boolean;
+    canModerate: boolean;
+    isOwner: boolean;
+  };
+}
+
+export interface CommunityListPage {
+  items: CommunityItem[];
+  nextCursor: string | null;
+}
+
+export interface CommunityPostItem {
+  postId: string;
+  entryId: string;
+  community: { communityId: string; slug: string; name: string; avatarUrl: string | null };
+  author: { userId: string; name: string; username: string; avatarUrl: string | null };
+  text: string | null;
+  media: { kind: "photos" | "video"; items: { url: string; width: number | null; height: number | null }[] } | null;
+  mentions: { userId: string; username: string }[];
+  createdAt: string;
+  replyCount: number;
+  likeCount: number;
+  repostCount: number;
+  likedByMe: boolean;
+  repostedByMe: boolean;
+  bookmarkedByMe: boolean;
+  isMine: boolean;
+  canModerate: boolean;
+  canInteract: boolean;
+  isPinned: boolean;
+  parentId: string | null;
+  replyingTo: { username: string } | null;
+  deleted: "author" | "moderator" | null;
+  repostedBy: { name: string; username: string } | null;
+  depth: number;
+}
+
+export interface CommunityPostPage {
+  items: CommunityPostItem[];
+  nextCursor: string | null;
+}
+
+export interface CommunityThread {
+  ancestors: CommunityPostItem[];
+  post: CommunityPostItem;
+  replies: CommunityPostItem[];
+}
+
+export interface CommunityMemberItem {
+  userId: string;
+  name: string;
+  username: string;
+  avatarUrl: string | null;
+  role: "owner" | "moderator" | "member";
+  status: "active" | "pending" | "banned";
+  since: string;
+}
+
+export interface CommunityReportItem {
+  post: CommunityPostItem;
+  reports: number;
+  reasons: { reason: string; count: number }[];
+  details: string[];
+  lastReportedAt: string;
 }

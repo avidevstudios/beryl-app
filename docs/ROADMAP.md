@@ -24,16 +24,17 @@ Read this, `docs/INTEGRATION_PLAN.md`, `docs/LEGAL_AND_LAUNCH_CHECKLIST.md` and 
 | I-1 | Record the integration plan; upgrade to Next 15.5 and React 19 (async request APIs and `params`, no behaviour changes) | `7c1be98` |
 | I-2 | Security headers and a nonce-based CSP (`middleware.ts`, `lib/security/`), security dependency fixes | `7008e43` |
 | D-1 | Design foundation from the design spec: tokens, fonts, themes, glass, grain, navigation shell, shared components, brand icons | `c6a94d9` |
+| C-1 | Channels as a full-screen TikTok-style feed: Following and Explore (Explore by default), one post per screen with snap scrolling, sound on with a "Tap for sound" fallback, double-tap like, comments sheet, share (Web Share API, copy link, send in a Beryl chat), swipe to the poster's channel, photo posts (1 to 10 photos), Report and Not interested, Explore ranked by recent engagement with watched posts later | `a232199` |
+| nav | Navigation order Calls, Status, Channels, Chats, Wallet; the Wallet tab opens a holding screen at `/wallet` | `46957c2` |
+| C-2 | Community tab in Channels, like X Communities: Community home (feed of my communities, Latest or Top; Discover with search, topics and suggestions; Bookmarks), communities (name, description, topic, banner, avatar, rules, open or request to join), community pages (Top, Latest, Media, About, Members), join after accepting the rules, join requests, posts with up to 1000 characters and 4 photos or 1 short video, links and @mentions, replies to replies, repost, like, share, bookmark, delete with confirm (no editing), owner / moderator / member roles, remove posts, pin, remove and ban members, reports to moderators, mute, blocks hidden everywhere, notifications, rate limits. Details: `docs/communities.md` | (this phase, pending the owner's commit) |
 
 ## Planned
 
-Order decided by the owner on 2026-10-15: C-1, C-2, then I-3, I-4, I-5, D-2, Phase 16, Naira.
+Order decided by the owner on 2026-10-15: C-1, C-2, then I-3, I-4, I-5, D-2, Phase 16, Naira. C-1 and C-2 are done; **I-3 is next**.
 
 | Phase | Scope |
 |---|---|
 | 15 | **Replaced** by the integration and design phases below. The new design spec is in `docs/design/`; the integration plan is `docs/INTEGRATION_PLAN.md`. |
-| C-1 | (This phase.) Channels becomes a full-screen TikTok-style feed: Following and Explore (Explore by default), one post per screen with snap scrolling, sound on, double-tap like, comments sheet, share (Web Share API, copy link, send in a Beryl chat), swipe to the poster's channel, photo posts (1 to 10 photos), Report and Not interested, Explore ranked by recent likes without watched posts first |
-| C-2 | A Community tab in Channels, built like X Communities. Beryva's communities idea is rebuilt here on Beryl's stack (this replaces "communities: decide later"). Events stay out for now |
 | I-3 | Beryva web3 core (from Beryva's tested code, reviewed, with its tests) and external wallet linking, Sepolia only |
 | I-4 | In-app wallet with the separate Beryva lock (wallet PIN or passkey; keys encrypted with a key derived from the lock) |
 | I-5 | Payments to any wallet address (picking a Beryl user fills in their address); coin-to-coin swaps if a swap service works on Sepolia, otherwise moved later |
