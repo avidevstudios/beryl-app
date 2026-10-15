@@ -9,6 +9,7 @@ export const uploadPurposeSchema = z.enum([
   "group_avatar",
   "status",
   "channel_video",
+  "channel_post_photo",
   "profile_photo",
   "channel_photo",
 ]);

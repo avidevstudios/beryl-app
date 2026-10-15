@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AppShell } from "@/components/nav/app-shell";
 import { ThemeProvider } from "@/components/theme-provider";
-import { MAIN_NAV, isFocusedScreen } from "@/components/nav/nav-config";
+import { MAIN_NAV, isFocusedScreen, isImmersiveScreen } from "@/components/nav/nav-config";
 import { themeInitScript } from "@/lib/theme";
 
 let pathname = "/chat";
@@ -92,6 +92,16 @@ describe("App shell navigation", () => {
     expect(screen.getAllByRole("navigation", { name: "Main" })).toHaveLength(1);
     expect(screen.queryByRole("banner")).not.toBeInTheDocument();
     expect(screen.getByRole("main")).toHaveTextContent("Page");
+  });
+
+  it("Channels is full screen on phones: no top bar, the tab bar floats over the feed", () => {
+    pathname = "/channels";
+    renderShell();
+    expect(screen.queryByRole("banner")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("navigation", { name: "Main" })).toHaveLength(2);
+    expect(screen.getByRole("main").className).not.toContain("pb-[calc(100px");
+    expect(isImmersiveScreen("/channels/v/abc")).toBe(true);
+    expect(isImmersiveScreen("/channel/ann")).toBe(false);
   });
 
   it("has a skip link to the main content", () => {

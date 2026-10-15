@@ -74,7 +74,7 @@ export function ChannelProfileCard({
         </Link>
         <div>
           <p className="font-semibold text-text">{formatCount(channel.videoCount)}</p>
-          <p className="text-text-muted">Videos</p>
+          <p className="text-text-muted">Posts</p>
         </div>
       </div>
       {channel.relationship && (

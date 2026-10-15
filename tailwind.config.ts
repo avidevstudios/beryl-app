@@ -150,6 +150,13 @@ const config: Config = {
           "0%, 100%": { opacity: "1" },
           "50%": { opacity: "0.55" },
         },
+        // Phase C-1: the double-tap like.
+        "heart-burst": {
+          "0%": { transform: "translate(-50%, -50%) scale(0.4)", opacity: "0" },
+          "20%": { transform: "translate(-50%, -50%) scale(1.15)", opacity: "1" },
+          "70%": { transform: "translate(-50%, -50%) scale(1)", opacity: "1" },
+          "100%": { transform: "translate(-50%, -90%) scale(1)", opacity: "0" },
+        },
       },
       animation: {
         "pulse-dot": "pulse-dot 1.4s ease-in-out infinite",
@@ -157,6 +164,7 @@ const config: Config = {
         "sheet-up": "sheet-up var(--motion-base) ease-out",
         "fade-in": "fade-in var(--motion-fast) ease-out",
         shimmer: "shimmer 1.6s ease-in-out infinite",
+        "heart-burst": "heart-burst 800ms ease-out forwards",
       },
     },
   },

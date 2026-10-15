@@ -25,7 +25,8 @@ Everyone signs in with Beryl's email-code sign-in. There is no password sign-in.
 
 ## 4. Left out for now
 
-- Beryva communities, posts, comments and events (decide later).
+- Beryva events. Communities are decided (section 12): rebuilt on Beryl's stack as a Community tab in Channels in phase C-2.
+- Beryva's own posts and comments: Channels posts and comments cover them.
 - Solana. EVM only.
 
 ## 5. Naming
@@ -62,15 +63,25 @@ Sepolia testnet only, until both of these are done in Phase 16:
 | 1 | I-1 | Record this plan; upgrade to Next 15 and React 19 |
 | 2 | I-2 | Security headers and CSP |
 | 3 | D-1 | Design foundation from the design spec: tokens, fonts, themes, glass, grain, navigation shell, shared components |
-| 4 | I-3 | Web3 core and wallet linking |
-| 5 | I-4 | In-app wallet with the separate Beryva lock |
-| 6 | I-5 | Payments and swaps |
-| 7 | D-2 | Redesign of all remaining screens, plus confirm steps for destructive actions |
-| 8 | 16 | Launch prep, also: mainnet review, wallet security review, email for the combined product, legal advice for money features |
-| 9 | Naira | Naira accounts through licensed providers |
+| 4 | C-1 | Channels as a full-screen TikTok-style feed, with photo posts (section 12) |
+| 5 | C-2 | A Community tab in Channels, built like X Communities (section 12) |
+| 6 | I-3 | Web3 core and wallet linking |
+| 7 | I-4 | In-app wallet with the separate Beryva lock |
+| 8 | I-5 | Payments and swaps |
+| 9 | D-2 | Redesign of all remaining screens, plus confirm steps for destructive actions |
+| 10 | 16 | Launch prep, also: mainnet review, wallet security review, email for the combined product, legal advice for money features |
+| 11 | Naira | Naira accounts through licensed providers |
+
+The order above was changed by the owner on 2026-10-15: C-1 and C-2 come before I-3.
 
 ## 11. Rules that apply to every integration phase
 
 - the build tooling makes no git writes. The owner commits and pushes (see `CLAUDE.md`).
 - `docs/LEGAL_AND_LAUNCH_CHECKLIST.md` is the owner's checklist. Every phase follows it and reports against it.
 - The design spec in `docs/design/` is the source of truth for looks.
+
+## 12. Channels (owner decisions, 2026-10-15)
+
+- **C-1:** Channels becomes a full-screen TikTok-style feed: Following and Explore tabs (Explore opens by default), one post per screen, sound on, and photo posts (1 to 10 photos) next to videos.
+- **C-2:** a Community tab inside Channels, built like X Communities. Beryva's communities idea is rebuilt there on Beryl's stack (sign-in, database layer, realtime, uploads), not copied from Beryva. This replaces "communities: decide later". Beryva's events stay out for now.
+- New phase order: C-1, C-2, then I-3, I-4, I-5, D-2, Phase 16, Naira (section 10).

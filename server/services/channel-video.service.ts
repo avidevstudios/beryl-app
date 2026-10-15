@@ -1,7 +1,8 @@
 import { Types, type FilterQuery } from "mongoose";
 import { connectToDatabase } from "@/lib/mongodb";
 import { ChannelProfile } from "@/models/ChannelProfile";
-import { ChannelVideo, VideoComment, VideoLike, VideoView, type IChannelVideo } from "@/models/ChannelVideo";
+import { ChannelVideo, VideoComment, VideoHide, VideoLike, VideoShare, VideoView, type IChannelVideo } from "@/models/ChannelVideo";
+import { Report } from "@/models/Misc";
 import { Block, Follow } from "@/models/Relationship";
 import { User } from "@/models/User";
 import { verifyUploadedAsset } from "@/server/services/media.service";
@@ -13,7 +14,7 @@ import {
 } from "@/server/services/notification.service";
 import { rateLimiter } from "@/server/lib/rate-limit";
 import { encodeCursor, decodeCursor, cursorFilter } from "@/server/lib/cursor-pagination";
-import { videoPosterUrl } from "@/lib/channel-config";
+import { MAX_PHOTOS_PER_POST, videoPosterUrl, type ReportReason } from "@/lib/channel-config";
 import type { MediaRejectionReason, UploadedAssetRef } from "@/types/media";
 
 /**
@@ -37,6 +38,9 @@ export const VIDEO_POST_RATE_LIMIT = { limit: 10, windowSeconds: 60 * 60 };
 export const VIDEO_LIKE_RATE_LIMIT = { limit: 120, windowSeconds: 60 };
 export const VIDEO_COMMENT_RATE_LIMIT = { limit: 30, windowSeconds: 60 };
 export const VIDEO_VIEW_RATE_LIMIT = { limit: 300, windowSeconds: 60 };
+export const VIDEO_SHARE_RATE_LIMIT = { limit: 60, windowSeconds: 60 };
+export const VIDEO_HIDE_RATE_LIMIT = { limit: 60, windowSeconds: 60 };
+export const VIDEO_REPORT_RATE_LIMIT = { limit: 20, windowSeconds: 60 * 60 };
 
 const DEFAULT_LIMIT = 12;
 const MAX_LIMIT = 30;
@@ -49,7 +53,10 @@ function clamp(limit: number | undefined, fallback = DEFAULT_LIMIT): number {
   return Math.min(Math.max(limit ?? fallback, 1), MAX_LIMIT);
 }
 
-type LeanVideo = Pick<IChannelVideo, "_id" | "authorId" | "media" | "caption" | "likeCount" | "commentCount" | "viewCount" | "createdAt">;
+type LeanVideo = Pick<
+  IChannelVideo,
+  "_id" | "authorId" | "kind" | "media" | "photos" | "caption" | "likeCount" | "commentCount" | "viewCount" | "shareCount" | "createdAt"
+>;
 
 /** Everyone with a block against `viewer`, either direction. */
 async function blockedIdsFor(viewer: Types.ObjectId): Promise<Types.ObjectId[]> {
@@ -68,10 +75,21 @@ export interface VideoChannelView {
   avatarUrl: string | null;
 }
 
+export interface PostPhotoView {
+  url: string;
+  width: number | null;
+  height: number | null;
+}
+
 export interface VideoPostView {
   videoId: string;
+  /** Phase C-1: "video", or "photos" (1 to 10 photos, no sound). */
+  kind: "video" | "photos";
   channel: VideoChannelView;
+  /** The video, or the first photo of a photo post. */
   url: string;
+  /** Photo posts only; empty for videos. */
+  photos: PostPhotoView[];
   posterUrl: string;
   width: number | null;
   height: number | null;
@@ -81,6 +99,7 @@ export interface VideoPostView {
   likeCount: number;
   commentCount: number;
   viewCount: number;
+  shareCount: number;
   likedByMe: boolean;
   isMine: boolean;
   /** Whether the viewer follows this channel (for the player's Follow button). */
@@ -115,24 +134,30 @@ async function toViews(videos: LeanVideo[], viewer: Types.ObjectId, blocked: Typ
     const channel = channelBy.get(key);
     const user = userBy.get(key);
     const minus = blockedCounts?.get(v._id.toString()) ?? { likes: 0, comments: 0, views: 0 };
+    const isPhotos = v.kind === "photos";
+    const photos = isPhotos ? (v.photos ?? []).map((p) => ({ url: p.url, width: p.width ?? null, height: p.height ?? null })) : [];
+    const first = photos[0];
     return {
       videoId: v._id.toString(),
+      kind: isPhotos ? ("photos" as const) : ("video" as const),
       channel: {
         userId: key,
         username: channel?.username ?? user?.username ?? "",
         displayName: channel?.displayName ?? user?.name ?? "Channel",
         avatarUrl: channel?.avatarUrl ?? user?.avatarUrl ?? null,
       },
-      url: v.media.url,
-      posterUrl: videoPosterUrl(v.media.url),
-      width: v.media.width ?? null,
-      height: v.media.height ?? null,
-      durationSeconds: v.media.durationSeconds ?? null,
+      url: isPhotos ? (first?.url ?? "") : (v.media?.url ?? ""),
+      photos,
+      posterUrl: isPhotos ? (first?.url ?? "") : videoPosterUrl(v.media?.url ?? ""),
+      width: isPhotos ? (first?.width ?? null) : (v.media?.width ?? null),
+      height: isPhotos ? (first?.height ?? null) : (v.media?.height ?? null),
+      durationSeconds: isPhotos ? null : (v.media?.durationSeconds ?? null),
       caption: v.caption ?? null,
       createdAt: v.createdAt.toISOString(),
       likeCount: Math.max(0, v.likeCount - minus.likes),
       commentCount: Math.max(0, v.commentCount - minus.comments),
       viewCount: Math.max(0, v.viewCount - minus.views),
+      shareCount: v.shareCount ?? 0,
       likedByMe: liked.has(v._id.toString()),
       isMine: v.authorId.equals(viewer),
       followingChannel: following.has(key),
@@ -197,7 +222,20 @@ export type PostVideoResult =
   | { ok: false; reason: "rate_limited"; resetAt: Date }
   | { ok: false; reason: "invalid_attachment"; attachmentReason: MediaRejectionReason };
 
-export async function postVideo(userId: string | Types.ObjectId, input: { media: UploadedAssetRef; caption?: string }): Promise<PostVideoResult> {
+export interface PostInput {
+  /** A video post. */
+  media?: UploadedAssetRef;
+  /** Phase C-1: a photo post, 1 to MAX_PHOTOS_PER_POST photos in order. */
+  photos?: UploadedAssetRef[];
+  caption?: string;
+}
+
+/**
+ * Posts a video or a photo post to your channel. Every file is verified on
+ * Cloudinary (own folder, right kind and size); a photo post is all or
+ * nothing: if one photo fails, nothing is posted.
+ */
+export async function postVideo(userId: string | Types.ObjectId, input: PostInput): Promise<PostVideoResult> {
   await connectToDatabase();
   const author = toId(userId);
   if (!(await ChannelProfile.exists({ userId: author }))) return { ok: false, reason: "no_channel" };
@@ -205,13 +243,15 @@ export async function postVideo(userId: string | Types.ObjectId, input: { media:
   const limit = await rateLimiter.consume(`video-post:${author}`, VIDEO_POST_RATE_LIMIT.limit, VIDEO_POST_RATE_LIMIT.windowSeconds);
   if (!limit.allowed) return { ok: false, reason: "rate_limited", resetAt: limit.resetAt };
 
-  if (input.media.kind !== "video") return { ok: false, reason: "invalid_attachment", attachmentReason: "kind_not_allowed" };
+  if (input.photos) return postPhotos(author, input.photos, input.caption);
+  if (!input.media || input.media.kind !== "video") return { ok: false, reason: "invalid_attachment", attachmentReason: "kind_not_allowed" };
   const verified = await verifyUploadedAsset(input.media, { purpose: "channel_video", targetId: author, uploaderId: author });
   if (!verified.ok) return { ok: false, reason: "invalid_attachment", attachmentReason: verified.reason };
 
   const caption = input.caption?.trim() || undefined;
   const created = await ChannelVideo.create({
     authorId: author,
+    kind: "video",
     media: {
       url: verified.attachment.url,
       publicId: input.media.publicId,
@@ -222,6 +262,31 @@ export async function postVideo(userId: string | Types.ObjectId, input: { media:
     },
     ...(caption ? { caption } : {}),
   });
+  await ChannelProfile.updateOne({ userId: author }, { $inc: { videoCount: 1 } });
+  const [view] = await toViews([created.toObject() as unknown as LeanVideo], author, []);
+  return { ok: true, video: view! };
+}
+
+async function postPhotos(author: Types.ObjectId, refs: UploadedAssetRef[], caption?: string): Promise<PostVideoResult> {
+  if (refs.length < 1 || refs.length > MAX_PHOTOS_PER_POST) return { ok: false, reason: "invalid_attachment", attachmentReason: "too_many_attachments" };
+  if (refs.some((r) => r.kind !== "image")) return { ok: false, reason: "invalid_attachment", attachmentReason: "kind_not_allowed" };
+  if (new Set(refs.map((r) => r.publicId)).size !== refs.length) return { ok: false, reason: "invalid_attachment", attachmentReason: "invalid_context" };
+
+  const results = await Promise.all(refs.map((r) => verifyUploadedAsset(r, { purpose: "channel_post_photo", targetId: author, uploaderId: author })));
+  const failed = results.find((r) => !r.ok);
+  if (failed && !failed.ok) return { ok: false, reason: "invalid_attachment", attachmentReason: failed.reason };
+
+  const photos = results.map((r, i) => {
+    const a = r.ok ? r.attachment : null;
+    return {
+      url: a!.url,
+      publicId: refs[i]!.publicId,
+      ...(a?.width ? { width: a.width } : {}),
+      ...(a?.height ? { height: a.height } : {}),
+    };
+  });
+  const trimmed = caption?.trim() || undefined;
+  const created = await ChannelVideo.create({ authorId: author, kind: "photos", photos, ...(trimmed ? { caption: trimmed } : {}) });
   await ChannelProfile.updateOne({ userId: author }, { $inc: { videoCount: 1 } });
   const [view] = await toViews([created.toObject() as unknown as LeanVideo], author, []);
   return { ok: true, video: view! };
@@ -257,11 +322,15 @@ export async function deleteVideo(videoId: string, userId: string | Types.Object
     VideoLike.deleteMany({ videoId: deleted._id }),
     VideoComment.deleteMany({ videoId: deleted._id }),
     VideoView.deleteMany({ videoId: deleted._id }),
+    VideoShare.deleteMany({ videoId: deleted._id }),
+    VideoHide.deleteMany({ videoId: deleted._id }),
     removeNotificationsForVideo(deleted._id),
   ]);
   // Recounted rather than decremented, so the channel's video count can never drift.
   await ChannelProfile.updateOne({ userId: owner }, { $set: { videoCount: await ChannelVideo.countDocuments({ authorId: owner }) } });
-  destroyResource(deleted.media.publicId, "video").catch(() => {});
+  // Reports stay for review even after the post is gone.
+  if (deleted.media) destroyResource(deleted.media.publicId, "video").catch(() => {});
+  for (const photo of deleted.photos ?? []) destroyResource(photo.publicId, "image").catch(() => {});
   return { ok: true };
 }
 
@@ -284,7 +353,13 @@ export async function listChannelVideos(
   return { ok: true, page: await pageOf({ authorId: channel.userId }, viewer, blocked, options.cursor, options.limit) };
 }
 
-/** Following: channels I follow. Explore: every channel. Both newest first, blocked people left out. */
+/**
+ * Following: channels I follow, newest first.
+ * Explore (Phase C-1): every channel, ranked by recent engagement (see
+ * explorePage), without posts I hid or reported, and with posts I've
+ * already watched (and my own) after the ones I haven't.
+ * Blocked people are left out of both.
+ */
 export async function getVideoFeed(
   userId: string | Types.ObjectId,
   tab: "following" | "explore",
@@ -299,7 +374,90 @@ export async function getVideoFeed(
     if (ids.length === 0) return { items: [], nextCursor: null };
     return pageOf({ authorId: { $in: ids } }, viewer, blocked, options.cursor, options.limit);
   }
-  return pageOf(blocked.length ? { authorId: { $nin: blocked } } : {}, viewer, blocked, options.cursor, options.limit);
+  return explorePage(viewer, blocked, options.cursor, options.limit);
+}
+
+// Explore ranking: (1 + 2 x likes + comments + 2 x shares) / (age in hours + 2) ^ 1.5.
+// Newer posts and posts with more likes come first; the score decays with age,
+// so a popular post doesn't stay on top for ever.
+const EXPLORE_GRAVITY = 1.5;
+
+interface ExploreCursor {
+  /** The moment the first page was ranked: later pages use the same snapshot. */
+  asOf: number;
+  offset: number;
+}
+
+function encodeExploreCursor(c: ExploreCursor): string {
+  return Buffer.from(JSON.stringify({ a: c.asOf, o: c.offset })).toString("base64url");
+}
+
+function decodeExploreCursor(raw: string | null | undefined): ExploreCursor | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as { a?: unknown; o?: unknown };
+    if (typeof parsed.a !== "number" || typeof parsed.o !== "number" || !Number.isInteger(parsed.o) || parsed.o < 0) return null;
+    return { asOf: parsed.a, offset: parsed.o };
+  } catch {
+    return null;
+  }
+}
+
+async function explorePage(viewer: Types.ObjectId, blocked: Types.ObjectId[], cursor?: string | null, limit?: number): Promise<VideoPage> {
+  const take = clamp(limit);
+  const decoded = decodeExploreCursor(cursor);
+  // A snapshot keeps paging stable: posts, and views recorded, after the first page don't reshuffle later pages.
+  const asOf = new Date(decoded?.asOf ?? Date.now());
+  const offset = decoded?.offset ?? 0;
+
+  const hidden = await VideoHide.find({ userId: viewer }).select("videoId").lean();
+  const match: FilterQuery<IChannelVideo> = { createdAt: { $lte: asOf } };
+  if (blocked.length) match.authorId = { $nin: blocked };
+  if (hidden.length) match._id = { $nin: hidden.map((h) => h.videoId) };
+
+  const rows = await ChannelVideo.aggregate<LeanVideo>([
+    { $match: match },
+    {
+      $lookup: {
+        from: VideoView.collection.name,
+        let: { vid: "$_id" },
+        pipeline: [
+          { $match: { $expr: { $and: [{ $eq: ["$videoId", "$$vid"] }, { $eq: ["$viewerId", viewer] }] }, createdAt: { $lte: asOf } } },
+          { $limit: 1 },
+          { $project: { _id: 1 } },
+        ],
+        as: "seenBy",
+      },
+    },
+    {
+      $addFields: {
+        seen: { $cond: [{ $or: [{ $gt: [{ $size: "$seenBy" }, 0] }, { $eq: ["$authorId", viewer] }] }, 1, 0] },
+        score: {
+          $divide: [
+            {
+              $add: [
+                1,
+                { $multiply: [{ $ifNull: ["$likeCount", 0] }, 2] },
+                { $ifNull: ["$commentCount", 0] },
+                { $multiply: [{ $ifNull: ["$shareCount", 0] }, 2] },
+              ],
+            },
+            { $pow: [{ $add: [{ $divide: [{ $subtract: [asOf, "$createdAt"] }, 3_600_000] }, 2] }, EXPLORE_GRAVITY] },
+          ],
+        },
+      },
+    },
+    { $sort: { seen: 1, score: -1, createdAt: -1, _id: -1 } },
+    { $skip: offset },
+    { $limit: take + 1 },
+    { $project: { seenBy: 0, seen: 0, score: 0 } },
+  ]);
+  const hasMore = rows.length > take;
+  const page = hasMore ? rows.slice(0, take) : rows;
+  return {
+    items: await toViews(page, viewer, blocked),
+    nextCursor: hasMore ? encodeExploreCursor({ asOf: asOf.getTime(), offset: offset + take }) : null,
+  };
 }
 
 export async function getVideo(videoId: string, userId: string | Types.ObjectId): Promise<VideoPostView | null> {
@@ -471,7 +629,7 @@ export async function deleteVideoComment(
 
 export type VideoViewResult = { ok: true } | { ok: false; reason: "not_found" } | { ok: false; reason: "rate_limited"; resetAt: Date };
 
-/** One view per viewer per video (the client sends it after ~3 s of playback). The owner's own views don't count. */
+/** One view per viewer per post (the client sends it after VIEW_AFTER_SECONDS on screen). The owner's own views don't count. */
 export async function recordVideoView(videoId: string, userId: string | Types.ObjectId): Promise<VideoViewResult> {
   await connectToDatabase();
   const viewer = toId(userId);
@@ -490,5 +648,90 @@ export async function recordVideoView(videoId: string, userId: string | Types.Ob
     throw err;
   });
   if (inserted.upsertedCount > 0) await ChannelVideo.updateOne({ _id: found.video._id }, { $inc: { viewCount: 1 } });
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Phase C-1: shares, "Not interested", reports
+// ---------------------------------------------------------------------------
+
+export type ShareResult =
+  | { ok: true; shareCount: number }
+  | { ok: false; reason: "not_found" }
+  | { ok: false; reason: "rate_limited"; resetAt: Date };
+
+/** Counts a share once per person per post (sharing again does nothing). */
+export async function recordVideoShare(videoId: string, userId: string | Types.ObjectId): Promise<ShareResult> {
+  await connectToDatabase();
+  const viewer = toId(userId);
+  const limit = await rateLimiter.consume(`video-share:${viewer}`, VIDEO_SHARE_RATE_LIMIT.limit, VIDEO_SHARE_RATE_LIMIT.windowSeconds);
+  if (!limit.allowed) return { ok: false, reason: "rate_limited", resetAt: limit.resetAt };
+  const found = await loadVisible(videoId, viewer);
+  if (!found) return { ok: false, reason: "not_found" };
+
+  const inserted = await VideoShare.updateOne(
+    { videoId: found.video._id, userId: viewer },
+    { $setOnInsert: { videoId: found.video._id, userId: viewer } },
+    { upsert: true }
+  ).catch((err: { code?: number }) => {
+    if (err.code === 11000) return { upsertedCount: 0 };
+    throw err;
+  });
+  if (inserted.upsertedCount > 0) await ChannelVideo.updateOne({ _id: found.video._id }, { $inc: { shareCount: 1 } });
+  const fresh = await ChannelVideo.findById(found.video._id).select("shareCount").lean();
+  return { ok: true, shareCount: fresh?.shareCount ?? 0 };
+}
+
+export type HideResult = { ok: true } | { ok: false; reason: "not_found" | "own_post" } | { ok: false; reason: "rate_limited"; resetAt: Date };
+
+/** "Not interested": the post leaves this person's Explore. Not for your own posts. */
+export async function hideVideo(videoId: string, userId: string | Types.ObjectId): Promise<HideResult> {
+  await connectToDatabase();
+  const viewer = toId(userId);
+  const limit = await rateLimiter.consume(`video-hide:${viewer}`, VIDEO_HIDE_RATE_LIMIT.limit, VIDEO_HIDE_RATE_LIMIT.windowSeconds);
+  if (!limit.allowed) return { ok: false, reason: "rate_limited", resetAt: limit.resetAt };
+  const found = await loadVisible(videoId, viewer);
+  if (!found) return { ok: false, reason: "not_found" };
+  if (found.video.authorId.equals(viewer)) return { ok: false, reason: "own_post" };
+  await hideFor(viewer, found.video._id);
+  return { ok: true };
+}
+
+async function hideFor(viewer: Types.ObjectId, videoId: Types.ObjectId) {
+  await VideoHide.updateOne({ userId: viewer, videoId }, { $setOnInsert: { userId: viewer, videoId } }, { upsert: true }).catch((err: { code?: number }) => {
+    if (err.code !== 11000) throw err;
+  });
+}
+
+export type ReportResult = { ok: true } | { ok: false; reason: "not_found" | "own_post" } | { ok: false; reason: "rate_limited"; resetAt: Date };
+
+/**
+ * Stores a report for review (the existing Report collection, status "open").
+ * One open report per person per post: reporting again updates the reason.
+ * The post also leaves the reporter's Explore.
+ */
+export async function reportVideo(
+  videoId: string,
+  userId: string | Types.ObjectId,
+  input: { reason: ReportReason; details?: string }
+): Promise<ReportResult> {
+  await connectToDatabase();
+  const viewer = toId(userId);
+  const limit = await rateLimiter.consume(`video-report:${viewer}`, VIDEO_REPORT_RATE_LIMIT.limit, VIDEO_REPORT_RATE_LIMIT.windowSeconds);
+  if (!limit.allowed) return { ok: false, reason: "rate_limited", resetAt: limit.resetAt };
+  const found = await loadVisible(videoId, viewer);
+  if (!found) return { ok: false, reason: "not_found" };
+  if (found.video.authorId.equals(viewer)) return { ok: false, reason: "own_post" };
+
+  const details = input.details?.trim() || undefined;
+  await Report.updateOne(
+    { reporterId: viewer, targetType: "video", targetId: found.video._id, status: "open" },
+    {
+      $set: { reason: input.reason, ...(details ? { details } : {}) },
+      ...(details ? {} : { $unset: { details: "" } }),
+    },
+    { upsert: true }
+  );
+  await hideFor(viewer, found.video._id);
   return { ok: true };
 }

@@ -532,10 +532,21 @@ export interface StatusViewer extends StatusAuthor {
 
 // Phase 13b — channel videos (mirrors server/services/channel-video.service.ts).
 
+export interface PostPhoto {
+  url: string;
+  width: number | null;
+  height: number | null;
+}
+
 export interface VideoPost {
   videoId: string;
+  /** Phase C-1: "video", or "photos" (1 to 10 photos, no sound). */
+  kind: "video" | "photos";
   channel: { userId: string; username: string; displayName: string; avatarUrl: string | null };
+  /** The video, or the first photo of a photo post. */
   url: string;
+  /** Photo posts only; empty for videos. */
+  photos: PostPhoto[];
   posterUrl: string;
   width: number | null;
   height: number | null;
@@ -545,6 +556,7 @@ export interface VideoPost {
   likeCount: number;
   commentCount: number;
   viewCount: number;
+  shareCount: number;
   likedByMe: boolean;
   isMine: boolean;
   followingChannel: boolean;

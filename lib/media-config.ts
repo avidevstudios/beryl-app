@@ -115,7 +115,15 @@ export const CHANNEL_VIDEO_MAX_SECONDS = 3 * 60;
 /** Phase 14 — your profile photo and your channel's photo: images only, same 5 MB cap as a group photo. */
 export const PROFILE_PHOTO_MAX_BYTES = 5 * MB;
 
-export type UploadPurpose = "chat_message" | "group_message" | "group_avatar" | "status" | "channel_video" | "profile_photo" | "channel_photo";
+export type UploadPurpose =
+  | "chat_message"
+  | "group_message"
+  | "group_avatar"
+  | "status"
+  | "channel_video"
+  | "channel_post_photo"
+  | "profile_photo"
+  | "channel_photo";
 
 /** Which kinds each upload purpose may produce. */
 export const ALLOWED_KINDS_FOR_PURPOSE: Record<UploadPurpose, readonly MediaKind[]> = {
@@ -124,6 +132,8 @@ export const ALLOWED_KINDS_FOR_PURPOSE: Record<UploadPurpose, readonly MediaKind
   group_avatar: ["image"],
   status: ["image", "video"],
   channel_video: ["video"],
+  // Phase C-1: the photos of a photo post (1 to 10 per post).
+  channel_post_photo: ["image"],
   profile_photo: ["image"],
   channel_photo: ["image"],
 };

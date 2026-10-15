@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { ChannelsPage } from "@/components/channels/channels-page";
+import { ChannelsFeed } from "@/components/channels/feed/channels-feed";
 
 export const metadata: Metadata = {
   title: "Channels",
-  description: "Videos from channels you follow and channels to explore.",
+  description: "Short videos and photo posts from channels you follow and channels to explore.",
 };
 
 export default function Channels() {
-  return <ChannelsPage />;
+  return <ChannelsFeed />;
 }

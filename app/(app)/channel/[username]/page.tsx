@@ -43,8 +43,8 @@ export default function ChannelProfilePage(props: { params: Promise<{ username: 
         variant="full"
         onMessage={() => router.push(`/chat/new?userId=${channelProfile.userId}`)}
       />
-      {/* Phase 13b */}
-      <ChannelVideos username={channelProfile.username} />
+      {/* Phase 13b; C-1 adds photo posts and opens the feed at a post */}
+      <ChannelVideos username={channelProfile.username} displayName={channelProfile.displayName} />
     </div>
   );
 }

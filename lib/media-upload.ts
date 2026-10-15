@@ -16,7 +16,7 @@ export function validateFileForPurpose(file: File, purpose: UploadPurpose): File
   const entry = ALLOWED_MIME_TYPES[file.type.toLowerCase()];
   if (!entry) return { ok: false, message: "That file type isn't supported." };
   if (!ALLOWED_KINDS_FOR_PURPOSE[purpose].includes(entry.kind)) {
-    if (purpose === "group_avatar" || purpose === "profile_photo" || purpose === "channel_photo") {
+    if (purpose === "group_avatar" || purpose === "profile_photo" || purpose === "channel_photo" || purpose === "channel_post_photo") {
       return { ok: false, message: "Choose an image file." };
     }
     if (purpose === "channel_video") return { ok: false, message: "Choose a video file." };

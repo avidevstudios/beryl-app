@@ -49,3 +49,11 @@ const FOCUSED_SCREENS: RegExp[] = [
 export function isFocusedScreen(pathname: string): boolean {
   return FOCUSED_SCREENS.some((re) => re.test(pathname));
 }
+
+/**
+ * Phase C-1: full-screen media (the Channels feed and shared post links).
+ * The tab bar floats over the feed; there is no phone top bar and no bottom padding.
+ */
+export function isImmersiveScreen(pathname: string): boolean {
+  return pathname === "/channels" || pathname.startsWith("/channels/");
+}

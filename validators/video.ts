@@ -1,15 +1,25 @@
 import { z } from "zod";
 import { uploadedAssetRefSchema } from "@/validators/media";
-import { MAX_VIDEO_CAPTION_LENGTH, MAX_VIDEO_COMMENT_LENGTH } from "@/lib/channel-config";
+import { MAX_PHOTOS_PER_POST, MAX_REPORT_DETAILS_LENGTH, MAX_VIDEO_CAPTION_LENGTH, MAX_VIDEO_COMMENT_LENGTH, REPORT_REASONS } from "@/lib/channel-config";
 
 // Phase 13b — channel videos.
 
 const objectId = z.string().length(24);
 
-export const postVideoSchema = z.object({
-  media: uploadedAssetRefSchema,
-  caption: z.string().max(MAX_VIDEO_CAPTION_LENGTH, `Keep the caption under ${MAX_VIDEO_CAPTION_LENGTH} characters.`).optional(),
-});
+const captionSchema = z.string().max(MAX_VIDEO_CAPTION_LENGTH, `Keep the caption under ${MAX_VIDEO_CAPTION_LENGTH} characters.`).optional();
+
+/** Phase C-1: a post is a video (`media`) or 1 to 10 photos (`photos`), never both. */
+export const postVideoSchema = z
+  .object({
+    media: uploadedAssetRefSchema.optional(),
+    photos: z
+      .array(uploadedAssetRefSchema)
+      .min(1, "Add at least one photo.")
+      .max(MAX_PHOTOS_PER_POST, `A post can have up to ${MAX_PHOTOS_PER_POST} photos.`)
+      .optional(),
+    caption: captionSchema,
+  })
+  .refine((body) => (body.media ? 1 : 0) + (body.photos ? 1 : 0) === 1, { message: "Add a video or photos." });
 
 export const updateVideoSchema = z.object({
   caption: z.string().max(MAX_VIDEO_CAPTION_LENGTH, `Keep the caption under ${MAX_VIDEO_CAPTION_LENGTH} characters.`),
@@ -31,4 +41,10 @@ export const videoFeedQuerySchema = z.object({
 export const pageQuerySchema = z.object({
   cursor: z.string().max(200).optional(),
   limit: z.coerce.number().int().min(1).max(30).optional(),
+});
+
+/** Phase C-1: Report on the "..." menu. */
+export const reportPostSchema = z.object({
+  reason: z.enum(REPORT_REASONS.map((r) => r.value) as [string, ...string[]]),
+  details: z.string().trim().max(MAX_REPORT_DETAILS_LENGTH, `Keep it under ${MAX_REPORT_DETAILS_LENGTH} characters.`).optional(),
 });

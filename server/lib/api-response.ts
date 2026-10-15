@@ -127,8 +127,9 @@ export function statusDenied(result: { reason: string; resetAt?: Date; attachmen
 }
 
 const VIDEO_ERRORS: Record<string, { status: number; message: string }> = {
-  not_found: { status: 404, message: "This video isn't available." },
-  no_channel: { status: 403, message: "Create your channel before posting videos." },
+  not_found: { status: 404, message: "This post isn't available." },
+  no_channel: { status: 403, message: "Create your channel before posting." },
+  own_post: { status: 400, message: "That's your own post." },
   forbidden: { status: 403, message: "You can't do that." },
 };
 

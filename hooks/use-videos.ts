@@ -51,7 +51,8 @@ export function usePostVideo() {
   const invalidate = useInvalidateVideos();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { media: UploadedAssetRef; caption?: string }) => api.post<{ video: VideoPost }>("/api/videos", input),
+    mutationFn: (input: { media?: UploadedAssetRef; photos?: UploadedAssetRef[]; caption?: string }) =>
+      api.post<{ video: VideoPost }>("/api/videos", input),
     onSuccess: () => {
       void invalidate();
       void queryClient.invalidateQueries({ queryKey: ["channel-profile"] });
@@ -126,5 +127,30 @@ export function useFollowChannel() {
     mutationFn: ({ userId, follow }: { userId: string; follow: boolean }) =>
       follow ? api.post(`/api/users/${userId}/follow`) : api.delete(`/api/users/${userId}/follow`),
     onSuccess: () => void invalidate(),
+  });
+}
+
+// Phase C-1: share, "Not interested", report.
+
+export function useShareVideo() {
+  return useMutation({ mutationFn: (videoId: string) => api.post<{ shareCount: number }>(`/api/videos/${videoId}/share`) });
+}
+
+export function useHideVideo() {
+  return useMutation({ mutationFn: (videoId: string) => api.post<{ hidden: boolean }>(`/api/videos/${videoId}/hide`) });
+}
+
+export function useReportVideo() {
+  return useMutation({
+    mutationFn: ({ videoId, reason, details }: { videoId: string; reason: string; details?: string }) =>
+      api.post<{ reported: boolean }>(`/api/videos/${videoId}/report`, { reason, ...(details ? { details } : {}) }),
+  });
+}
+
+/** Sends a post's link into one of my chats or groups, as a normal message (the server checks who may message whom). */
+export function useSendPostToChat() {
+  return useMutation({
+    mutationFn: ({ kind, id, text }: { kind: "chat" | "group"; id: string; text: string }) =>
+      api.post(kind === "chat" ? `/api/chats/${id}/messages` : `/api/groups/${id}/messages`, { text }),
   });
 }

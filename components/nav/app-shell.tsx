@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { BottomTabBar, MobileTopBar } from "@/components/nav/mobile-nav";
 import { SideNav } from "@/components/nav/side-nav";
-import { isFocusedScreen } from "@/components/nav/nav-config";
+import { isFocusedScreen, isImmersiveScreen } from "@/components/nav/nav-config";
 import { cn } from "@/lib/utils";
 
 /**
@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "";
   const focused = isFocusedScreen(pathname);
+  const immersive = isImmersiveScreen(pathname);
 
   return (
     <div className="min-h-dvh">
@@ -26,14 +27,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         Skip to content
       </a>
       <SideNav />
-      {!focused && <MobileTopBar />}
+      {!focused && !immersive && <MobileTopBar />}
       <main
         id="main"
         tabIndex={-1}
         className={cn(
           "focus:outline-none sm:pl-rail lg:pl-sidebar",
           // Room for the floating tab bar: 68 px bar, 16 px gap, 16 px to spare.
-          !focused && "pb-[calc(100px+env(safe-area-inset-bottom))] sm:pb-0"
+          !focused && !immersive && "pb-[calc(100px+env(safe-area-inset-bottom))] sm:pb-0"
         )}
       >
         {children}
