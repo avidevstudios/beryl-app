@@ -10,7 +10,8 @@ import { Errors, jsonOk } from "@/server/lib/api-response";
 
 const paramsSchema = z.object({ targetUserId: z.string().length(24) });
 
-export async function POST(req: NextRequest, { params }: { params: { targetUserId: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ targetUserId: string }> }) {
+  const params = await props.params;
   const viewerId = await getCurrentUserId();
   if (!viewerId) return Errors.unauthorized();
 
@@ -48,7 +49,8 @@ export async function POST(req: NextRequest, { params }: { params: { targetUserI
   return jsonOk({ isFollowing: true, isFriend: state.isFriend });
 }
 
-export async function DELETE(req: NextRequest, { params }: { params: { targetUserId: string } }) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ targetUserId: string }> }) {
+  const params = await props.params;
   const viewerId = await getCurrentUserId();
   if (!viewerId) return Errors.unauthorized();
 

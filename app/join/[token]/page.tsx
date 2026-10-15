@@ -10,7 +10,8 @@ export const metadata: Metadata = {
 };
 
 /** Phase 12 — an invite link. Signed-out visitors sign in first and come back here (?next=). */
-export default async function JoinGroupPage({ params }: { params: { token: string } }) {
+export default async function JoinGroupPage(props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) redirect(`/login?next=${encodeURIComponent(`/join/${params.token}`)}`);
 

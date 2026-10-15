@@ -6,7 +6,8 @@ import { Errors, jsonError, jsonOk } from "@/server/lib/api-response";
 const paramsSchema = z.object({ sessionId: z.string().length(24) });
 
 /** Phase 14 — signs one of your other devices out (your own sessions only; anything else is a 404). */
-export async function DELETE(_req: Request, { params }: { params: { sessionId: string } }) {
+export async function DELETE(_req: Request, props: { params: Promise<{ sessionId: string }> }) {
+  const params = await props.params;
   const session = await getCurrentSession();
   if (!session) return Errors.unauthorized();
 

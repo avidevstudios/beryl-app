@@ -1,5 +1,6 @@
 "use client";
 
+import { use } from "react";
 import { useRouter } from "next/navigation";
 import { ChannelProfileCard } from "@/components/profile/channel-profile-card";
 import { ChannelVideos } from "@/components/channels/channel-videos";
@@ -8,7 +9,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { useChannelProfile } from "@/hooks/use-channel-profile";
 import { ApiError } from "@/lib/api-client";
 
-export default function ChannelProfilePage({ params }: { params: { username: string } }) {
+export default function ChannelProfilePage(props: { params: Promise<{ username: string }> }) {
+  const params = use(props.params);
   const router = useRouter();
   const { data, isLoading, error } = useChannelProfile(params.username);
 

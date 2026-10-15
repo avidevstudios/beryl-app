@@ -13,7 +13,8 @@ function respond(result: BlockResult) {
 }
 
 /** Phase 14 — block this person. */
-export async function POST(_req: Request, { params }: { params: { targetUserId: string } }) {
+export async function POST(_req: Request, props: { params: Promise<{ targetUserId: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
   const parsed = paramsSchema.safeParse(params);
@@ -22,7 +23,8 @@ export async function POST(_req: Request, { params }: { params: { targetUserId: 
 }
 
 /** Phase 14 — unblock them. */
-export async function DELETE(_req: Request, { params }: { params: { targetUserId: string } }) {
+export async function DELETE(_req: Request, props: { params: Promise<{ targetUserId: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
   const parsed = paramsSchema.safeParse(params);

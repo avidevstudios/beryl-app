@@ -5,7 +5,8 @@ import { messageIdParamsSchema } from "@/validators/message";
 import { Errors, jsonOk, messageActionDenied } from "@/server/lib/api-response";
 
 /** Phase 10 — delivered/read details for your own message. */
-export async function GET(_req: NextRequest, { params }: { params: { messageId: string } }) {
+export async function GET(_req: NextRequest, props: { params: Promise<{ messageId: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
 

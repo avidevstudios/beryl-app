@@ -1,5 +1,6 @@
 "use client";
 
+import { use } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Spinner } from "@/components/ui/spinner";
@@ -10,7 +11,8 @@ import { usePersonalProfile } from "@/hooks/use-personal-profile";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { ApiError } from "@/lib/api-client";
 
-export default function PersonalProfilePage({ params }: { params: { userId: string } }) {
+export default function PersonalProfilePage(props: { params: Promise<{ userId: string }> }) {
+  const params = use(props.params);
   const { data, isLoading, error } = usePersonalProfile(params.userId);
   const { data: me } = useCurrentUser();
 

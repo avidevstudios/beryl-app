@@ -5,7 +5,8 @@ import { deleteVideoComment } from "@/server/services/channel-video.service";
 import { videoCommentParamsSchema } from "@/validators/video";
 
 /** Phase 13b — deletes a comment: its author or the video's owner. */
-export async function DELETE(_req: NextRequest, { params }: { params: { videoId: string; commentId: string } }) {
+export async function DELETE(_req: NextRequest, props: { params: Promise<{ videoId: string; commentId: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
   const parsed = videoCommentParamsSchema.safeParse(params);

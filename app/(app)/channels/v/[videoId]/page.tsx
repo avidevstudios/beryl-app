@@ -1,5 +1,6 @@
 "use client";
 
+import { use } from "react";
 import { useRouter } from "next/navigation";
 import { Spinner } from "@/components/ui/spinner";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -7,7 +8,8 @@ import { VideoPlayer } from "@/components/channels/video-player";
 import { useVideo } from "@/hooks/use-videos";
 
 /** Phase 13b — a video's shared link (signed-in users only, via the app layout). */
-export default function SharedVideoPage({ params }: { params: { videoId: string } }) {
+export default function SharedVideoPage(props: { params: Promise<{ videoId: string }> }) {
+  const params = use(props.params);
   const router = useRouter();
   const { data, isLoading } = useVideo(params.videoId);
 

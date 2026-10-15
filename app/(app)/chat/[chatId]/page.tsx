@@ -1,12 +1,14 @@
 "use client";
 
+import { use } from "react";
 import { useChatMetadata } from "@/hooks/use-chat-metadata";
 import { ChatWindow } from "@/components/chat/chat-window";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Spinner } from "@/components/ui/spinner";
 import { ApiError } from "@/lib/api-client";
 
-export default function ChatPage({ params }: { params: { chatId: string } }) {
+export default function ChatPage(props: { params: Promise<{ chatId: string }> }) {
+  const params = use(props.params);
   const { data, isLoading, error } = useChatMetadata(params.chatId);
 
   if (isLoading) {

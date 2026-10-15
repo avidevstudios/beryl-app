@@ -10,7 +10,8 @@ const querySchema = z.object({
   limit: z.coerce.number().int().positive().max(50).optional(),
 });
 
-export async function GET(req: NextRequest, { params }: { params: { targetUserId: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ targetUserId: string }> }) {
+  const params = await props.params;
   const viewerId = await getCurrentUserId();
   if (!viewerId) return Errors.unauthorized();
 

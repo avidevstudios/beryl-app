@@ -485,18 +485,18 @@ describe("routes", () => {
     vi.mocked(getCurrentUserId).mockResolvedValue(me.toString());
     const patch = (caption: string) =>
       videoRoute.PATCH(new NextRequest(`http://localhost/api/videos/${id}`, { method: "PATCH", body: JSON.stringify({ caption }) }), {
-        params: { videoId: id },
+        params: Promise.resolve({ videoId: id }),
       });
     expect((await patch("x".repeat(501))).status).toBe(400);
     expect((await patch("ok")).status).toBe(200);
     const comment = (text: string) =>
       commentsRoute.POST(new NextRequest(`http://localhost/api/videos/${id}/comments`, { method: "POST", body: JSON.stringify({ text }) }), {
-        params: { videoId: id },
+        params: Promise.resolve({ videoId: id }),
       });
     expect((await comment("   ")).status).toBe(400);
     expect((await comment("x".repeat(501))).status).toBe(400);
     expect((await comment("fine")).status).toBe(200);
-    expect((await videoRoute.GET(new NextRequest("http://localhost/api/videos/nope"), { params: { videoId: "nope" } })).status).toBe(400);
+    expect((await videoRoute.GET(new NextRequest("http://localhost/api/videos/nope"), { params: Promise.resolve({ videoId: "nope" }) })).status).toBe(400);
     expect((await feedRoute(new NextRequest("http://localhost/api/videos?tab=weird"))).status).toBe(400);
   });
 });

@@ -5,7 +5,8 @@ import { callParamsSchema } from "@/validators/call";
 import { Errors, jsonOk, callDenied } from "@/server/lib/api-response";
 
 /** Phase 12b — declines a ringing call (callee only). A rung group member (Phase 12c) declining isn't a missed call. */
-export async function POST(_req: NextRequest, { params }: { params: { callId: string } }) {
+export async function POST(_req: NextRequest, props: { params: Promise<{ callId: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
   const parsed = callParamsSchema.safeParse(params);

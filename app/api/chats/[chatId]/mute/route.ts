@@ -8,7 +8,8 @@ import { Errors, jsonOk } from "@/server/lib/api-response";
 const paramsSchema = z.object({ chatId: z.string().length(24) });
 
 /** Phase 11 — mute/unmute this chat for the signed-in user only. Unread still counts; notifications stop. */
-export async function PUT(req: NextRequest, { params }: { params: { chatId: string } }) {
+export async function PUT(req: NextRequest, props: { params: Promise<{ chatId: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
 

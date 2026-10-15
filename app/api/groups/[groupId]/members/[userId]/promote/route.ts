@@ -6,7 +6,8 @@ import { Errors, jsonOk } from "@/server/lib/api-response";
 
 const paramsSchema = z.object({ groupId: z.string().length(24), userId: z.string().length(24) });
 
-export async function POST(_req: NextRequest, { params }: { params: { groupId: string; userId: string } }) {
+export async function POST(_req: NextRequest, props: { params: Promise<{ groupId: string; userId: string }> }) {
+  const params = await props.params;
   const actingUserId = await getCurrentUserId();
   if (!actingUserId) return Errors.unauthorized();
 

@@ -5,7 +5,8 @@ import { statusParamsSchema } from "@/validators/status";
 import { Errors, jsonOk, statusDenied } from "@/server/lib/api-response";
 
 /** Phase 13a — records that you opened a status (once; your own don't count). Rate-limited. */
-export async function POST(_req: NextRequest, { params }: { params: { statusId: string } }) {
+export async function POST(_req: NextRequest, props: { params: Promise<{ statusId: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
   const parsed = statusParamsSchema.safeParse(params);

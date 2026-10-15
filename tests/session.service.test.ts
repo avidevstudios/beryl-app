@@ -204,7 +204,7 @@ describe("revocation is real on every route", () => {
     expect((await tokenRequest()).status).not.toBe(401);
 
     useDevice(laptop.token);
-    const revoked = await sessionRoute.DELETE(new Request("http://localhost", { method: "DELETE" }), { params: { sessionId: phone.sessionId } });
+    const revoked = await sessionRoute.DELETE(new Request("http://localhost", { method: "DELETE" }), { params: Promise.resolve({ sessionId: phone.sessionId }) });
     expect(revoked.status).toBe(200);
 
     useDevice(phone.token);
@@ -225,9 +225,9 @@ describe("revocation is real on every route", () => {
     expect(list.sessions).toHaveLength(2);
     expect(list.sessions[0]).toMatchObject({ sessionId: laptop.sessionId, current: true });
 
-    const attempt = await sessionRoute.DELETE(new Request("http://localhost", { method: "DELETE" }), { params: { sessionId: theirs.sessionId } });
+    const attempt = await sessionRoute.DELETE(new Request("http://localhost", { method: "DELETE" }), { params: Promise.resolve({ sessionId: theirs.sessionId }) });
     expect(attempt.status).toBe(404);
-    expect((await sessionRoute.DELETE(new Request("http://localhost", { method: "DELETE" }), { params: { sessionId: laptop.sessionId } })).status).toBe(400);
+    expect((await sessionRoute.DELETE(new Request("http://localhost", { method: "DELETE" }), { params: Promise.resolve({ sessionId: laptop.sessionId }) })).status).toBe(400);
 
     expect(await (await revokeOthersRoute.POST()).json()).toEqual({ revoked: 1 });
     useDevice(theirs.token);

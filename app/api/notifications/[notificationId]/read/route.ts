@@ -5,7 +5,8 @@ import { notificationIdParamsSchema } from "@/validators/inbox";
 import { Errors, jsonOk } from "@/server/lib/api-response";
 
 /** Phase 11 — marks one of YOUR notifications read (someone else's id is a 404). Rate-limited. */
-export async function POST(_req: NextRequest, { params }: { params: { notificationId: string } }) {
+export async function POST(_req: NextRequest, props: { params: Promise<{ notificationId: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
 

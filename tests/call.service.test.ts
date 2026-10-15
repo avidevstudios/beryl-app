@@ -358,7 +358,7 @@ describe("signaling relay", () => {
     vi.mocked(getCurrentUserId).mockResolvedValue(a.toString());
     const post = (body: unknown) =>
       signalRoute(new NextRequest(`http://localhost/api/calls/${callId}/signal`, { method: "POST", body: JSON.stringify(body) }), {
-        params: { callId },
+        params: Promise.resolve({ callId }),
       });
 
     expect((await post(offer)).status).toBe(200);
@@ -420,7 +420,7 @@ describe("ICE servers", () => {
     const { a, b } = await pair();
     const callId = await ringing(a, b);
     vi.mocked(getCurrentUserId).mockResolvedValue(a.toString());
-    const res = await iceRoute(new NextRequest(`http://localhost/api/calls/${callId}/ice-servers`), { params: { callId } });
+    const res = await iceRoute(new NextRequest(`http://localhost/api/calls/${callId}/ice-servers`), { params: Promise.resolve({ callId }) });
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toBe("no-store");
   });

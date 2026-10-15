@@ -5,7 +5,8 @@ import { callParamsSchema } from "@/validators/call";
 import { Errors, jsonOk, callDenied } from "@/server/lib/api-response";
 
 /** Phase 12b — STUN, plus short-lived TURN credentials when configured; only for a participant of an active call. */
-export async function GET(_req: NextRequest, { params }: { params: { callId: string } }) {
+export async function GET(_req: NextRequest, props: { params: Promise<{ callId: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
   const parsed = callParamsSchema.safeParse(params);

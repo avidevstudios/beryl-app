@@ -24,7 +24,7 @@ interface MessageActionsMenuProps extends MessageActionHandlers {
   align: "start" | "end";
   onClose: () => void;
   /** The button that toggles the menu — pointer-downs on it aren't "outside" clicks. */
-  triggerRef?: RefObject<HTMLElement>;
+  triggerRef?: RefObject<HTMLElement | null>;
 }
 
 /**

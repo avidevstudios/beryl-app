@@ -14,7 +14,8 @@ const paramsSchema = z.object({ groupId: z.string().length(24) });
  * with Cloudinary before its URL is persisted. Returns the updated GroupInfo,
  * same as PATCH /api/groups/[groupId].
  */
-export async function PUT(req: NextRequest, { params }: { params: { groupId: string } }) {
+export async function PUT(req: NextRequest, props: { params: Promise<{ groupId: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
 

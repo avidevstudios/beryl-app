@@ -5,7 +5,8 @@ import { callParamsSchema } from "@/validators/call";
 import { Errors, jsonOk, callDenied } from "@/server/lib/api-response";
 
 /** Phase 12b — one of your calls. Reading it also settles a ring timeout (ringing → missed). */
-export async function GET(_req: NextRequest, { params }: { params: { callId: string } }) {
+export async function GET(_req: NextRequest, props: { params: Promise<{ callId: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
   const parsed = callParamsSchema.safeParse(params);

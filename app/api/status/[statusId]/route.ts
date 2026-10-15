@@ -5,7 +5,8 @@ import { statusParamsSchema } from "@/validators/status";
 import { Errors, jsonOk, statusDenied } from "@/server/lib/api-response";
 
 /** Phase 13a — deletes your own status. */
-export async function DELETE(_req: NextRequest, { params }: { params: { statusId: string } }) {
+export async function DELETE(_req: NextRequest, props: { params: Promise<{ statusId: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
   const parsed = statusParamsSchema.safeParse(params);

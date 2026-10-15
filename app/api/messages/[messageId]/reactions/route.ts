@@ -5,7 +5,8 @@ import { messageIdParamsSchema, reactionSchema } from "@/validators/message";
 import { Errors, jsonOk, messageActionDenied } from "@/server/lib/api-response";
 
 /** Phase 10 — toggles your reaction: the same emoji again removes it, a different one replaces it. */
-export async function POST(req: NextRequest, { params }: { params: { messageId: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ messageId: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
 

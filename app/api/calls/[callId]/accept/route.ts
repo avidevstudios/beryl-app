@@ -5,7 +5,8 @@ import { callParamsSchema, acceptCallSchema } from "@/validators/call";
 import { Errors, jsonOk, callDenied } from "@/server/lib/api-response";
 
 /** Phase 12b — answers a ringing call in this tab (deviceId). Only one tab/request can win. */
-export async function POST(req: NextRequest, { params }: { params: { callId: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ callId: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
   const parsed = callParamsSchema.safeParse(params);

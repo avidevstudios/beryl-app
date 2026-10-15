@@ -6,6 +6,7 @@ export const metadata: Metadata = {
   description: "A group conversation.",
 };
 
-export default function GroupChatPage({ params }: { params: { groupId: string } }) {
+export default async function GroupChatPage(props: { params: Promise<{ groupId: string }> }) {
+  const params = await props.params;
   return <GroupChatWindow groupId={params.groupId} />;
 }

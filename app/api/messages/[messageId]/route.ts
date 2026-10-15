@@ -5,7 +5,8 @@ import { messageIdParamsSchema, editMessageSchema, deleteMessageQuerySchema } fr
 import { Errors, jsonOk, messageActionDenied } from "@/server/lib/api-response";
 
 /** Phase 10 — edit your own text message or caption (within 15 minutes). Works for chats and groups alike. */
-export async function PATCH(req: NextRequest, { params }: { params: { messageId: string } }) {
+export async function PATCH(req: NextRequest, props: { params: Promise<{ messageId: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
 
@@ -23,7 +24,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { messageId:
 }
 
 /** Phase 10 — DELETE ?for=me hides it for you; ?for=everyone deletes it for the whole conversation. */
-export async function DELETE(req: NextRequest, { params }: { params: { messageId: string } }) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ messageId: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
 

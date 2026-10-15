@@ -10,7 +10,8 @@ import { Errors, jsonOk, callDenied } from "@/server/lib/api-response";
  * rate-limited). Group calls (Phase 12c) name the recipient in `to`; both
  * must be in the call right now. The body is never logged.
  */
-export async function POST(req: NextRequest, { params }: { params: { callId: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ callId: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
   const parsed = callParamsSchema.safeParse(params);

@@ -35,7 +35,7 @@ async function friends(a: Types.ObjectId, b: Types.ObjectId) {
   await syncFriendship(a, b);
 }
 
-const routeParams = (targetUserId: Types.ObjectId | string) => ({ params: { targetUserId: targetUserId.toString() } });
+const routeParams = (targetUserId: Types.ObjectId | string) => ({ params: Promise.resolve({ targetUserId: targetUserId.toString() }) });
 
 beforeEach(() => vi.mocked(getCurrentUserId).mockReset());
 

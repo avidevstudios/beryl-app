@@ -15,7 +15,8 @@ const paramsSchema = z.object({ chatId: z.string().length(24) });
  * chat participation before broadcasting into that chat's channel, same
  * ownership bar as sending an actual message.
  */
-export async function POST(req: NextRequest, { params }: { params: { chatId: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ chatId: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
 

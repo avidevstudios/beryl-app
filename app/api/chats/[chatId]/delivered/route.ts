@@ -8,7 +8,8 @@ import { Errors, jsonOk } from "@/server/lib/api-response";
 const paramsSchema = z.object({ chatId: z.string().length(24) });
 
 /** Phase 10 — the client received these messages live but hasn't read them yet (e.g. the tab is in the background). */
-export async function POST(req: NextRequest, { params }: { params: { chatId: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ chatId: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
 

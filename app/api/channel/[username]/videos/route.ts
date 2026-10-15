@@ -6,7 +6,8 @@ import { usernameSchema } from "@/validators/auth";
 import { pageQuerySchema } from "@/validators/video";
 
 /** Phase 13b — a channel's videos, newest first, cursor-paginated. Not across a block. */
-export async function GET(req: NextRequest, { params }: { params: { username: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ username: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
   const username = usernameSchema.safeParse(params.username);

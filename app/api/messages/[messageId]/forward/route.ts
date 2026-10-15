@@ -9,7 +9,8 @@ import { Errors, jsonOk, messageActionDenied } from "@/server/lib/api-response";
  * only targets; the content (including attachments) is copied server-side
  * from the stored message. Each target reports its own success or reason.
  */
-export async function POST(req: NextRequest, { params }: { params: { messageId: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ messageId: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
 

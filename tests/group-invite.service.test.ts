@@ -454,13 +454,13 @@ describe("routes", () => {
     const user = await makeUser();
     vi.mocked(getCurrentUserId).mockResolvedValue(null);
     const req = new NextRequest("http://localhost/api/invites/x/join", { method: "POST" });
-    expect((await joinRoute(req, { params: { token: BAD_TOKEN } })).status).toBe(401);
+    expect((await joinRoute(req, { params: Promise.resolve({ token: BAD_TOKEN }) })).status).toBe(401);
 
     vi.mocked(getCurrentUserId).mockResolvedValue(user.toString());
-    const res = await joinRoute(req, { params: { token: "../../etc" } });
+    const res = await joinRoute(req, { params: Promise.resolve({ token: "../../etc" }) });
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: { message: "This invite link is invalid or has expired.", code: "invalid_link" } });
-    const preview = await previewRoute(new NextRequest("http://localhost/api/invites/x"), { params: { token: BAD_TOKEN } });
+    const preview = await previewRoute(new NextRequest("http://localhost/api/invites/x"), { params: Promise.resolve({ token: BAD_TOKEN }) });
     expect(preview.status).toBe(404);
   });
 });

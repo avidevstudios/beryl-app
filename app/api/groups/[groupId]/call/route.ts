@@ -8,7 +8,8 @@ import { Errors, jsonOk, callDenied } from "@/server/lib/api-response";
 const paramsSchema = z.object({ groupId: z.string().length(24) });
 
 /** Phase 12c — the group's ongoing call, if any (the "Ongoing call" banner). Members only. */
-export async function GET(_req: NextRequest, { params }: { params: { groupId: string } }) {
+export async function GET(_req: NextRequest, props: { params: Promise<{ groupId: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
   const parsed = paramsSchema.safeParse(params);
@@ -19,7 +20,8 @@ export async function GET(_req: NextRequest, { params }: { params: { groupId: st
 }
 
 /** Phase 12c — starts a group call (members who may send messages). If one is already going: 409 call_in_progress. */
-export async function POST(req: NextRequest, { params }: { params: { groupId: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ groupId: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
   const parsed = paramsSchema.safeParse(params);

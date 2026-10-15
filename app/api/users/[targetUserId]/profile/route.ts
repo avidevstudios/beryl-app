@@ -5,7 +5,8 @@ import { Errors, jsonOk } from "@/server/lib/api-response";
 
 const paramsSchema = z.object({ targetUserId: z.string().length(24) });
 
-export async function GET(_req: Request, { params }: { params: { targetUserId: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ targetUserId: string }> }) {
+  const params = await props.params;
   const viewerId = await getCurrentUserId();
   if (!viewerId) return Errors.unauthorized();
 

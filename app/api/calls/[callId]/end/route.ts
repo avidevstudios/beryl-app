@@ -10,7 +10,8 @@ import { Errors, jsonOk, callDenied } from "@/server/lib/api-response";
  * it. Takes no body, so navigator.sendBeacon can call it when the page
  * unloads.
  */
-export async function POST(_req: NextRequest, { params }: { params: { callId: string } }) {
+export async function POST(_req: NextRequest, props: { params: Promise<{ callId: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
   const parsed = callParamsSchema.safeParse(params);

@@ -4,10 +4,11 @@ import { Errors, jsonOk, videoDenied } from "@/server/lib/api-response";
 import { addVideoComment, listVideoComments } from "@/server/services/channel-video.service";
 import { videoParamsSchema, videoCommentSchema, pageQuerySchema } from "@/validators/video";
 
-type Params = { params: { videoId: string } };
+type Params = { params: Promise<{ videoId: string }> };
 
 /** Phase 13b — comments, newest first, cursor-paginated (none from people with a block against you). */
-export async function GET(req: NextRequest, { params }: Params) {
+export async function GET(req: NextRequest, props: Params) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
   const parsed = videoParamsSchema.safeParse(params);
@@ -23,7 +24,8 @@ export async function GET(req: NextRequest, { params }: Params) {
 }
 
 /** Phase 13b — adds a comment (≤ 500 characters). Rate-limited. */
-export async function POST(req: NextRequest, { params }: Params) {
+export async function POST(req: NextRequest, props: Params) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
   const parsed = videoParamsSchema.safeParse(params);

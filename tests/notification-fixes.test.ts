@@ -71,7 +71,7 @@ async function follow(viewer: Types.ObjectId, target: Types.ObjectId, method: "P
   vi.mocked(getCurrentUserId).mockResolvedValue(viewer.toString());
   const req = new NextRequest(`http://localhost/api/users/${target}/follow`, { method });
   const handler = method === "POST" ? followRoute : unfollowRoute;
-  return handler(req, { params: { targetUserId: target.toString() } });
+  return handler(req, { params: Promise.resolve({ targetUserId: target.toString() }) });
 }
 
 const items = async (userId: Types.ObjectId) => (await listNotifications(userId)).items;

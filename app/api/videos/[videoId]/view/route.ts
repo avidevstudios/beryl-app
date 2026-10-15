@@ -5,7 +5,8 @@ import { recordVideoView } from "@/server/services/channel-video.service";
 import { videoParamsSchema } from "@/validators/video";
 
 /** Phase 13b — records a view (once per person; not the owner). Rate-limited. */
-export async function POST(_req: NextRequest, { params }: { params: { videoId: string } }) {
+export async function POST(_req: NextRequest, props: { params: Promise<{ videoId: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
   const parsed = videoParamsSchema.safeParse(params);

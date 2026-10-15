@@ -5,7 +5,8 @@ import { inviteTokenParamsSchema } from "@/validators/group";
 import { Errors, jsonOk, groupJoinDenied } from "@/server/lib/api-response";
 
 /** Phase 12 — what an invite link leads to: group name, avatar and member count only. Rate-limited. */
-export async function GET(_req: NextRequest, { params }: { params: { token: string } }) {
+export async function GET(_req: NextRequest, props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
   const parsed = inviteTokenParamsSchema.safeParse(params);

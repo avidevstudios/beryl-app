@@ -5,7 +5,8 @@ import { inviteTokenParamsSchema } from "@/validators/group";
 import { Errors, jsonOk, groupJoinDenied } from "@/server/lib/api-response";
 
 /** Phase 12 — joins by link, or sends a join request when the group approves new members. Rate-limited. */
-export async function POST(_req: NextRequest, { params }: { params: { token: string } }) {
+export async function POST(_req: NextRequest, props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
   const parsed = inviteTokenParamsSchema.safeParse(params);

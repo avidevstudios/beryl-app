@@ -6,6 +6,7 @@ export const metadata: Metadata = {
   description: "Members, settings and invite link for this group.",
 };
 
-export default function GroupInfoPage({ params }: { params: { groupId: string } }) {
+export default async function GroupInfoPage(props: { params: Promise<{ groupId: string }> }) {
+  const params = await props.params;
   return <GroupInfoPanel groupId={params.groupId} />;
 }

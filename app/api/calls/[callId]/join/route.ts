@@ -5,7 +5,8 @@ import { callParamsSchema, joinGroupCallSchema } from "@/validators/call";
 import { Errors, jsonOk, callDenied } from "@/server/lib/api-response";
 
 /** Phase 12c — joins a group's ongoing call (current members; at most 4 people; not while on another call). */
-export async function POST(req: NextRequest, { params }: { params: { callId: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ callId: string }> }) {
+  const params = await props.params;
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
   const parsed = callParamsSchema.safeParse(params);

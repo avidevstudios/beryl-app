@@ -8,7 +8,8 @@ import { Errors, jsonOk, mediaRejected, messageActionDenied } from "@/server/lib
 
 const paramsSchema = z.object({ groupId: z.string().length(24) });
 
-export async function POST(req: NextRequest, { params }: { params: { groupId: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ groupId: string }> }) {
+  const params = await props.params;
   const senderId = await getCurrentUserId();
   if (!senderId) return Errors.unauthorized();
 
@@ -28,7 +29,8 @@ export async function POST(req: NextRequest, { params }: { params: { groupId: st
   return jsonOk({ message: result.message }, 201);
 }
 
-export async function GET(req: NextRequest, { params }: { params: { groupId: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ groupId: string }> }) {
+  const params = await props.params;
   const viewerId = await getCurrentUserId();
   if (!viewerId) return Errors.unauthorized();
 
