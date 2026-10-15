@@ -1,4 +1,4 @@
-import { CircleDashed, MessageCircle, Phone, SquarePlay, type LucideIcon } from "lucide-react";
+import { CircleDashed, MessageCircle, Phone, SquarePlay, Wallet, type LucideIcon } from "lucide-react";
 
 /**
  * Phase D-1: the app's destinations, in one place for the phone tab bar,
@@ -18,18 +18,19 @@ export interface MainNavItem {
 }
 
 /**
- * The main areas, in spec order. Groups are a filter inside Chats.
+ * The main areas, in the owner's order (2026-10-15): Calls, Status, Channels,
+ * Chats, Wallet. Chats is still where the app opens after sign-in. Groups are
+ * a filter inside Chats.
  * The Chats tab has no unread total yet: counts are per row today and a total
  * needs a server endpoint (docs/DESIGN_BRIEF.md open question 8).
  */
 export const MAIN_NAV: MainNavItem[] = [
-  { key: "chats", label: "Chats", href: "/chat", icon: MessageCircle, match: ["/chat", "/groups"] },
-  { key: "status", label: "Status", href: "/status", icon: CircleDashed, match: ["/status"], badge: "status-unseen" },
   { key: "calls", label: "Calls", href: "/calls", icon: Phone, match: ["/calls"] },
+  { key: "status", label: "Status", href: "/status", icon: CircleDashed, match: ["/status"], badge: "status-unseen" },
   { key: "channels", label: "Channels", href: "/channels", icon: SquarePlay, match: ["/channels", "/channel"] },
-  // Phase I-3 adds the money section here as the fifth item, and the bar,
-  // rail and sidebar pick it up from this list:
-  // { key: "beryva", label: "Beryva", href: "/beryva", icon: Wallet, match: ["/beryva"] },
+  { key: "chats", label: "Chats", href: "/chat", icon: MessageCircle, match: ["/chat", "/groups"] },
+  // The money area (Beryva). "Wallet" in the navigation; Beryva stays the product name inside it.
+  { key: "wallet", label: "Wallet", href: "/wallet", icon: Wallet, match: ["/wallet"] },
 ];
 
 export function isActive(pathname: string, match: string[]): boolean {

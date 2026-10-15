@@ -33,6 +33,8 @@ Everyone signs in with Beryl's email-code sign-in. There is no password sign-in.
 
 The money section is called "Beryva" inside Beryl.
 
+Owner decision, 2026-10-15: the money area shows as **"Wallet"** in the navigation (phone tab bar, tablet rail, desktop sidebar) and opens `/wallet`. Beryva stays the product name inside it ("Beryva wallet", Beryva home). The navigation order is Calls, Status, Channels, Chats, Wallet; the app still opens on Chats after sign-in. The route lives in its own group, `app/(app)/(beryva)/`, with its components in `components/beryva/`. Until phase I-3 it is a holding screen with no money code.
+
 ## 6. Isolation
 
 - At launch, the money area is served on its own subdomain, isolated from the social app.

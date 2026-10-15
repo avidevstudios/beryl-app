@@ -56,7 +56,16 @@ describe("App shell navigation", () => {
       }
       expect(within(nav).getByRole("link", { name: /^Chats/ })).toHaveAttribute("aria-current", "page");
     }
-    expect(MAIN_NAV.map((i) => i.label)).toEqual(["Chats", "Status", "Calls", "Channels"]);
+    expect(MAIN_NAV.map((i) => i.label)).toEqual(["Calls", "Status", "Channels", "Chats", "Wallet"]);
+    // Same order in the phone tab bar and the rail/sidebar.
+    for (const nav of navs) {
+      const labels = within(nav)
+        .getAllByRole("link")
+        .map((l) => l.textContent?.trim())
+        .filter((t): t is string => MAIN_NAV.some((i) => i.label === t));
+      expect(labels).toEqual(["Calls", "Status", "Channels", "Chats", "Wallet"]);
+    }
+    expect(within(navs[0]!).getByRole("link", { name: "Wallet" })).toHaveAttribute("href", "/wallet");
   });
 
   it("Search, notifications and the account menu (profile, settings, theme, log out) are reachable", async () => {
