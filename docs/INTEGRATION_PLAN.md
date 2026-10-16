@@ -27,7 +27,7 @@ Everyone signs in with Beryl's email-code sign-in. There is no password sign-in.
 
 - Beryva events. Communities are decided (section 12): rebuilt on Beryl's stack as a Community tab in Channels in phase C-2.
 - Beryva's own posts and comments: Channels posts and comments cover them.
-- Solana. EVM only.
+- ~~Solana. EVM only.~~ Changed by the owner on 2026-10-16: Solana (devnet) and Bitcoin (test network) join in I-4 (section 13).
 
 ## 5. Naming
 
@@ -46,6 +46,8 @@ Sepolia testnet only, until both of these are done in Phase 16:
 1. a mainnet review, and
 2. an independent security review of the wallet key handling.
 
+Updated by the owner on 2026-10-16 (section 13): test networks only (Ethereum Sepolia, Solana devnet, a Bitcoin test network), and moving any of them to a real network is a pause point.
+
 ## 8. Payments and swaps (phase I-5)
 
 - Send to any wallet address, inside or outside Beryl.
@@ -59,6 +61,8 @@ Sepolia testnet only, until both of these are done in Phase 16:
 - Nothing is built for it yet.
 
 ## 10. Phase order
+
+**Replaced on 2026-10-16 by the order in section 13.** The table below is kept as history.
 
 | Order | Phase | Scope |
 |---|---|---|
@@ -100,3 +104,44 @@ The order above was changed by the owner on 2026-10-15: C-1 and C-2 come before 
 - **The Beryva lock arrives in I-4.** The separate wallet PIN or passkey (section 3) comes with the in-app wallet in phase I-4, because that's the first time Beryl holds anything that can move money (the encrypted in-app wallet key).
 - **Linked outside wallets can't be moved by Beryl.** In I-3 Beryl only stores a linked wallet's public address. Every action on it needs the owner's own wallet (MetaMask, a phone wallet) to sign, so a stolen Beryl session can see addresses and test balances but can't move anything. Linking and unlinking send an in-app and email security alert.
 - Switch: `BERYVA_ENABLED` (server-only) turns the money area on or off.
+
+## 13. Beryva as a real product (owner decisions, 2026-10-16)
+
+These replace the parts of sections 4, 7, 8, 9 and 10 they contradict.
+
+### Built fully, on test networks, with pause points
+
+- Beryva is a real product, built in full on test networks.
+- Before anything touches real money, there is a **pause point**. At each pause point the work stops and the owner consults (lawyers, licensed partners, security reviewers) before going further. The pause points are:
+  1. real naira (accounts, deposits, withdrawals),
+  2. P2P trading with real money,
+  3. futures with real money,
+  4. any mainnet wallet (Ethereum, Solana or Bitcoin).
+- Nothing crosses a pause point without the owner's written go-ahead.
+
+### Phase order
+
+| Order | Phase | Scope |
+|---|---|---|
+| 1 | I-4 | Beryva in-app wallet (non-custodial, one recovery phrase for all four assets) and the Beryva lock (passkey, PIN as fallback). Design: `docs/beryva-key-design.md` |
+| 2 | I-5 | Send and receive, transaction history, crypto in chat |
+| 3 | I-6 | Prices, portfolio, swap |
+| 4 | I-7 | Naira accounts, KYC, buy and sell through partner sandboxes |
+| 5 | A-1 | Admin console |
+| 6 | I-8 | P2P marketplace with Beryva's own escrow contract on Sepolia |
+| 7 | I-9 | Futures and leverage as Beryva's own on-chain protocol in Solidity: Chainlink prices, a liquidity pool, users trade from their own wallets |
+| 8 | D-2 | Redesign of all remaining screens, plus confirm steps for destructive actions |
+| 9 | Launch prep | Phase 16 hardening, mainnet review, independent wallet security review, legal review |
+
+### Assets
+
+All four arrive in I-4, all on test networks:
+
+| Asset | Network |
+|---|---|
+| ETH | Ethereum Sepolia |
+| USDC | Ethereum Sepolia (Circle's test USDC, as in I-3) |
+| SOL | Solana devnet |
+| BTC | Bitcoin test network (testnet or signet, see `docs/beryva-key-design.md`) |
+
+This replaces "EVM only, no Solana" (section 4). Linked outside wallets (I-3) stay EVM only for now.

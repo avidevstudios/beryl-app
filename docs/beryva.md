@@ -52,3 +52,5 @@ Only when `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` is set (see `lib/security/allow
 | Tests: `wallet-transfer.test.ts` ("recipient and amount validation"), `apps/api/src/__tests__/wallets.test.ts` | `tests/beryva/web3-core.test.ts`, `tests/beryva/wallet-link.service.test.ts` | Same cases adapted to Beryl's helpers and services, plus new ones. |
 
 Not brought over in I-3: the in-app wallet (vault, recovery phrase), transfers and the RPC relay (I-4 and I-5), Solana, Beryva's Express routes.
+
+Next: the in-app wallet and the Beryva lock in I-4. Design: `docs/beryva-key-design.md`.
