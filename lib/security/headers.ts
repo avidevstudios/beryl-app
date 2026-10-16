@@ -33,7 +33,7 @@ export function buildCsp({ nonce, isDev, supabaseUrl }: CspOptions): string {
     ["style-src", ["'self'", "'unsafe-inline'"]],
     ["img-src", ["'self'", ...origins.img]],
     ["media-src", ["'self'", ...origins.media]],
-    ["font-src", ["'self'"]],
+    ["font-src", ["'self'", ...origins.font]],
     ["connect-src", ["'self'", ...origins.connect]],
     ["frame-src", ["'none'"]],
     ["object-src", ["'none'"]],

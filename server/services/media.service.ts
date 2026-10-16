@@ -13,6 +13,8 @@ import {
   maxBytesFor,
   type MediaKind,
   type UploadPurpose,
+  VOICE_NOTE_MAX_SECONDS,
+  VOICE_NOTE_WAVEFORM_POINTS,
 } from "@/lib/media-config";
 import {
   getCloudinaryCredentials,
@@ -309,6 +311,18 @@ export async function verifyUploadedAsset(ref: UploadedAssetRef, ctx: UploadCont
   }
   const fileName = sanitizeFileName(ref.fileName);
   if (fileName) attachment.fileName = fileName;
+
+  // Phase C-3: voice notes.
+  if (ref.voiceNote) {
+    if (ref.kind !== "audio") return { ok: false, reason: "kind_not_allowed" };
+    if (isPositiveFinite(resource.duration) && resource.duration > VOICE_NOTE_MAX_SECONDS + 1) {
+      destroyResource(ref.publicId, ref.resourceType).catch(() => {});
+      return { ok: false, reason: "too_long" };
+    }
+    attachment.voiceNote = true;
+    const levels = (ref.waveform ?? []).filter((v) => Number.isFinite(v)).slice(0, VOICE_NOTE_WAVEFORM_POINTS);
+    if (levels.length) attachment.waveform = levels.map((v) => Math.round(Math.min(100, Math.max(0, v))));
+  }
 
   return { ok: true, attachment };
 }

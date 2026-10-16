@@ -114,6 +114,9 @@ const STATUS_ERRORS: Record<string, { status: number; message: string }> = {
   missing_media: { status: 400, message: "Upload a photo or video first." },
   empty_audience: { status: 400, message: "Choose at least one friend." },
   self: { status: 400, message: "You can't reply to your own status." },
+  song_not_allowed: { status: 400, message: "Songs go on photo and video statuses." },
+  song_unavailable: { status: 400, message: "That song isn't available any more. Choose another one." },
+  invalid_song_clip: { status: 400, message: "Choose a part of the song between 15 and 60 seconds long." },
 };
 
 /** Phase 13a — a refused status action. The reason goes in `code`; the message is user-presentable. */
@@ -130,6 +133,8 @@ const VIDEO_ERRORS: Record<string, { status: number; message: string }> = {
   not_found: { status: 404, message: "This post isn't available." },
   no_channel: { status: 403, message: "Create your channel before posting." },
   own_post: { status: 400, message: "That's your own post." },
+  song_unavailable: { status: 400, message: "That song isn't available any more. Choose another one." },
+  invalid_song_clip: { status: 400, message: "Choose a part of the song between 15 and 60 seconds long." },
   forbidden: { status: 403, message: "You can't do that." },
 };
 

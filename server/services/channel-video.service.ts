@@ -16,6 +16,9 @@ import { rateLimiter } from "@/server/lib/rate-limit";
 import { encodeCursor, decodeCursor, cursorFilter } from "@/server/lib/cursor-pagination";
 import { MAX_PHOTOS_PER_POST, videoPosterUrl, type ReportReason } from "@/lib/channel-config";
 import type { MediaRejectionReason, UploadedAssetRef } from "@/types/media";
+import { checkSongChoice, countSongUse, songsForChoices, type PostSongView } from "@/server/services/song.service";
+import type { ISongChoice } from "@/models/Song";
+import type { SongChoice } from "@/lib/song-config";
 
 /**
  * Phase 13b — channel videos: post, feeds (a channel's own, Following,
@@ -55,7 +58,7 @@ function clamp(limit: number | undefined, fallback = DEFAULT_LIMIT): number {
 
 type LeanVideo = Pick<
   IChannelVideo,
-  "_id" | "authorId" | "kind" | "media" | "photos" | "caption" | "likeCount" | "commentCount" | "viewCount" | "shareCount" | "createdAt"
+  "_id" | "authorId" | "kind" | "media" | "photos" | "caption" | "likeCount" | "commentCount" | "viewCount" | "shareCount" | "song" | "createdAt"
 >;
 
 /** Everyone with a block against `viewer`, either direction. */
@@ -104,6 +107,8 @@ export interface VideoPostView {
   isMine: boolean;
   /** Whether the viewer follows this channel (for the player's Follow button). */
   followingChannel: boolean;
+  /** Phase C-3: the song and how it plays, or null for "Original sound" (no song, or the song was turned off). */
+  song: PostSongView | null;
 }
 
 export interface VideoPage {
@@ -117,19 +122,20 @@ async function toViews(videos: LeanVideo[], viewer: Types.ObjectId, blocked: Typ
   const videoIds = videos.map((v) => v._id);
   const authorIds = Array.from(new Set(videos.map((v) => v.authorId.toString()))).map((id) => new Types.ObjectId(id));
 
-  const [channels, users, myLikes, follows, blockedCounts] = await Promise.all([
+  const [channels, users, myLikes, follows, blockedCounts, songs] = await Promise.all([
     ChannelProfile.find({ userId: { $in: authorIds } }).select("userId username displayName avatarUrl").lean(),
     User.find({ _id: { $in: authorIds } }).select("avatarUrl name username").lean(),
     VideoLike.find({ videoId: { $in: videoIds }, userId: viewer }).select("videoId").lean(),
     Follow.find({ followerId: viewer, followingId: { $in: authorIds } }).select("followingId").lean(),
     blocked.length ? countsBy(videoIds, blocked) : Promise.resolve(null),
+    songsForChoices(videos.map((v) => v.song)),
   ]);
   const channelBy = new Map(channels.map((c) => [c.userId.toString(), c]));
   const userBy = new Map(users.map((u) => [u._id.toString(), u]));
   const liked = new Set(myLikes.map((l) => l.videoId.toString()));
   const following = new Set(follows.map((f) => f.followingId.toString()));
 
-  return videos.map((v) => {
+  return videos.map((v, index) => {
     const key = v.authorId.toString();
     const channel = channelBy.get(key);
     const user = userBy.get(key);
@@ -161,6 +167,7 @@ async function toViews(videos: LeanVideo[], viewer: Types.ObjectId, blocked: Typ
       likedByMe: liked.has(v._id.toString()),
       isMine: v.authorId.equals(viewer),
       followingChannel: following.has(key),
+      song: songs[index] ?? null,
     };
   });
 }
@@ -218,7 +225,7 @@ async function pageOf(filter: FilterQuery<IChannelVideo>, viewer: Types.ObjectId
 
 export type PostVideoResult =
   | { ok: true; video: VideoPostView }
-  | { ok: false; reason: "no_channel" }
+  | { ok: false; reason: "no_channel" | "song_unavailable" | "invalid_song_clip" }
   | { ok: false; reason: "rate_limited"; resetAt: Date }
   | { ok: false; reason: "invalid_attachment"; attachmentReason: MediaRejectionReason };
 
@@ -228,6 +235,8 @@ export interface PostInput {
   /** Phase C-1: a photo post, 1 to MAX_PHOTOS_PER_POST photos in order. */
   photos?: UploadedAssetRef[];
   caption?: string;
+  /** Phase C-3: a song from the library. */
+  song?: SongChoice;
 }
 
 /**
@@ -243,7 +252,14 @@ export async function postVideo(userId: string | Types.ObjectId, input: PostInpu
   const limit = await rateLimiter.consume(`video-post:${author}`, VIDEO_POST_RATE_LIMIT.limit, VIDEO_POST_RATE_LIMIT.windowSeconds);
   if (!limit.allowed) return { ok: false, reason: "rate_limited", resetAt: limit.resetAt };
 
-  if (input.photos) return postPhotos(author, input.photos, input.caption);
+  let song: ISongChoice | undefined;
+  if (input.song) {
+    const checked = await checkSongChoice(input.song);
+    if (!checked.ok) return { ok: false, reason: checked.reason };
+    song = checked.choice;
+  }
+
+  if (input.photos) return postPhotos(author, input.photos, input.caption, song);
   if (!input.media || input.media.kind !== "video") return { ok: false, reason: "invalid_attachment", attachmentReason: "kind_not_allowed" };
   const verified = await verifyUploadedAsset(input.media, { purpose: "channel_video", targetId: author, uploaderId: author });
   if (!verified.ok) return { ok: false, reason: "invalid_attachment", attachmentReason: verified.reason };
@@ -261,13 +277,15 @@ export async function postVideo(userId: string | Types.ObjectId, input: PostInpu
       ...(verified.attachment.sizeBytes ? { sizeBytes: verified.attachment.sizeBytes } : {}),
     },
     ...(caption ? { caption } : {}),
+    ...(song ? { song } : {}),
   });
   await ChannelProfile.updateOne({ userId: author }, { $inc: { videoCount: 1 } });
+  await countSongUse(song?.songId, 1);
   const [view] = await toViews([created.toObject() as unknown as LeanVideo], author, []);
   return { ok: true, video: view! };
 }
 
-async function postPhotos(author: Types.ObjectId, refs: UploadedAssetRef[], caption?: string): Promise<PostVideoResult> {
+async function postPhotos(author: Types.ObjectId, refs: UploadedAssetRef[], caption?: string, song?: ISongChoice): Promise<PostVideoResult> {
   if (refs.length < 1 || refs.length > MAX_PHOTOS_PER_POST) return { ok: false, reason: "invalid_attachment", attachmentReason: "too_many_attachments" };
   if (refs.some((r) => r.kind !== "image")) return { ok: false, reason: "invalid_attachment", attachmentReason: "kind_not_allowed" };
   if (new Set(refs.map((r) => r.publicId)).size !== refs.length) return { ok: false, reason: "invalid_attachment", attachmentReason: "invalid_context" };
@@ -286,8 +304,9 @@ async function postPhotos(author: Types.ObjectId, refs: UploadedAssetRef[], capt
     };
   });
   const trimmed = caption?.trim() || undefined;
-  const created = await ChannelVideo.create({ authorId: author, kind: "photos", photos, ...(trimmed ? { caption: trimmed } : {}) });
+  const created = await ChannelVideo.create({ authorId: author, kind: "photos", photos, ...(trimmed ? { caption: trimmed } : {}), ...(song ? { song } : {}) });
   await ChannelProfile.updateOne({ userId: author }, { $inc: { videoCount: 1 } });
+  await countSongUse(song?.songId, 1);
   const [view] = await toViews([created.toObject() as unknown as LeanVideo], author, []);
   return { ok: true, video: view! };
 }
@@ -328,6 +347,7 @@ export async function deleteVideo(videoId: string, userId: string | Types.Object
   ]);
   // Recounted rather than decremented, so the channel's video count can never drift.
   await ChannelProfile.updateOne({ userId: owner }, { $set: { videoCount: await ChannelVideo.countDocuments({ authorId: owner }) } });
+  await countSongUse(deleted.song?.songId, -1);
   // Reports stay for review even after the post is gone.
   if (deleted.media) destroyResource(deleted.media.publicId, "video").catch(() => {});
   for (const photo of deleted.photos ?? []) destroyResource(photo.publicId, "image").catch(() => {});
@@ -734,4 +754,23 @@ export async function reportVideo(
   );
   await hideFor(viewer, found.video._id);
   return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Phase C-3: posts that use a song (its page)
+// ---------------------------------------------------------------------------
+
+/** Posts using a song, newest first, nothing across a block. */
+export async function listPostsWithSong(
+  songId: string,
+  userId: string | Types.ObjectId,
+  options: { cursor?: string | null; limit?: number } = {}
+): Promise<VideoPage> {
+  await connectToDatabase();
+  if (!Types.ObjectId.isValid(songId)) return { items: [], nextCursor: null };
+  const viewer = toId(userId);
+  const blocked = await blockedIdsFor(viewer);
+  const filter: FilterQuery<IChannelVideo> = { "song.songId": new Types.ObjectId(songId) };
+  if (blocked.length) filter.authorId = { $nin: blocked };
+  return pageOf(filter, viewer, blocked, options.cursor, options.limit);
 }

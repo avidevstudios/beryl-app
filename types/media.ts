@@ -43,6 +43,10 @@ export interface UploadedAssetRef {
   kind: MediaKind;
   /** Display name only; sanitized server-side. */
   fileName?: string;
+  /** Phase C-3: an audio attachment recorded in the composer (at most 5 minutes). */
+  voiceNote?: boolean;
+  /** Phase C-3: voice notes only, levels 0 to 100 measured while recording. */
+  waveform?: number[];
 }
 
 /** A persisted, verified attachment as returned in message views. */
@@ -54,6 +58,9 @@ export interface AttachmentView {
   durationSeconds: number | null;
   sizeBytes: number | null;
   fileName: string | null;
+  /** Phase C-3: the server always sends these; optional so older fixtures and payloads still fit. */
+  voiceNote?: boolean;
+  waveform?: number[] | null;
 }
 
 export type MediaRejectionReason =

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Eye, Send, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,9 @@ import { ApiError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import type { StatusAuthor, StatusItem } from "@/types/api";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
+import { useSongPlayback } from "@/hooks/use-song-playback";
+import { SongLabel } from "@/components/songs/song-label";
+import { STATUS_PHOTO_WITH_SONG_SECONDS } from "@/lib/song-config";
 
 export interface ViewerGroup {
   author: StatusAuthor;
@@ -25,6 +28,12 @@ interface StatusViewerProps {
   startGroup: number;
   startIndex: number;
   onClose: () => void;
+  /**
+   * Phase C-3: the composer's preview. Nothing is recorded, there are no
+   * replies, viewers or delete; these actions (Back to edit, Post) show
+   * instead, and the status plays round until the person decides.
+   */
+  previewActions?: ReactNode;
 }
 
 const TICK_MS = 100;
@@ -37,7 +46,8 @@ const VIDEO_FALLBACK_MS = 15_000;
  * previous / next, pause while held, close. Opening someone else's status
  * records a view; on your own you see who viewed it and can delete it.
  */
-export function StatusViewer({ groups, startGroup, startIndex, onClose }: StatusViewerProps) {
+export function StatusViewer({ groups, startGroup, startIndex, onClose, previewActions }: StatusViewerProps) {
+  const preview = previewActions !== undefined;
   const [groupIndex, setGroupIndex] = useState(startGroup);
   const [index, setIndex] = useState(startIndex);
   // The clock belongs to one status: switching statuses can never reuse (and re-trigger) the last one's time.
@@ -51,7 +61,12 @@ export function StatusViewer({ groups, startGroup, startIndex, onClose }: Status
   const [notice, setNotice] = useState<string | null>(null);
   /** Statuses deleted while the viewer is open (the feed refreshes on close). */
   const [removed, setRemoved] = useState<Set<string>>(() => new Set());
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null);
+  const setVideoRef = useCallback((el: HTMLVideoElement | null) => {
+    videoRef.current = el;
+    setVideoEl(el);
+  }, []);
   const dialogRef = useFocusTrap<HTMLDivElement>();
   const recorded = useRef(new Set<string>());
 
@@ -67,16 +82,36 @@ export function StatusViewer({ groups, startGroup, startIndex, onClose }: Status
   const statusId = status?.statusId ?? null;
   const elapsed = clock.id === statusId ? clock.ms : 0;
   const setElapsed = useCallback((ms: number) => setClock({ id: statusId, ms }), [statusId]);
-  const duration = status?.type === "video" ? videoMs ?? (status.media?.durationSeconds ? status.media.durationSeconds * 1000 : VIDEO_FALLBACK_MS) : STATUS_DISPLAY_MS;
+  const song = status && status.type !== "text" ? (status.song ?? null) : null;
+  // Phase C-3: a photo with a song stays up longer, so the song can be heard.
+  const duration =
+    status?.type === "video"
+      ? (videoMs ?? (status.media?.durationSeconds ? status.media.durationSeconds * 1000 : VIDEO_FALLBACK_MS))
+      : song
+        ? STATUS_PHOTO_WITH_SONG_SECONDS * 1000
+        : STATUS_DISPLAY_MS;
+
+  // Phase C-3: the song plays with the photo or video, in step with the video.
+  useSongPlayback({ song, media: status?.type === "video" ? videoEl : null, playing: !paused, muted });
 
   const next = useCallback(() => {
     if (!group) return onClose();
+    if (preview) {
+      // The preview plays round until the person posts or goes back.
+      setClock({ id: statusId, ms: 0 });
+      const video = videoRef.current;
+      if (video) {
+        video.currentTime = 0;
+        void video.play?.()?.catch(() => {});
+      }
+      return;
+    }
     if (index + 1 < group.statuses.length) setIndex(index + 1);
     else if (groupIndex + 1 < groups.length) {
       setGroupIndex(groupIndex + 1);
       setIndex(0);
     } else onClose();
-  }, [group, groupIndex, groups.length, index, onClose]);
+  }, [group, groupIndex, groups.length, index, onClose, preview, statusId]);
 
   const prev = useCallback(() => {
     if (index > 0) setIndex(index - 1);
@@ -92,7 +127,7 @@ export function StatusViewer({ groups, startGroup, startIndex, onClose }: Status
     setVideoMs(null);
     setNotice(null);
     setViewersOpen(false);
-    if (status && group && !group.isMine && !recorded.current.has(status.statusId)) {
+    if (status && group && !preview && !group.isMine && !recorded.current.has(status.statusId)) {
       recorded.current.add(status.statusId);
       recordView.mutate(status.statusId);
     }
@@ -162,7 +197,14 @@ export function StatusViewer({ groups, startGroup, startIndex, onClose }: Status
   };
 
   return (
-    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`${group.author.name}'s status`} className="overlay-dark fixed inset-0 z-50 flex flex-col bg-black text-white focus:outline-none">
+    <div
+      ref={dialogRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${group.author.name}'s status`}
+      className="overlay-dark fixed inset-0 z-50 flex flex-col bg-black text-white focus:outline-none"
+    >
       {/* Progress: one bar per status of this person. */}
       <div className="flex gap-1 px-3 pt-3" aria-hidden="true">
         {group.statuses.map((s, i) => (
@@ -182,12 +224,12 @@ export function StatusViewer({ groups, startGroup, startIndex, onClose }: Status
           <p className="truncate text-sm font-medium">{group.isMine ? "My status" : group.author.name}</p>
           <p className="text-xs text-white/60">{formatRelativeTime(status.createdAt)}</p>
         </div>
-        {status.type === "video" && (
+        {(status.type === "video" || song) && (
           <button type="button" onClick={() => setMuted((m) => !m)} aria-label={muted ? "Unmute" : "Mute"} className="rounded p-2 hover:bg-white/10">
             {muted ? <VolumeX className="h-5 w-5" aria-hidden="true" /> : <Volume2 className="h-5 w-5" aria-hidden="true" />}
           </button>
         )}
-        {group.isMine && (
+        {group.isMine && !preview && (
           <>
             <button
               type="button"
@@ -202,10 +244,18 @@ export function StatusViewer({ groups, startGroup, startIndex, onClose }: Status
             </button>
           </>
         )}
-        <button type="button" onClick={onClose} aria-label="Close" className="rounded p-2 hover:bg-white/10">
-          <X className="h-5 w-5" aria-hidden="true" />
-        </button>
+        {!preview && (
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded p-2 hover:bg-white/10">
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
+        )}
       </header>
+      {/* Phase C-3: the song (its page), or "Original sound" on a video without one. */}
+      {(song || status.type === "video") && (
+        <div className="px-3 pb-2">
+          <SongLabel song={song} linked={!preview} />
+        </div>
+      )}
 
       <div className="relative flex min-h-0 flex-1 items-center justify-center">
         <div
@@ -216,7 +266,10 @@ export function StatusViewer({ groups, startGroup, startIndex, onClose }: Status
           onPointerLeave={() => setHeld(false)}
         >
           {status.type === "text" && (
-            <div className="flex h-full w-full items-center justify-center p-8 text-center text-2xl font-medium" style={{ backgroundColor: status.backgroundColor ?? undefined }}>
+            <div
+              className="flex h-full w-full items-center justify-center p-8 text-center text-2xl font-medium"
+              style={{ backgroundColor: status.backgroundColor ?? undefined }}
+            >
               <p className="whitespace-pre-wrap break-words">{status.text}</p>
             </div>
           )}
@@ -226,12 +279,12 @@ export function StatusViewer({ groups, startGroup, startIndex, onClose }: Status
           )}
           {status.type === "video" && status.media && (
             <video
-              ref={videoRef}
+              ref={setVideoRef}
               key={status.statusId}
               src={status.media.url}
               autoPlay
               playsInline
-              muted={muted}
+              muted={muted || (song !== null && song.originalVolume === 0)}
               data-testid="status-video"
               className="max-h-full max-w-full"
               onLoadedMetadata={(e) => Number.isFinite(e.currentTarget.duration) && setVideoMs(e.currentTarget.duration * 1000)}
@@ -271,7 +324,8 @@ export function StatusViewer({ groups, startGroup, startIndex, onClose }: Status
           {notice}
         </p>
       )}
-      {!group.isMine && group.canReply && (
+      {previewActions && <div className="flex items-center justify-between gap-2 p-3">{previewActions}</div>}
+      {!preview && !group.isMine && group.canReply && (
         <form onSubmit={handleReply} className="flex items-center gap-2 p-3">
           <input
             value={reply}

@@ -360,7 +360,9 @@ export type AppNotificationType =
   | "community_mention"
   | "community_join_request"
   | "community_join_approved"
-  | "community_report";
+  | "community_report"
+  | "beryva_wallet_linked"
+  | "beryva_wallet_unlinked";
 
 export interface AppNotification {
   notificationId: string;
@@ -375,6 +377,8 @@ export interface AppNotification {
   callType?: "voice" | "video" | null;
   /** Phase C-2 — community_* only. */
   community?: { communityId: string; slug: string; name: string } | null;
+  /** Phase I-3: beryva_wallet_* only: the wallet's short address. */
+  detail?: string | null;
   href: string | null;
 }
 
@@ -509,6 +513,8 @@ export interface StatusItem {
   media: { url: string; width: number | null; height: number | null; durationSeconds: number | null } | null;
   createdAt: string;
   expiresAt: string;
+  /** Phase C-3: the song and how it plays, or null for the original sound. Optional so older payloads still fit. */
+  song?: PostSong | null;
   audience?: StatusAudience;
   viewCount?: number;
   viewed?: boolean;
@@ -569,6 +575,8 @@ export interface VideoPost {
   likedByMe: boolean;
   isMine: boolean;
   followingChannel: boolean;
+  /** Phase C-3: the song and how it plays, or null for "Original sound". */
+  song?: PostSong | null;
 }
 
 export interface VideoPage {
@@ -699,4 +707,31 @@ export interface CommunityReportItem {
   reasons: { reason: string; count: number }[];
   details: string[];
   lastReportedAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Phase C-3: songs (mirrors server/services/song.service.ts)
+// ---------------------------------------------------------------------------
+
+export interface SongItem {
+  songId: string;
+  title: string;
+  artist: string;
+  coverUrl: string | null;
+  audioUrl: string;
+  durationSeconds: number;
+  useCount: number;
+}
+
+/** A song on a post or status: the song, the part that plays, and the volumes (0 to 1). */
+export interface PostSong extends SongItem {
+  startSeconds: number;
+  clipSeconds: number;
+  songVolume: number;
+  originalVolume: number;
+}
+
+export interface SongPage {
+  items: SongItem[];
+  nextCursor: string | null;
 }

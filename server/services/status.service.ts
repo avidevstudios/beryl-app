@@ -23,6 +23,9 @@ import {
 } from "@/lib/status-config";
 import type { MediaRejectionReason, UploadedAssetRef } from "@/types/media";
 import type { RelationshipState } from "@/types/relationship";
+import { checkSongChoice, countSongUse, songsForChoices, type PostSongView } from "@/server/services/song.service";
+import type { ISongChoice } from "@/models/Song";
+import type { SongChoice } from "@/lib/song-config";
 
 /**
  * Phase 13a — status updates (text, photo, video) that disappear 24 h after
@@ -60,7 +63,7 @@ function liveFilter(now = new Date()) {
 
 type LeanStatus = Pick<
   IStatus,
-  "_id" | "authorId" | "type" | "text" | "media" | "backgroundColor" | "privacy" | "customAudienceIds" | "viewCount" | "expiresAt" | "createdAt"
+  "_id" | "authorId" | "type" | "text" | "media" | "backgroundColor" | "privacy" | "customAudienceIds" | "viewCount" | "song" | "expiresAt" | "createdAt"
 >;
 
 // ---------------------------------------------------------------------------
@@ -75,6 +78,8 @@ export interface StatusItemView {
   media: { url: string; width: number | null; height: number | null; durationSeconds: number | null } | null;
   createdAt: string;
   expiresAt: string;
+  /** Phase C-3: the song and how it plays, or null for the original sound. */
+  song: PostSongView | null;
   /** Viewer's own statuses only. */
   audience?: StatusAudience;
   viewCount?: number;
@@ -107,7 +112,7 @@ export interface StatusFeed {
   viewed: StatusGroupView[];
 }
 
-function toItem(status: LeanStatus): StatusItemView {
+function toItem(status: LeanStatus, song: PostSongView | null = null): StatusItemView {
   return {
     statusId: status._id.toString(),
     type: status.type,
@@ -123,6 +128,7 @@ function toItem(status: LeanStatus): StatusItemView {
       : null,
     createdAt: status.createdAt.toISOString(),
     expiresAt: status.expiresAt.toISOString(),
+    song,
   };
 }
 
@@ -140,13 +146,18 @@ export interface CreateStatusInput {
   audience?: StatusAudience;
   /** "custom": the selected friends. */
   audienceIds?: string[];
+  /** Phase C-3: photo and video statuses only. */
+  song?: SongChoice;
 }
 
 export type CreateStatusResult =
   | { ok: true; status: StatusItemView }
   | { ok: false; reason: "rate_limited"; resetAt: Date }
   | { ok: false; reason: "invalid_attachment"; attachmentReason: MediaRejectionReason }
-  | { ok: false; reason: "limit_reached" | "empty_text" | "invalid_background" | "missing_media" | "empty_audience" };
+  | {
+      ok: false;
+      reason: "limit_reached" | "empty_text" | "invalid_background" | "missing_media" | "empty_audience" | "song_not_allowed" | "song_unavailable" | "invalid_song_clip";
+    };
 
 /**
  * The user's existing "who can see my status" setting is the default:
@@ -166,6 +177,15 @@ export async function createStatus(authorId: string | Types.ObjectId, input: Cre
 
   if ((await Status.countDocuments({ authorId: author, ...liveFilter() })) >= MAX_ACTIVE_STATUSES) {
     return { ok: false, reason: "limit_reached" };
+  }
+
+  // Phase C-3: a song on a photo or video status.
+  let song: ISongChoice | undefined;
+  if (input.song) {
+    if (input.type === "text") return { ok: false, reason: "song_not_allowed" };
+    const checked = await checkSongChoice(input.song);
+    if (!checked.ok) return { ok: false, reason: checked.reason };
+    song = checked.choice;
   }
 
   const text = input.text?.trim() || undefined;
@@ -217,10 +237,13 @@ export async function createStatus(authorId: string | Types.ObjectId, input: Cre
     ...(backgroundColor ? { backgroundColor } : {}),
     privacy: audience,
     ...(customAudienceIds ? { customAudienceIds } : {}),
+    ...(song ? { song } : {}),
     expiresAt: new Date(now.getTime() + STATUS_LIFETIME_HOURS * 60 * 60 * 1000),
   });
+  await countSongUse(song?.songId, 1);
   const lean = created.toObject() as unknown as LeanStatus;
-  return { ok: true, status: { ...toItem(lean), audience, viewCount: 0 } };
+  const [songView] = await songsForChoices([lean.song]);
+  return { ok: true, status: { ...toItem(lean, songView ?? null), audience, viewCount: 0 } };
 }
 
 /** The author can delete a status at any time; its views go with it and its media is removed from Cloudinary. */
@@ -234,6 +257,7 @@ export async function deleteStatus(statusId: string, userId: string | Types.Obje
   const deleted = await Status.findOneAndDelete({ _id: owned._id }).lean<LeanStatus>();
   if (!deleted) return { ok: false, reason: "not_found" };
   await StatusView.deleteMany({ statusId: deleted._id });
+  await countSongUse(deleted.song?.songId, -1);
   if (deleted.media) destroyResource(deleted.media.publicId, deleted.media.resourceType).catch(() => {});
   return { ok: true };
 }
@@ -286,6 +310,9 @@ export async function getStatusFeed(userId: string | Types.ObjectId): Promise<St
       .lean(),
   ]);
   const seenIds = new Set(seen.map((v) => v.statusId.toString()));
+  // Phase C-3: songs for every status shown, in one lookup.
+  const songList = await songsForChoices([...visible, ...mine].map((s) => s.song));
+  const songOf = new Map([...visible, ...mine].map((s, i) => [s._id.toString(), songList[i] ?? null]));
   const authorById = new Map(authors.map((a) => [a._id.toString(), a]));
 
   const groups = new Map<string, StatusGroupView>();
@@ -305,7 +332,7 @@ export async function getStatusFeed(userId: string | Types.ObjectId): Promise<St
       groups.set(key, group);
     }
     const viewed = seenIds.has(status._id.toString());
-    group.statuses.push({ ...toItem(status), viewed });
+    group.statuses.push({ ...toItem(status, songOf.get(status._id.toString()) ?? null), viewed });
     group.latestAt = status.createdAt.toISOString();
     if (!viewed) group.allViewed = false;
   }
@@ -313,7 +340,7 @@ export async function getStatusFeed(userId: string | Types.ObjectId): Promise<St
   const byLatest = (a: StatusGroupView, b: StatusGroupView) => (a.latestAt < b.latestAt ? 1 : a.latestAt > b.latestAt ? -1 : 0);
   const all = [...groups.values()];
   return {
-    mine: mine.map((s) => ({ ...toItem(s), audience: s.privacy, viewCount: s.viewCount })),
+    mine: mine.map((s) => ({ ...toItem(s, songOf.get(s._id.toString()) ?? null), audience: s.privacy, viewCount: s.viewCount })),
     recent: all.filter((g) => !g.allViewed).sort(byLatest),
     viewed: all.filter((g) => g.allViewed).sort(byLatest),
   };

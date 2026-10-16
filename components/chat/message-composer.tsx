@@ -1,13 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Send, Paperclip, X, FileText, Film, Music, Reply, Pencil, Check } from "lucide-react";
+import { Send, Plus, X, FileText, Film, Music, Reply, Pencil, Check, Image as ImageIcon, File as FileIcon, Mic } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
+import { Menu } from "@/components/ui/menu";
 import { Spinner } from "@/components/ui/spinner";
+import { VoiceRecorderBar } from "@/components/chat/voice-recorder-bar";
 import { useTypingIndicator } from "@/hooks/use-typing-indicator";
 import { useMediaUpload } from "@/hooks/use-media-upload";
+import { useVoiceRecorder } from "@/hooks/use-voice-recorder";
 import { ALLOWED_MIME_TYPES, type MediaKind } from "@/lib/media-config";
+import { uploadMedia } from "@/lib/media-upload";
+import { cn } from "@/lib/utils";
 import type { UploadedAssetRef } from "@/types/media";
 
 interface MessageComposerProps {
@@ -28,7 +34,26 @@ interface MessageComposerProps {
   onCancelEdit?: () => void;
 }
 
-const ACCEPT = Object.keys(ALLOWED_MIME_TYPES).join(",");
+const ALL_TYPES = Object.keys(ALLOWED_MIME_TYPES);
+const MEDIA_TYPES = ALL_TYPES.filter((t) => ALLOWED_MIME_TYPES[t]!.kind === "image" || ALLOWED_MIME_TYPES[t]!.kind === "video");
+const DRAFT_PREFIX = "beryl-draft:";
+
+function readDraft(key: string): string {
+  try {
+    return window.localStorage.getItem(DRAFT_PREFIX + key) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function writeDraft(key: string, text: string) {
+  try {
+    if (text.trim()) window.localStorage.setItem(DRAFT_PREFIX + key, text);
+    else window.localStorage.removeItem(DRAFT_PREFIX + key);
+  } catch {
+    // storage blocked: drafts just don't survive a reload
+  }
+}
 
 function KindIcon({ kind }: { kind: MediaKind }) {
   if (kind === "video") return <Film className="h-5 w-5 text-text-muted" aria-hidden="true" />;
@@ -36,6 +61,11 @@ function KindIcon({ kind }: { kind: MediaKind }) {
   return <FileText className="h-5 w-5 text-text-muted" aria-hidden="true" />;
 }
 
+/**
+ * The chat composer (1:1 and groups). Phase C-3: a "+" menu (Media or
+ * File) that turns into an "x" while open, a microphone for voice notes
+ * next to Send, and the unsent text kept per chat as a draft.
+ */
 export function MessageComposer({
   chatId,
   onSend,
@@ -49,13 +79,19 @@ export function MessageComposer({
   onSubmitEdit,
   onCancelEdit,
 }: MessageComposerProps) {
-  const [value, setValue] = useState("");
+  const draftKey = uploadContext?.targetId ?? chatId;
+  const [value, setValue] = useState(() => (typeof window === "undefined" ? "" : readDraft(draftKey)));
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  // Entering edit mode loads the message's text; leaving it clears the input.
+  // Entering edit mode loads the message's text; leaving it brings the draft back.
   const editingKey = editing?.key ?? null;
+  const firstRun = useRef(true);
   useEffect(() => {
-    setValue(editingKey ? editing?.text ?? "" : "");
+    if (firstRun.current) {
+      firstRun.current = false;
+      if (!editingKey) return;
+    }
+    setValue(editingKey ? (editing?.text ?? "") : readDraft(draftKey));
     if (editingKey) inputRef.current?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editingKey]);
@@ -70,6 +106,12 @@ export function MessageComposer({
     uploadContext?.targetId ?? chatId
   );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [accept, setAccept] = useState(ALL_TYPES.join(","));
+
+  // Phase C-3: voice notes.
+  const recorder = useVoiceRecorder();
+  const [voiceUpload, setVoiceUpload] = useState<{ progress: number | null; error: string | null }>({ progress: null, error: null });
+  const recording = recorder.phase !== "idle";
 
   const previewFile = upload.status === "uploading" || upload.status === "ready" ? upload.file : null;
   const previewKind = upload.status === "uploading" || upload.status === "ready" ? upload.kind : null;
@@ -102,7 +144,33 @@ export function MessageComposer({
       onSend(trimmed);
     }
     setValue("");
+    writeDraft(draftKey, "");
     stopTyping();
+  };
+
+  const pickFile = (kind: "media" | "file") => {
+    setAccept(kind === "media" ? MEDIA_TYPES.join(",") : ALL_TYPES.join(","));
+    // The input's accept list must be set before it opens.
+    window.setTimeout(() => fileInputRef.current?.click(), 0);
+  };
+
+  const sendVoiceNote = async () => {
+    const note = recorder.note;
+    if (!note || !uploadContext) return;
+    setVoiceUpload({ progress: 0, error: null });
+    try {
+      const asset = await uploadMedia({
+        purpose: uploadContext.purpose,
+        targetId: uploadContext.targetId,
+        file: note.file,
+        onProgress: (progress) => setVoiceUpload({ progress, error: null }),
+      });
+      onSend("", [{ ...asset, voiceNote: true, waveform: note.waveform }]);
+      setVoiceUpload({ progress: null, error: null });
+      recorder.discard();
+    } catch (err) {
+      setVoiceUpload({ progress: null, error: err instanceof Error ? err.message : "Couldn't send the voice note. Try again." });
+    }
   };
 
   if (disabled) {
@@ -115,7 +183,7 @@ export function MessageComposer({
 
   return (
     <div className="border-t border-border">
-      {(editing || replyingTo) && (
+      {(editing || replyingTo) && !recording && (
         <div className="flex items-center gap-3 px-3 pt-3">
           {editing ? <Pencil className="h-4 w-4 shrink-0 text-primary" aria-hidden /> : <Reply className="h-4 w-4 shrink-0 text-primary" aria-hidden />}
           <div className="min-w-0 flex-1 border-l-4 border-primary pl-2 text-sm">
@@ -134,7 +202,7 @@ export function MessageComposer({
         </div>
       )}
 
-      {!editing && upload.status !== "idle" && (
+      {!editing && !recording && upload.status !== "idle" && (
         <div className="flex items-center gap-3 px-3 pt-3" aria-live="polite">
           {previewUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- local blob: preview, not a remote image
@@ -165,53 +233,76 @@ export function MessageComposer({
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="flex items-center gap-2 p-3">
-        {uploadContext && !editing && (
-          <>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept={ACCEPT}
-              className="hidden"
-              data-testid="attachment-input"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (file) void startUpload(file);
-              }}
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isUploading}
-              aria-label="Attach file"
-            >
-              <Paperclip className="h-4 w-4" aria-hidden="true" />
-            </Button>
-          </>
-        )}
-        <Input
-          ref={inputRef}
-          value={value}
-          onChange={(e) => {
-            setValue(e.target.value);
-            if (e.target.value.length > 0 && !editing) notifyTyping();
-          }}
-          onKeyDown={(e) => {
-            if (e.key !== "Escape") return;
-            if (editing) onCancelEdit?.();
-            else if (replyingTo) onCancelReply?.();
-          }}
-          placeholder={editing ? "Edit message…" : readyAsset ? "Add a caption…" : "Type a message…"}
-          aria-label="Type a message"
-          autoComplete="off"
-        />
-        <Button type="submit" size="icon" disabled={!canSubmit} aria-label={editing ? "Save edit" : "Send message"}>
-          {editing ? <Check className="h-4 w-4" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}
-        </Button>
-      </form>
+      {recording ? (
+        <VoiceRecorderBar recorder={recorder} uploadProgress={voiceUpload.progress} uploadError={voiceUpload.error} onSend={() => void sendVoiceNote()} />
+      ) : (
+        <form onSubmit={handleSubmit} className="flex items-center gap-2 p-3">
+          {uploadContext && !editing && (
+            <>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept={accept}
+                className="hidden"
+                data-testid="attachment-input"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file) void startUpload(file);
+                }}
+              />
+              <Menu
+                label="Add to message"
+                side="top"
+                align="start"
+                entries={[
+                  { label: "Media", icon: <ImageIcon className="h-5 w-5" aria-hidden="true" />, onSelect: () => pickFile("media") },
+                  { label: "File", icon: <FileIcon className="h-5 w-5" aria-hidden="true" />, onSelect: () => pickFile("file") },
+                ]}
+                trigger={(props) => (
+                  <button
+                    {...props}
+                    type="button"
+                    disabled={isUploading}
+                    aria-label={props["aria-expanded"] ? "Close attachment menu" : "Add attachment"}
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-text hover:bg-surface-raised disabled:opacity-50"
+                  >
+                    <Plus
+                      className={cn("h-6 w-6 transition-transform duration-base ease-out motion-reduce:transition-none", props["aria-expanded"] && "rotate-45")}
+                      aria-hidden="true"
+                      data-testid="plus-icon"
+                    />
+                  </button>
+                )}
+              />
+            </>
+          )}
+          <Input
+            ref={inputRef}
+            value={value}
+            onChange={(e) => {
+              setValue(e.target.value);
+              if (!editing) writeDraft(draftKey, e.target.value);
+              if (e.target.value.length > 0 && !editing) notifyTyping();
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== "Escape") return;
+              if (editing) onCancelEdit?.();
+              else if (replyingTo) onCancelReply?.();
+            }}
+            placeholder={editing ? "Edit message…" : readyAsset ? "Add a caption…" : "Type a message…"}
+            aria-label="Type a message"
+            autoComplete="off"
+            className="rounded-full"
+          />
+          {uploadContext && !editing && !readyAsset && (
+            <IconButton label="Record a voice note" icon={<Mic className="h-5 w-5" aria-hidden="true" />} onClick={() => void recorder.start()} disabled={isUploading} />
+          )}
+          <Button type="submit" size="icon" disabled={!canSubmit} aria-label={editing ? "Save edit" : "Send message"} className="rounded-full">
+            {editing ? <Check className="h-4 w-4" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}
+          </Button>
+        </form>
+      )}
     </div>
   );
 }

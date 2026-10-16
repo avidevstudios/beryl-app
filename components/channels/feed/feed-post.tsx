@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import { formatCompactCount, VIEW_AFTER_SECONDS } from "@/lib/channel-config";
 import { classifyGesture, DOUBLE_TAP_MS } from "@/components/channels/feed/gestures";
 import { effectiveMuted, feedSound, useFeedSound } from "@/components/channels/feed/feed-sound";
+import { SongLabel } from "@/components/songs/song-label";
+import { useSongPlayback } from "@/hooks/use-song-playback";
 import type { VideoPost } from "@/types/api";
 
 export interface FeedPostState {
@@ -35,7 +37,12 @@ interface FeedPostProps {
   onOpenChannel: () => void;
   /** Called once the post has been on screen for VIEW_AFTER_SECONDS. */
   onViewed: () => void;
+  /** Phase C-3: the composer's preview: no action rail, links and view counting. */
+  preview?: boolean;
 }
+
+/** Phase C-3: photo posts with a song move to the next photo every few seconds. */
+export const PHOTO_SLIDE_MS = 3000;
 
 /**
  * Phase C-1: one full-screen post in the Channels feed (TikTok style).
@@ -44,10 +51,19 @@ interface FeedPostProps {
  * with sound unless the person muted, or the browser refused sound, in which
  * case it plays muted with "Tap for sound".
  */
-export function FeedPost({ post, state, active, preload, onLike, onFollow, onComments, onShare, onMore, onOpenChannel, onViewed }: FeedPostProps) {
+export function FeedPost({ post, state, active, preload, onLike, onFollow, onComments, onShare, onMore, onOpenChannel, onViewed, preview = false }: FeedPostProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null);
+  const setVideoRef = useCallback((el: HTMLVideoElement | null) => {
+    videoRef.current = el;
+    setVideoEl(el);
+  }, []);
   const sound = useFeedSound();
   const muted = effectiveMuted(sound);
+  const song = post.song ?? null;
+  // "Mute original sound": the video plays silent under its song.
+  const videoMuted = muted || (song !== null && song.originalVolume === 0);
+  const hasSound = post.kind === "video" || song !== null;
   const [paused, setPaused] = useState(false);
   const [progress, setProgress] = useState(0);
   const [photoIndex, setPhotoIndex] = useState(0);
@@ -68,6 +84,22 @@ export function FeedPost({ post, state, active, preload, onLike, onFollow, onCom
     }
   }, [active]);
 
+  // Phase C-3: the song plays with the post, in step with the video (no re-encoding).
+  useSongPlayback({
+    song,
+    media: videoEl,
+    playing: active && !paused,
+    muted,
+    onBlocked: feedSound.markBlocked,
+  });
+
+  // Photo posts with a song play as a slideshow, round and round.
+  useEffect(() => {
+    if (!song || post.kind !== "photos" || photos.length < 2 || !active || paused) return;
+    const timer = window.setInterval(() => setPhotoIndex((i) => (i + 1) % photos.length), PHOTO_SLIDE_MS);
+    return () => window.clearInterval(timer);
+  }, [song, post.kind, photos.length, active, paused]);
+
   // Only the visible video plays.
   useEffect(() => {
     const video = videoRef.current;
@@ -83,7 +115,7 @@ export function FeedPost({ post, state, active, preload, onLike, onFollow, onCom
       }
       return;
     }
-    video.muted = muted;
+    video.muted = videoMuted;
     let attempt: Promise<void> | undefined;
     try {
       attempt = video.play();
@@ -98,18 +130,21 @@ export function FeedPost({ post, state, active, preload, onLike, onFollow, onCom
         video.play()?.catch?.(() => {});
       }
     });
-  }, [active, paused, muted]);
+  }, [active, paused, videoMuted]);
 
   // A view counts after VIEW_AFTER_SECONDS on screen.
   useEffect(() => {
-    if (!active || post.isMine) return;
+    if (!active || post.isMine || preview) return;
     const timer = window.setTimeout(onViewed, VIEW_AFTER_SECONDS * 1000);
     return () => window.clearTimeout(timer);
-  }, [active, post.isMine, onViewed]);
+  }, [active, post.isMine, preview, onViewed]);
 
-  useEffect(() => () => {
-    if (tapTimer.current) window.clearTimeout(tapTimer.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (tapTimer.current) window.clearTimeout(tapTimer.current);
+    },
+    []
+  );
 
   const like = useCallback(
     (x: number, y: number) => {
@@ -163,7 +198,7 @@ export function FeedPost({ post, state, active, preload, onLike, onFollow, onCom
     if (tapTimer.current) window.clearTimeout(tapTimer.current);
     tapTimer.current = window.setTimeout(() => {
       tapTimer.current = null;
-      if (isVideo) togglePlay();
+      if (hasSound) togglePlay();
     }, DOUBLE_TAP_MS);
   };
 
@@ -181,12 +216,12 @@ export function FeedPost({ post, state, active, preload, onLike, onFollow, onCom
       >
         {isVideo ? (
           <video
-            ref={videoRef}
+            ref={setVideoRef}
             src={post.url}
             poster={post.posterUrl}
             loop
             playsInline
-            muted={muted}
+            muted={videoMuted}
             preload={active || preload ? "auto" : "metadata"}
             className="h-full w-full object-contain"
             data-testid="feed-video"
@@ -213,7 +248,7 @@ export function FeedPost({ post, state, active, preload, onLike, onFollow, onCom
         )}
 
         {/* Paused: a play mark in the middle (decorative; the media itself is the control). */}
-        {isVideo && paused && (
+        {hasSound && paused && (
           <span className="pointer-events-none absolute inset-0 flex items-center justify-center" aria-hidden="true">
             <span className="flex h-16 w-16 items-center justify-center rounded-full bg-black/40">
               <Play className="h-8 w-8 fill-white text-white" />
@@ -274,7 +309,7 @@ export function FeedPost({ post, state, active, preload, onLike, onFollow, onCom
       )}
 
       {/* Sound: the browser refused sound, so offer it clearly; otherwise a small mute toggle. */}
-      {isVideo && sound.blocked && !sound.muted ? (
+      {hasSound && sound.blocked && !sound.muted ? (
         <button
           type="button"
           onClick={() => feedSound.setMuted(false)}
@@ -283,7 +318,7 @@ export function FeedPost({ post, state, active, preload, onLike, onFollow, onCom
           <VolumeX className="h-5 w-5" aria-hidden="true" /> Tap for sound
         </button>
       ) : (
-        isVideo && (
+        hasSound && (
           <button
             type="button"
             onClick={() => feedSound.setMuted(!sound.muted)}
@@ -297,7 +332,11 @@ export function FeedPost({ post, state, active, preload, onLike, onFollow, onCom
 
       {/* Bottom left: @username and caption. Sits above the phone tab bar. */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent pb-[calc(100px+env(safe-area-inset-bottom))] pl-4 pr-20 pt-16 text-white sm:rounded-b-xl sm:pb-6 sm:pr-4">
-        <Link href={`/channel/${post.channel.username}`} className="pointer-events-auto inline-flex items-center gap-1.5 font-medium">
+        <Link
+          href={`/channel/${post.channel.username}`}
+          tabIndex={preview ? -1 : undefined}
+          className={cn("inline-flex items-center gap-1.5 font-medium", preview ? "pointer-events-none" : "pointer-events-auto")}
+        >
           @{post.channel.username}
           {!isVideo && (
             <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 text-xs font-normal">
@@ -315,49 +354,57 @@ export function FeedPost({ post, state, active, preload, onLike, onFollow, onCom
             )}
           </div>
         )}
+        {/* Phase C-3: the song (its page) or "Original sound". Photo posts without a song have no sound to name. */}
+        {(isVideo || song) && (
+          <div className="mt-2">
+            <SongLabel song={song} linked={!preview} />
+          </div>
+        )}
       </div>
 
       {/* The action rail: on the post on phones, beside it on wider screens. */}
-      <div className="absolute bottom-[calc(108px+env(safe-area-inset-bottom))] right-2 flex flex-col items-center gap-3 text-white sm:bottom-4 sm:left-full sm:right-auto sm:ml-4">
-        <div className="relative mb-2">
-          <Link href={`/channel/${post.channel.username}`} aria-label={`${name}'s channel`} className="block rounded-full ring-2 ring-white">
-            <Avatar src={post.channel.avatarUrl} name={name} size="lg" />
-          </Link>
-          {!post.isMine && !state.following && (
-            <button
-              type="button"
-              onClick={onFollow}
-              aria-label={`Follow ${name}`}
-              className="tap-target absolute -bottom-2.5 left-1/2 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full bg-accent text-on-accent"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-            </button>
-          )}
+      {!preview && (
+        <div className="absolute bottom-[calc(108px+env(safe-area-inset-bottom))] right-2 flex flex-col items-center gap-3 text-white sm:bottom-4 sm:left-full sm:right-auto sm:ml-4">
+          <div className="relative mb-2">
+            <Link href={`/channel/${post.channel.username}`} aria-label={`${name}'s channel`} className="block rounded-full ring-2 ring-white">
+              <Avatar src={post.channel.avatarUrl} name={name} size="lg" />
+            </Link>
+            {!post.isMine && !state.following && (
+              <button
+                type="button"
+                onClick={onFollow}
+                aria-label={`Follow ${name}`}
+                className="tap-target absolute -bottom-2.5 left-1/2 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full bg-accent text-on-accent"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          <RailButton
+            label={state.liked ? `Unlike, ${state.likeCount} likes` : `Like, ${state.likeCount} likes`}
+            pressed={state.liked}
+            count={state.likeCount}
+            onClick={() => onLike(!state.liked)}
+            icon={<Heart className={cn("h-7 w-7", state.liked && "fill-accent text-accent")} aria-hidden="true" />}
+          />
+          <RailButton
+            label={`Comments, ${state.commentCount}`}
+            count={state.commentCount}
+            onClick={onComments}
+            icon={<MessageCircle className="h-7 w-7" aria-hidden="true" />}
+          />
+          <RailButton label={`Share, ${state.shareCount} shares`} count={state.shareCount} onClick={onShare} icon={<Share2 className="h-7 w-7" aria-hidden="true" />} />
+          <button
+            type="button"
+            aria-label="More options"
+            aria-haspopup="dialog"
+            onClick={onMore}
+            className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10"
+          >
+            <MoreHorizontal className="h-7 w-7" aria-hidden="true" />
+          </button>
         </div>
-        <RailButton
-          label={state.liked ? `Unlike, ${state.likeCount} likes` : `Like, ${state.likeCount} likes`}
-          pressed={state.liked}
-          count={state.likeCount}
-          onClick={() => onLike(!state.liked)}
-          icon={<Heart className={cn("h-7 w-7", state.liked && "fill-accent text-accent")} aria-hidden="true" />}
-        />
-        <RailButton
-          label={`Comments, ${state.commentCount}`}
-          count={state.commentCount}
-          onClick={onComments}
-          icon={<MessageCircle className="h-7 w-7" aria-hidden="true" />}
-        />
-        <RailButton label={`Share, ${state.shareCount} shares`} count={state.shareCount} onClick={onShare} icon={<Share2 className="h-7 w-7" aria-hidden="true" />} />
-        <button
-          type="button"
-          aria-label="More options"
-          aria-haspopup="dialog"
-          onClick={onMore}
-          className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10"
-        >
-          <MoreHorizontal className="h-7 w-7" aria-hidden="true" />
-        </button>
-      </div>
+      )}
     </article>
   );
 }

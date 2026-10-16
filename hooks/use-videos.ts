@@ -2,6 +2,7 @@
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
+import type { SongChoice } from "@/lib/song-config";
 import type { UploadedAssetRef } from "@/types/media";
 import type { VideoCommentItem, VideoCommentPage, VideoPage, VideoPost } from "@/types/api";
 
@@ -51,7 +52,7 @@ export function usePostVideo() {
   const invalidate = useInvalidateVideos();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { media?: UploadedAssetRef; photos?: UploadedAssetRef[]; caption?: string }) =>
+    mutationFn: (input: { media?: UploadedAssetRef; photos?: UploadedAssetRef[]; caption?: string; song?: SongChoice }) =>
       api.post<{ video: VideoPost }>("/api/videos", input),
     onSuccess: () => {
       void invalidate();

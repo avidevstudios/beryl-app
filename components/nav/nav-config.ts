@@ -47,6 +47,7 @@ const FOCUSED_SCREENS: RegExp[] = [
   /^\/settings\/[^/]+/, // every settings sub-page
   /^\/channels\/c\/[^/]+\/(post|manage)/, // a community post, community moderator tools
   /^\/channels\/community\/new/, // creating a community
+  /^\/channels\/song\/[^/]+/, // a song's page (Phase C-3)
 ];
 
 export function isFocusedScreen(pathname: string): boolean {
@@ -59,6 +60,7 @@ export function isFocusedScreen(pathname: string): boolean {
  */
 export function isImmersiveScreen(pathname: string): boolean {
   // Phase C-2: the Community tab and community pages are ordinary pages.
-  if (pathname.startsWith("/channels/community") || pathname.startsWith("/channels/c/")) return false;
+  // Phase C-3: so is a song's page.
+  if (pathname.startsWith("/channels/community") || pathname.startsWith("/channels/c/") || pathname.startsWith("/channels/song/")) return false;
   return pathname === "/channels" || pathname.startsWith("/channels/");
 }

@@ -88,6 +88,8 @@ export function toAttachmentView(attachment: IAttachment): AttachmentView {
     durationSeconds: attachment.durationSeconds ?? null,
     sizeBytes: attachment.sizeBytes ?? null,
     fileName: attachment.fileName ?? null,
+    // Phase C-3: only voice notes carry these, so other attachments look exactly as before.
+    ...(attachment.voiceNote ? { voiceNote: true, waveform: attachment.waveform?.length ? attachment.waveform : null } : {}),
   };
 }
 

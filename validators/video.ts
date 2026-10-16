@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { uploadedAssetRefSchema } from "@/validators/media";
+import { songChoiceSchema } from "@/validators/song";
 import { MAX_PHOTOS_PER_POST, MAX_REPORT_DETAILS_LENGTH, MAX_VIDEO_CAPTION_LENGTH, MAX_VIDEO_COMMENT_LENGTH, REPORT_REASONS } from "@/lib/channel-config";
 
 // Phase 13b — channel videos.
@@ -18,6 +19,8 @@ export const postVideoSchema = z
       .max(MAX_PHOTOS_PER_POST, `A post can have up to ${MAX_PHOTOS_PER_POST} photos.`)
       .optional(),
     caption: captionSchema,
+    /** Phase C-3: a song from the library, mixed in at playback. */
+    song: songChoiceSchema.optional(),
   })
   .refine((body) => (body.media ? 1 : 0) + (body.photos ? 1 : 0) === 1, { message: "Add a video or photos." });
 

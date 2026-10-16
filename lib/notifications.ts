@@ -44,6 +44,17 @@ export function describeNotification(n: AppNotification): { actorName: string; a
       return { actorName, action: `approved your request to join ${n.community?.name ?? "a community"}` };
     case "community_report":
       return { actorName: "A post", action: `in ${n.community?.name ?? "your community"} was reported. Review it` };
+    // Phase I-3: security alerts. "Security" stands in for a person's name.
+    case "beryva_wallet_linked":
+      return {
+        actorName: "Security",
+        action: `A wallet${n.detail ? ` (${n.detail})` : ""} was linked to your Beryl account. If this wasn't you, unlink it in Wallet and log out your other devices.`,
+      };
+    case "beryva_wallet_unlinked":
+      return {
+        actorName: "Security",
+        action: `A wallet${n.detail ? ` (${n.detail})` : ""} was unlinked from your Beryl account. If this wasn't you, log out your other devices in Settings.`,
+      };
     case "message_reaction":
       return {
         actorName,

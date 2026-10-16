@@ -93,3 +93,10 @@ The order above was changed by the owner on 2026-10-15: C-1 and C-2 come before 
 - C-1 is done (commit `a232199`).
 - C-2 is built: the Community tab in Channels, on Beryl's sign-in, database layer, rate limiter, uploads and notifications. Nothing was copied from Beryva; its notes were read for ideas only (for example, a community you can't see answers "not found" instead of revealing it exists). How it works: `docs/communities.md`.
 - Next: **I-3**, the Beryva web3 core and wallet linking.
+
+### I-3: web3 core and wallet linking (2026-10-16)
+
+- Built: Sepolia-only chain config, the test USDC token, address and amount helpers (reviewed from Beryva's `packages/web3`, with their tests), server-side balance reads through a server-only RPC URL, the "Open your Beryva wallet" step, and linking outside wallets with Sign-In with Ethereum (EIP-4361, including smart-contract wallets). How it works: `docs/beryva.md`.
+- **The Beryva lock arrives in I-4.** The separate wallet PIN or passkey (section 3) comes with the in-app wallet in phase I-4, because that's the first time Beryl holds anything that can move money (the encrypted in-app wallet key).
+- **Linked outside wallets can't be moved by Beryl.** In I-3 Beryl only stores a linked wallet's public address. Every action on it needs the owner's own wallet (MetaMask, a phone wallet) to sign, so a stolen Beryl session can see addresses and test balances but can't move anything. Linking and unlinking send an in-app and email security alert.
+- Switch: `BERYVA_ENABLED` (server-only) turns the money area on or off.

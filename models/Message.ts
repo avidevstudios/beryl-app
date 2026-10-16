@@ -10,6 +10,9 @@ export interface IAttachment {
   durationSeconds?: number;
   sizeBytes?: number;
   fileName?: string;
+  /** Phase C-3: a voice note recorded in the composer, with its levels for the bubble's waveform. */
+  voiceNote?: boolean;
+  waveform?: number[];
 }
 
 export interface IReaction {
@@ -72,6 +75,8 @@ const attachmentSchema = new Schema<IAttachment>(
     durationSeconds: Number,
     sizeBytes: Number,
     fileName: String,
+    voiceNote: Boolean,
+    waveform: { type: [Number], default: undefined },
   },
   { _id: false }
 );

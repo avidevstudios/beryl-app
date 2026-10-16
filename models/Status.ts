@@ -1,4 +1,5 @@
 import { Schema, model, models, Types, type Document, type Model } from "mongoose";
+import { songChoiceSchema, type ISongChoice } from "@/models/Song";
 
 /**
  * Phase 13a — who can see a status, chosen per status:
@@ -31,6 +32,8 @@ export interface IStatus extends Document {
   privacy: StatusAudience;
   customAudienceIds?: Types.ObjectId[];
   viewCount: number;
+  /** Phase C-3: photo and video statuses can have a song, mixed in at playback. */
+  song?: ISongChoice;
   /** 24 h after posting. Every read filters on this — the TTL index below only cleans up later. */
   expiresAt: Date;
   createdAt: Date;
@@ -59,6 +62,7 @@ const statusSchema = new Schema<IStatus>(
     privacy: { type: String, enum: ["friends", "followers", "custom"], default: "friends" },
     customAudienceIds: [{ type: Schema.Types.ObjectId, ref: "User" }],
     viewCount: { type: Number, default: 0 },
+    song: { type: songChoiceSchema },
     expiresAt: { type: Date, required: true },
   },
   { timestamps: { createdAt: true, updatedAt: false } }

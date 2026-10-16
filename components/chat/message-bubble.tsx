@@ -9,6 +9,7 @@ import { describeReply, summarizeReactions, type DeliveryState } from "@/lib/mes
 import type { MessageView } from "@/types/api";
 import type { AttachmentView } from "@/types/media";
 import { STATUS_KIND_LABELS } from "@/lib/status-config";
+import { VoiceNotePlayer } from "@/components/chat/voice-note-player";
 
 export type MessageStatus = "sent" | "pending" | "failed";
 
@@ -65,7 +66,12 @@ function AttachmentContent({ attachment, isMine }: { attachment: AttachmentView;
         </video>
       );
     case "audio":
-      return <audio src={attachment.url} controls preload="metadata" className="w-64 max-w-full" />;
+      // Phase C-3: voice notes get their own player (waveform, speed); other audio files keep the browser's.
+      return attachment.voiceNote ? (
+        <VoiceNotePlayer url={attachment.url} durationSeconds={attachment.durationSeconds} waveform={attachment.waveform ?? null} isMine={isMine} />
+      ) : (
+        <audio src={attachment.url} controls preload="metadata" className="w-64 max-w-full" />
+      );
     case "file":
       return (
         <a

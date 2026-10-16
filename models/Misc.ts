@@ -172,7 +172,10 @@ export type NotificationType =
   | "community_mention"
   | "community_join_request"
   | "community_join_approved"
-  | "community_report";
+  | "community_report"
+  // Phase I-3: security alerts about your own Beryva wallets.
+  | "beryva_wallet_linked"
+  | "beryva_wallet_unlinked";
 
 export interface INotification extends Document {
   _id: Types.ObjectId;
@@ -186,6 +189,8 @@ export interface INotification extends Document {
   chatId?: Types.ObjectId;
   /** Phase C-2. */
   communityId?: Types.ObjectId;
+  /** Phase I-3: beryva_wallet_*: the wallet's short address (0x1234…abcd). */
+  detail?: string;
   /** Phase 11 — the reaction emoji for message_reaction. */
   emoji?: string;
   /** Phase 11 — one row per (recipient, source): see notification.service.ts dedupeKey(). Unique, so concurrent creates upsert into one row. */
@@ -225,6 +230,9 @@ const notificationSchema = new Schema<INotification>(
         "community_join_request",
         "community_join_approved",
         "community_report",
+        // Phase I-3: Beryva security alerts.
+        "beryva_wallet_linked",
+        "beryva_wallet_unlinked",
       ],
       required: true,
     },
@@ -234,6 +242,7 @@ const notificationSchema = new Schema<INotification>(
     chatId: { type: Schema.Types.ObjectId, ref: "Chat" },
     communityId: { type: Schema.Types.ObjectId, ref: "Community" },
     emoji: { type: String },
+    detail: { type: String, maxlength: 64 },
     dedupeKey: { type: String },
     read: { type: Boolean, default: false },
   },

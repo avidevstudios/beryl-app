@@ -1,5 +1,6 @@
 "use client";
 
+import type { SongChoice } from "@/lib/song-config";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api-client";
 import type { StatusAudience, StatusFeed, StatusItem, StatusKind, StatusViewer } from "@/types/api";
@@ -33,6 +34,8 @@ export interface CreateStatusInput {
   media?: UploadedAssetRef;
   audience: StatusAudience;
   audienceIds?: string[];
+  /** Phase C-3: a song on a photo or video status. */
+  song?: SongChoice;
 }
 
 export function useCreateStatus() {
@@ -68,7 +71,6 @@ export function useStatusViewers(statusId: string | null) {
 
 export function useReplyToStatus() {
   return useMutation({
-    mutationFn: ({ statusId, text }: { statusId: string; text: string }) =>
-      api.post<{ chatId: string }>(`/api/status/${statusId}/reply`, { text }),
+    mutationFn: ({ statusId, text }: { statusId: string; text: string }) => api.post<{ chatId: string }>(`/api/status/${statusId}/reply`, { text }),
   });
 }

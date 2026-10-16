@@ -53,6 +53,16 @@ export const APP_NOTIFICATION_TYPES = [
 ] as const;
 export type AppNotificationType = (typeof APP_NOTIFICATION_TYPES)[number];
 
+/**
+ * Phase I-3: security alerts about the person's own account (a Beryva
+ * wallet linked or unlinked). Kept apart from APP_NOTIFICATION_TYPES on
+ * purpose: no other person is involved and there's no Settings switch for
+ * them, so they can't be turned off. Created by createSecurityNotification.
+ */
+export const SECURITY_NOTIFICATION_TYPES = ["beryva_wallet_linked", "beryva_wallet_unlinked"] as const;
+export type SecurityNotificationType = (typeof SECURITY_NOTIFICATION_TYPES)[number];
+const LISTED_NOTIFICATION_TYPES: readonly string[] = [...APP_NOTIFICATION_TYPES, ...SECURITY_NOTIFICATION_TYPES];
+
 export const NOTIFICATION_READ_RATE_LIMIT = { limit: 120, windowSeconds: 60 };
 export const NOTIFICATION_READ_ALL_RATE_LIMIT = { limit: 20, windowSeconds: 60 };
 
@@ -65,7 +75,7 @@ function toId(id: string | Types.ObjectId): Types.ObjectId {
 
 export interface NotificationView {
   notificationId: string;
-  type: AppNotificationType;
+  type: AppNotificationType | SecurityNotificationType;
   read: boolean;
   createdAt: string;
   actor: { userId: string; name: string; username: string; avatarUrl: string | null } | null;
@@ -76,6 +86,8 @@ export interface NotificationView {
   callType: "voice" | "video" | null;
   /** Phase C-2 — community_* types. */
   community: { communityId: string; slug: string; name: string } | null;
+  /** Phase I-3: beryva_wallet_*: the wallet's short address. */
+  detail: string | null;
   /** Where clicking it goes — null if the target no longer exists. */
   href: string | null;
 }
@@ -264,6 +276,33 @@ export async function createNotifications(
   });
 }
 
+/**
+ * Phase I-3: a security alert about the person's own account (a wallet
+ * linked or unlinked). Unlike every other notification there's no other
+ * person: it can't be blocked or switched off in Settings, and it's always
+ * unread and pushed live. Never throws.
+ */
+export async function createSecurityNotification(input: {
+  userId: string | Types.ObjectId;
+  type: SecurityNotificationType;
+  detail: string;
+}): Promise<void> {
+  await safely(`creating ${input.type}`, async () => {
+    await connectToDatabase();
+    const userId = toId(input.userId);
+    const row = await Notification.create({
+      userId,
+      actorId: userId,
+      type: input.type,
+      detail: input.detail.slice(0, 64),
+      dedupeKey: `${input.type}:${userId}:${new Types.ObjectId().toString()}`,
+      read: false,
+    });
+    const [view] = await toViews([row.toObject() as LeanNotification]);
+    if (view) await realtimeProvider.publishMany([{ channel: userTopic(userId), event: "notification:new", payload: { ...view, muted: false } }]);
+  });
+}
+
 async function isConversationMutedFor(recipient: Types.ObjectId, input: Omit<CreateNotificationInput, "recipientId">): Promise<boolean> {
   if (input.type !== "message_reaction") return false;
   if (input.chatId) return Boolean(await Chat.exists({ _id: input.chatId, mutedBy: recipient }));
@@ -357,7 +396,7 @@ export async function removeNotificationsForGroup(groupId: Types.ObjectId): Prom
 
 type LeanNotification = Pick<
   INotification,
-  "_id" | "userId" | "type" | "read" | "createdAt" | "actorId" | "groupId" | "chatId" | "emoji" | "entityType" | "entityId" | "communityId"
+  "_id" | "userId" | "type" | "read" | "createdAt" | "actorId" | "groupId" | "chatId" | "emoji" | "entityType" | "entityId" | "communityId" | "detail"
 >;
 
 async function blockedUserIds(userId: Types.ObjectId): Promise<Types.ObjectId[]> {
@@ -367,7 +406,7 @@ async function blockedUserIds(userId: Types.ObjectId): Promise<Types.ObjectId[]>
 
 async function visibleFilter(userId: Types.ObjectId): Promise<FilterQuery<INotification>> {
   const blocked = await blockedUserIds(userId);
-  return { userId, type: { $in: APP_NOTIFICATION_TYPES }, ...(blocked.length > 0 ? { actorId: { $nin: blocked } } : {}) };
+  return { userId, type: { $in: LISTED_NOTIFICATION_TYPES }, ...(blocked.length > 0 ? { actorId: { $nin: blocked } } : {}) };
 }
 
 async function toViews(rows: LeanNotification[]): Promise<NotificationView[]> {
@@ -387,7 +426,7 @@ async function toViews(rows: LeanNotification[]): Promise<NotificationView[]> {
     const actor = row.actorId ? actorById.get(row.actorId.toString()) : undefined;
     const group = row.groupId ? groupById.get(row.groupId.toString()) : undefined;
     const community = row.communityId ? communityById.get(row.communityId.toString()) : undefined;
-    const type = row.type as AppNotificationType;
+    const type = row.type as AppNotificationType | SecurityNotificationType;
     let href: string | null = null;
     if (type === "follow" || type === "friendship") href = actor ? `/u/${actor._id.toString()}` : null;
     else if (type === "group_added" || type === "group_admin" || type === "group_join_approved") {
@@ -405,6 +444,8 @@ async function toViews(rows: LeanNotification[]): Promise<NotificationView[]> {
       else if (type === "community_join_approved" || !row.entityId) href = `/channels/c/${community.slug}`;
       else href = `/channels/c/${community.slug}/post/${row.entityId.toString()}`;
     }
+    // Phase I-3: security alerts open the wallet screen.
+    else if (type === "beryva_wallet_linked" || type === "beryva_wallet_unlinked") href = "/wallet";
     else if (row.chatId) href = `/chat/${row.chatId.toString()}`;
     else if (row.groupId) href = group ? `/groups/${group._id.toString()}` : null;
 
@@ -421,6 +462,7 @@ async function toViews(rows: LeanNotification[]): Promise<NotificationView[]> {
       emoji: row.emoji ?? null,
       callType: row.entityType === "call_video" ? "video" : row.entityType === "call_voice" ? "voice" : null,
       community: community ? { communityId: community._id.toString(), slug: community.slug, name: community.name } : null,
+      detail: row.detail ?? null,
       // A report never names who reported.
       ...(type === "community_report" ? { actor: null } : {}),
       href,

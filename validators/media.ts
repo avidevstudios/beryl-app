@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_ATTACHMENTS_PER_MESSAGE, MAX_ATTACHMENT_FILE_NAME_LENGTH } from "@/lib/media-config";
+import { MAX_ATTACHMENTS_PER_MESSAGE, MAX_ATTACHMENT_FILE_NAME_LENGTH, VOICE_NOTE_WAVEFORM_POINTS } from "@/lib/media-config";
 
 const objectId = z.string().length(24);
 
@@ -38,6 +38,9 @@ export const uploadedAssetRefSchema = z.object({
   resourceType: z.enum(["image", "video", "raw"]),
   kind: z.enum(["image", "video", "audio", "file"]),
   fileName: z.string().max(MAX_ATTACHMENT_FILE_NAME_LENGTH * 2).optional(),
+  // Phase C-3: voice notes.
+  voiceNote: z.boolean().optional(),
+  waveform: z.array(z.number().min(0).max(100)).max(VOICE_NOTE_WAVEFORM_POINTS).optional(),
 });
 
 export const attachmentsSchema = z

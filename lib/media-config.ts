@@ -63,6 +63,8 @@ export const ALLOWED_MIME_TYPES: Record<string, { kind: MediaKind; ext: string }
   "audio/aac": { kind: "audio", ext: "aac" },
   "audio/ogg": { kind: "audio", ext: "ogg" },
   "audio/wav": { kind: "audio", ext: "wav" },
+  // Phase C-3: what browsers record voice notes as (Chrome and Firefox: webm/opus).
+  "audio/webm": { kind: "audio", ext: "webm" },
   "audio/x-wav": { kind: "audio", ext: "wav" },
 
   "application/pdf": { kind: "file", ext: "pdf" },
@@ -78,15 +80,23 @@ export const ALLOWED_MIME_TYPES: Record<string, { kind: MediaKind; ext: string }
   "application/vnd.openxmlformats-officedocument.presentationml.presentation": { kind: "file", ext: "pptx" },
 };
 
+/**
+ * Cloudinary names some audio containers differently from their file extension
+ * (Safari's voice notes are .m4a in an "mp4" container; opus in webm can come
+ * back as "opus"). Accepted as audio on top of the extensions above.
+ */
+const EXTRA_AUDIO_FORMATS = ["mp4", "opus", "weba"];
+
 /** Formats (image/video/audio) or public_id extensions (file) accepted for each kind — derived from ALLOWED_MIME_TYPES so the two can't drift apart. */
 export const ALLOWED_FORMATS_FOR_KIND: Record<MediaKind, string[]> = MEDIA_KINDS.reduce(
   (acc, kind) => {
     acc[kind] = Array.from(
-      new Set(
-        Object.values(ALLOWED_MIME_TYPES)
+      new Set([
+        ...Object.values(ALLOWED_MIME_TYPES)
           .filter((entry) => entry.kind === kind)
-          .map((entry) => entry.ext)
-      )
+          .map((entry) => entry.ext),
+        ...(kind === "audio" ? EXTRA_AUDIO_FORMATS : []),
+      ])
     );
     return acc;
   },
@@ -178,3 +188,7 @@ export function formatBytes(bytes: number): string {
   if (bytes < MB) return `${(bytes / 1024).toFixed(0)} KB`;
   return `${(bytes / MB).toFixed(1)} MB`;
 }
+
+/** Phase C-3: voice notes in chats. At most 5 minutes; the waveform is a short list of levels drawn by the bubble. */
+export const VOICE_NOTE_MAX_SECONDS = 5 * 60;
+export const VOICE_NOTE_WAVEFORM_POINTS = 48;

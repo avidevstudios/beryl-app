@@ -1,4 +1,5 @@
 import { Schema, model, models, Types, type Document, type Model } from "mongoose";
+import { songChoiceSchema, type ISongChoice } from "@/models/Song";
 
 /**
  * Phase 13b — channel video posts. These models existed before (unused,
@@ -44,6 +45,8 @@ export interface IChannelVideo extends Document {
   viewCount: number;
   /** Phase C-1: once per person (VideoShare rows). */
   shareCount: number;
+  /** Phase C-3: a song from the library, mixed in at playback (the video file is never changed). */
+  song?: ISongChoice;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -82,12 +85,15 @@ const channelVideoSchema = new Schema<IChannelVideo>(
     commentCount: { type: Number, default: 0 },
     viewCount: { type: Number, default: 0 },
     shareCount: { type: Number, default: 0 },
+    song: { type: songChoiceSchema },
   },
   { timestamps: true }
 );
 
 channelVideoSchema.index({ authorId: 1, createdAt: -1, _id: -1 });
 channelVideoSchema.index({ createdAt: -1, _id: -1 });
+// Phase C-3: a song's page lists the posts using it.
+channelVideoSchema.index({ "song.songId": 1, createdAt: -1, _id: -1 }, { partialFilterExpression: { "song.songId": { $exists: true } } });
 
 export const ChannelVideo: Model<IChannelVideo> =
   models.ChannelVideo || model<IChannelVideo>("ChannelVideo", channelVideoSchema);
