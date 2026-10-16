@@ -362,7 +362,8 @@ export type AppNotificationType =
   | "community_join_approved"
   | "community_report"
   | "beryva_wallet_linked"
-  | "beryva_wallet_unlinked";
+  | "beryva_wallet_unlinked"
+  | "beryva_security";
 
 export interface AppNotification {
   notificationId: string;

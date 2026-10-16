@@ -1,4 +1,4 @@
-# Beryva (money area): phase I-3
+# Beryva (money area): phases I-3 and I-4
 
 Sepolia testnet only. EVM only. In I-3 there's no in-app wallet, no private keys and no sending. Those come in I-4 (in-app wallet and the Beryva lock) and I-5 (payments).
 
@@ -53,4 +53,33 @@ Only when `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` is set (see `lib/security/allow
 
 Not brought over in I-3: the in-app wallet (vault, recovery phrase), transfers and the RPC relay (I-4 and I-5), Solana, Beryva's Express routes.
 
-Next: the in-app wallet and the Beryva lock in I-4. Design: `docs/beryva-key-design.md`.
+## Phase I-4: the Beryva in-app wallet and the Beryva lock
+
+The full design, the threat model and what changed while building it: `docs/beryva-key-design.md`. In short:
+
+- **Non-custodial.** The browser makes one 12-word recovery phrase. ETH and USDC (Sepolia, `m/44'/60'/0'/0/0`), SOL (Solana devnet, `m/44'/501'/0'/0'`) and BTC (Bitcoin signet, `m/84'/1'/0'/0/0`) all come from it, so MetaMask, Phantom and Sparrow show the same addresses. Every secret lives in a Web Worker on the key pages and is wiped after each step. The server stores public addresses and nothing that can open the wallet.
+- **The Beryva lock:** a passkey (with PRF where the device supports it) or a 6-digit PIN per device. The PIN can't be guessed offline: each try needs this device's non-extractable key and a server answer (an RFC 9497 OPRF), the server counts every try, waits after 5 and 8 wrong ones, and after 10 deletes the device's key so the PIN never works there again.
+- **Needed to open the Wallet area** (balances, addresses, receive, security). Auto-lock after 5 minutes idle, 30 minutes in total, the tab hidden for a minute, log out, or the session being revoked.
+- **Setup:** the phrase shown once (hidden until "Reveal"), a 3-word check, a PIN, then a passkey if the device can make one.
+- **Recovery:** a new device opens the wallet with a synced passkey or the phrase (the phrase must belong to the account's wallet). "Show recovery phrase" again after a fresh check. Lost everything: "start over" with an email code and a 72-hour wait that anyone who can still unlock can cancel. **Nobody can recover a lost phrase, not even Beryva support.**
+- **Security events** (setup, wrong PINs, lockouts, the PIN turned off, showing the phrase, new devices, restores, removed devices, passkeys, PIN changes, start over) go to the audit log and send an in-app alert and an email.
+- **Key pages** (`/wallet/keys/…`) run outside the app shell under a stricter CSP: no outside origin, workers from Beryl only, and Trusted Types in production.
+- **No sending yet** (I-5).
+
+### Env vars added in I-4 (all server-only)
+
+| Name | What it is | What to do |
+|---|---|---|
+| `BERYVA_OPRF_KEY_ENCRYPTION_KEY` | Encrypts each device's PIN key (OPRF key) in the database. A secret. | Required in production: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Development falls back to a fixed development key. Changing it turns every device's PIN off (people unlock with a passkey or their phrase and set a new PIN). |
+| `BERYVA_ORIGIN` | The exact origin of the wallet pages, for passkeys. | Empty = `NEXT_PUBLIC_APP_URL`'s origin. `npm run dev:phone` sets it to the tunnel. |
+| `BERYVA_RP_ID` | The passkey relying party ID. | Empty = the origin's host name (localhost in development). **Production must use the shared parent domain** (for example `beryl.app`, never `wallet.beryl.app`); changing it later breaks every passkey. |
+| `BERYVA_SOLANA_RPC_URL` | Solana devnet RPC for SOL balances. | Empty = the public devnet endpoint in development. Required in production (a free devnet endpoint from Helius or Alchemy). |
+| `BERYVA_BITCOIN_ESPLORA_URL` | An Esplora API for signet balances. | Empty = `https://mempool.space/signet/api`. |
+
+### Passkeys under `npm run dev:phone`
+
+They work: the script sets `BERYVA_ORIGIN` and `BERYVA_RP_ID` to the tunnel's https address. The tunnel's address changes every run, and passkeys and device PINs belong to one address, so what you set up on the phone only works for that run. Next run, restore with the recovery phrase (or a passkey made on the same run).
+
+### Faucets
+
+Sepolia ETH (Google Cloud), test USDC (Circle, pick Ethereum Sepolia), devnet SOL (faucet.solana.com), signet BTC (signetfaucet.com, alt.signetfaucet.com).

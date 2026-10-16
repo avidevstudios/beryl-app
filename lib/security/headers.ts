@@ -20,9 +20,47 @@ export interface CspOptions {
   nonce: string;
   isDev: boolean;
   supabaseUrl?: string;
+  /** Phase I-4: a Beryva key page (/wallet/keys/…). */
+  keyPage?: boolean;
 }
 
-export function buildCsp({ nonce, isDev, supabaseUrl }: CspOptions): string {
+/** Phase I-4: the pages where the wallet's keys are handled (docs/beryva-key-design.md section 9). */
+export function isKeyPagePath(pathname: string): boolean {
+  return pathname === "/wallet/keys" || pathname.startsWith("/wallet/keys/");
+}
+
+/**
+ * Phase I-4: the stricter policy for Beryva key pages. Only Beryl's own
+ * scripts (nonce), no outside origin at all (no Supabase, Cloudinary or
+ * WalletConnect), the key worker from Beryl's own files, and in production
+ * Trusted Types: only Next's own policies and Beryva's "default" policy
+ * (which accepts nothing but Beryl's built scripts) may create script URLs.
+ * Dev keeps 'unsafe-eval' for React Refresh and skips Trusted Types, which
+ * the dev overlay doesn't support.
+ */
+function buildKeyPageCsp(nonce: string, isDev: boolean): string {
+  const directives: [string, string[]][] = [
+    ["default-src", ["'self'"]],
+    ["script-src", ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...(isDev ? ["'unsafe-eval'"] : [])]],
+    ["style-src", ["'self'", "'unsafe-inline'"]],
+    ["img-src", ["'self'"]],
+    ["media-src", ["'none'"]],
+    ["font-src", ["'self'"]],
+    ["connect-src", ["'self'"]],
+    ["worker-src", ["'self'"]],
+    ["frame-src", ["'none'"]],
+    ["object-src", ["'none'"]],
+    ["base-uri", ["'none'"]],
+    ["form-action", ["'self'"]],
+    ["frame-ancestors", ["'none'"]],
+  ];
+  const policy = directives.map(([name, values]) => `${name} ${values.join(" ")}`);
+  if (!isDev) policy.push("require-trusted-types-for 'script'", "trusted-types nextjs nextjs#bundler default", "upgrade-insecure-requests");
+  return policy.join("; ");
+}
+
+export function buildCsp({ nonce, isDev, supabaseUrl, keyPage }: CspOptions): string {
+  if (keyPage) return buildKeyPageCsp(nonce, isDev);
   const origins = allowedOrigins(supabaseUrl);
   const directives: [string, string[]][] = [
     ["default-src", ["'self'"]],
@@ -47,7 +85,7 @@ export function buildCsp({ nonce, isDev, supabaseUrl }: CspOptions): string {
 }
 
 /**
- * Browser features: camera and microphone for calls (this origin only);
+ * Browser features: camera and microphone for calls (this origin only); passkeys (Phase I-4, Beryva lock);
  * clipboard writes (copy link / copy message); autoplay, fullscreen and
  * picture-in-picture for the native video players. Everything else is off.
  */
@@ -71,16 +109,18 @@ export const PERMISSIONS_POLICY = [
   "magnetometer=()",
   "screen-wake-lock=()",
   "xr-spatial-tracking=()",
-  "publickey-credentials-get=()",
+  // Phase I-4: passkeys for the Beryva lock, this origin only (no cross-origin frames).
+  "publickey-credentials-get=(self)",
+  "publickey-credentials-create=(self)",
   "browsing-topics=()",
 ].join(", ");
 
 /** HSTS: two years, all subdomains. Production only (dev runs on plain http://localhost). */
 export const HSTS_VALUE = "max-age=63072000; includeSubDomains";
 
-export function securityHeaders({ nonce, isDev, supabaseUrl }: CspOptions): Record<string, string> {
+export function securityHeaders({ nonce, isDev, supabaseUrl, keyPage }: CspOptions): Record<string, string> {
   const headers: Record<string, string> = {
-    "Content-Security-Policy": buildCsp({ nonce, isDev, supabaseUrl }),
+    "Content-Security-Policy": buildCsp({ nonce, isDev, supabaseUrl, keyPage }),
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Permissions-Policy": PERMISSIONS_POLICY,

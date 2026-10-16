@@ -3,6 +3,7 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { Session, type ISession } from "@/models/Misc";
 import { rateLimiter } from "@/server/lib/rate-limit";
 import { parseUserAgent, type DeviceType } from "@/lib/user-agent";
+import { lockSession, revokeBeryvaDevicesForSessions } from "@/server/beryva/lock/lock.service";
 
 /**
  * Phase 14 — Settings → Devices. Every sign-in already creates a Session
@@ -92,7 +93,10 @@ export async function revokeSession(
   if (!limit.allowed) return { ok: false, reason: "rate_limited", resetAt: limit.resetAt };
 
   const result = await Session.updateOne({ _id: new Types.ObjectId(sessionId), userId: uid, revokedAt: { $exists: false } }, { $set: { revokedAt: new Date() } });
-  return result.modifiedCount > 0 ? { ok: true, revoked: 1 } : { ok: false, reason: "not_found" };
+  if (result.modifiedCount === 0) return { ok: false, reason: "not_found" };
+  // Phase I-4: the Beryva devices last used with that session lose their PIN (a lost phone).
+  await revokeBeryvaDevicesForSessions(uid, [new Types.ObjectId(sessionId)], { sessionId: currentSessionId });
+  return { ok: true, revoked: 1 };
 }
 
 /** "Log out all other devices": every session of yours except this one. */
@@ -103,10 +107,11 @@ export async function revokeOtherSessions(userId: string | Types.ObjectId, curre
   if (!limit.allowed) return { ok: false, reason: "rate_limited", resetAt: limit.resetAt };
 
   const keep = Types.ObjectId.isValid(currentSessionId) ? new Types.ObjectId(currentSessionId) : null;
-  const result = await Session.updateMany(
-    { userId: uid, revokedAt: { $exists: false }, ...(keep ? { _id: { $ne: keep } } : {}) },
-    { $set: { revokedAt: new Date() } }
-  );
+  const filter = { userId: uid, revokedAt: { $exists: false }, ...(keep ? { _id: { $ne: keep } } : {}) };
+  const revoking = await Session.find(filter).select("_id").lean();
+  const result = await Session.updateMany({ ...filter, _id: { $in: revoking.map((s) => s._id) } }, { $set: { revokedAt: new Date() } });
+  // Phase I-4: the Beryva devices last used with those sessions lose their PIN.
+  await revokeBeryvaDevicesForSessions(uid, revoking.map((s) => s._id), { sessionId: currentSessionId });
   return { ok: true, revoked: result.modifiedCount };
 }
 
@@ -115,4 +120,6 @@ export async function revokeCurrentSession(userId: string | Types.ObjectId, sess
   if (!Types.ObjectId.isValid(sessionId)) return;
   await connectToDatabase();
   await Session.updateOne({ _id: new Types.ObjectId(sessionId), userId: toId(userId), revokedAt: { $exists: false } }, { $set: { revokedAt: new Date() } });
+  // Phase I-4: logging out locks Beryva (the device itself stays set up).
+  await lockSession(toId(userId).toString(), sessionId);
 }

@@ -1,0 +1,16 @@
+import { NextRequest } from "next/server";
+import { jsonError, jsonOk } from "@/server/lib/api-response";
+import { keyRoute, lockFailure, readJson } from "@/server/beryva/http";
+import { evaluatePin } from "@/server/beryva/lock/lock.service";
+import { pinEvaluateSchema } from "@/validators/beryva";
+
+/** Phase I-4: one PIN try (the server's half of the OPRF). Counted until a lock proof follows. */
+export async function POST(req: NextRequest) {
+  const route = await keyRoute(req);
+  if (!route.ok) return route.response;
+  const parsed = pinEvaluateSchema.safeParse(await readJson(req));
+  if (!parsed.success) return jsonError(400, parsed.error.issues[0]?.message ?? "That request isn't valid.", "bad_request");
+  const result = await evaluatePin(route.actor, parsed.data);
+  if (!result.ok) return lockFailure(result);
+  return jsonOk(result);
+}

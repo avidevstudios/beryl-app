@@ -1,6 +1,16 @@
-# Beryva wallet key design (phase I-4, step 1)
+# Beryva wallet key design (phase I-4)
 
-Status: **design, waiting for the owner's approval.** No code is written for it yet.
+Status: **approved by the owner on 2026-10-16 and built in I-4 step 2.** The owner's answers to the open questions are in section 13. Where building it changed the design, the text below is updated and the change is listed here:
+
+| Change | Why |
+|---|---|
+| **No shared vault key.** Each key slot (a device's PIN slot, each passkey's slot) encrypts the phrase's entropy directly, instead of wrapping one vault key that encrypts a separate vault. | With a shared vault key, restoring with the phrase on one device would make a new vault key and break every other device's and passkey's slot. Now a restore never touches the other slots. The server stores no vault at all, only passkey slots. |
+| **The lock-proof key is derived from the phrase** (HKDF-SHA-256 of the entropy, mapped to a P-256 key), not a random key kept inside the vault. | A restore with the phrase can then prove to the server that it's the same wallet. That proof is how the server enforces the address-match check: a different phrase can't produce it. |
+| **Setup asks for the PIN before the passkey.** | The passkey is registered against the wallet the server has just created, with the one-time permission that setup gives. The person still sees both steps in one flow. |
+| **A passkey without PRF only unlocks the Wallet area in I-4.** The passkey-gated device slot (4.2) arrives with signing in I-5. | In I-4 nothing needs the keys except setup, restore, showing the phrase and changing the PIN, and on such a device those use the PIN. |
+| **Waits after wrong PINs:** after 5 wrong in a row, every further try waits 5 minutes; after 8, every try waits an hour. | The design said "a 5-minute wait" and "a 1-hour wait" without saying how often; repeating it per try is the stricter reading. |
+| **Trusted Types only in production builds.** | The development server's React Refresh needs `eval`, which Trusted Types blocks. The production policy is tested (`tests/beryva/csp.test.ts`) and was checked in the browser. |
+| **`qr` 0.7.2 added** (owner approved on 2026-10-16) for the receive screen's QR code. | None of the approved libraries makes QR codes. |
 
 Scope: the Beryva in-app wallet. It is **non-custodial**: the keys are created and used only in the person's browser, and Beryl's servers can never move money or decrypt the keys. One recovery phrase covers all four assets, on test networks only (`docs/INTEGRATION_PLAN.md` section 13):
 
@@ -8,7 +18,7 @@ Scope: the Beryva in-app wallet. It is **non-custodial**: the keys are created a
 |---|---|
 | ETH, USDC | Ethereum Sepolia (chain 11155111) |
 | SOL | Solana devnet |
-| BTC | a Bitcoin test network (signet recommended, see section 13) |
+| BTC | Bitcoin signet (owner decision, section 13) |
 
 Moving any of them to a real network is a pause point and needs the independent security review in section 12 first.
 
@@ -17,9 +27,8 @@ Moving any of them to a real network is a pause point and needs the independent 
 | Word | Meaning |
 |---|---|
 | **Recovery phrase** | 12 BIP-39 words. It *is* the wallet: every key comes from it. |
-| **Vault** | The phrase's 16 bytes of entropy, encrypted with AES-256-GCM under the vault key. |
-| **Vault key (DEK)** | A random 256-bit key made in the browser at setup. It never leaves the browser unencrypted. |
-| **Key slot** | The vault key, encrypted ("wrapped") by one unlock method. There can be several slots, like a door with several keys. |
+| **Key slot** | The phrase's 16 bytes of entropy, encrypted with AES-256-GCM under a key that one unlock method produces. There can be several slots, like a door with several keys: one PIN slot per device and one per passkey that supports PRF. |
+| **Lock-proof key** | A P-256 key derived from the phrase. Its public half is stored at setup; signing a server challenge with it proves the browser opened the wallet. |
 | **Device keys** | Two WebCrypto keys made on each device with `extractable: false` and kept in IndexedDB: **D**, an HMAC-SHA-256 key used in the PIN slot, and **E**, an ECDSA P-256 key that signs the device's requests to the server. Page code can use them but can never read their bytes. |
 | **PRF** | The WebAuthn PRF extension. A passkey that supports it returns 32 secret bytes for a given salt, after the person passes Face ID, fingerprint or the device screen lock. The bytes come from the passkey's own secret, which Beryl never sees. |
 | **OPRF** | An oblivious pseudorandom function (RFC 9497, ristretto255 with SHA-512). The browser sends a blinded value derived from the PIN, the server mixes in a secret key without learning anything about the PIN, and the browser gets back 32 high-entropy bytes. Without the server's key nobody can compute the result, so every PIN guess has to go through the server, which counts it. |
@@ -47,13 +56,13 @@ Notes:
 
 | Where | What | Can it open the wallet by itself? |
 |---|---|---|
-| **The browser, in memory only** | The phrase, the vault key, private keys. Only while setting up, restoring or signing, then wiped (section 9). | Yes, which is why it lives only for a moment |
-| **This device (IndexedDB)** | Device keys D and E (non-extractable), the device key slot, a copy of the vault | No. The device slot needs the PIN and an answer from the server for each guess (section 4.3) |
-| **Beryl's database** | The vault (encrypted), passkey key slots, each passkey's public key and PRF salt, each device's public key E, each device's OPRF key (encrypted with a server secret), attempt counters, the public addresses, audit log | No. Section 5 explains why. |
+| **The browser, in memory only (the key worker)** | The opened entropy, the phrase's words, private keys. Only during one flow (setup, restore, a fresh check, signing), then overwritten with zeros (section 9). | Yes, which is why it lives only for a moment |
+| **This device (IndexedDB)** | Device keys D and E (non-extractable), the device's PIN slot | No. The PIN slot needs the PIN and an answer from the server for each guess (section 4.3) |
+| **Beryl's database** | Passkey slots, each passkey's public key and PRF salt, each device's public key E, each device's OPRF key (encrypted with a server secret), attempt counters, the public addresses, the lock-proof public key, audit log | No. Section 5 explains why. |
 | **Server secrets** | `BERYVA_OPRF_KEY_ENCRYPTION_KEY` (new, server-only), which encrypts the OPRF keys in the database | No, even together with the whole database (section 5) |
-| **Never stored anywhere by Beryl** | The phrase in plain text, the PIN, the vault key, PRF outputs, private keys | |
+| **Never stored anywhere by Beryl** | The phrase in plain text, the PIN, PRF outputs, private keys | |
 
-The vault and every key slot are encrypted with AES-256-GCM using a fresh 96-bit IV, and the additional data binds them to `beryva-vault-v1`, the user id and the wallet id, so a slot copied from one account to another fails to open.
+Every key slot is encrypted with AES-256-GCM using a fresh 96-bit IV, and the additional data binds it to `beryva-slot-v1`, the user id, the wallet (its lock-proof public key), the kind of slot and the device or passkey, so a slot copied anywhere else fails to open.
 
 ## 4. The Beryva lock
 
@@ -63,28 +72,28 @@ The lock is a **passkey**, with a **6-digit PIN** as the fallback. Every person 
 
 - WebAuthn, relying party = Beryl's registrable domain (decided in section 13, so the passkey keeps working when Beryva moves to its own subdomain), `userVerification: "required"`, a discoverable credential so it syncs with iCloud Keychain, Google Password Manager or a password manager.
 - Each passkey has its own random 32-byte PRF salt, stored on the server.
-- Slot: `KEK = HKDF-SHA-256(PRF output, info "beryva passkey slot v1")`, and the vault key wrapped with it is stored on the server.
+- Slot: `KEK = HKDF-SHA-256(PRF output, info "beryva passkey slot v1")`, and the entropy encrypted with it is stored on the server.
 - The server only ever sees the WebAuthn signature, which it checks with the stored public key. It never sees the PRF output, so it can't open this slot.
 - A synced passkey with PRF is also how a new device gets the wallet without the phrase (section 7).
 - Support today: iPhone and Mac with iOS or macOS 18 and later, Android with Google Password Manager, Chrome and Edge on recent Windows with Windows Hello, and some password managers. The browser reports whether PRF worked. If it didn't, the passkey is used as in 4.2.
 
 ### 4.2 Passkey without PRF
 
-The passkey proves the person is there, but gives no secret to encrypt with. On such a device the passkey is a **gate** for the device slot: the server releases that device's OPRF answer (4.3) only after a valid passkey signature instead of a PIN guess. It never backs anything up on the server. A new device then needs the phrase, or a passkey that does support PRF.
+**Built in I-4:** such a passkey unlocks the Wallet area (the server checks its signature); steps that need the keys use the PIN. **Arrives with signing in I-5:** the passkey proves the person is there, but gives no secret to encrypt with. On such a device the passkey becomes a **gate** for a second device slot: the server releases that device's OPRF answer (4.3) only after a valid passkey signature instead of a PIN guess. It never backs anything up on the server. A new device then needs the phrase, or a passkey that does support PRF.
 
 ### 4.3 The PIN, and why it can't be guessed offline
 
 A 6-digit PIN has only 1,000,000 values. **No key-stretching function can make 1,000,000 values safe against an attacker who has the encrypted data and unlimited time.** So this design never lets the encrypted data and the guessing power sit in the same place:
 
-1. **Nothing stored on the server is encrypted with the PIN.** The server's copies (the vault and passkey slots) need a PRF output, which only the passkey can produce. A database leak gives an attacker nothing to try PINs against.
+1. **Nothing stored on the server is encrypted with the PIN.** The server's copies (the passkey slots) need a PRF output, which only the passkey can produce. A database leak gives an attacker nothing to try PINs against.
 2. **The PIN slot exists only on the device**, wrapped by
    `KEK = HKDF-SHA-256( HMAC(D, OPRF(k_device, Argon2id(PIN))), info "beryva device slot v1")`
    where:
    - `Argon2id(PIN)` runs in the browser (19 MiB, 2 passes, salt = user id and device id) as extra cost if every other layer falls;
    - `OPRF(k_device, …)` needs the server: it holds a separate random OPRF key **for each device**, `k_device`. The server learns nothing about the PIN (it only sees a blinded point), and nobody can compute the answer without `k_device`;
    - `HMAC(D, …)` needs this device's non-extractable key D, so the result is useless on any other device.
-3. **Every guess must go through the server, and the server counts.** The OPRF request is signed with the device key E, so it can only come from that device and a valid Beryl session. Each answer counts as a failed attempt until the browser proves it unlocked: it opens the vault and signs the server's challenge with a lock-proof key kept inside the vault (a P-256 key whose public half the server stored at setup). The proof resets the counter and creates the unlock grant.
-4. **Limits per device:** 5 wrong PINs, then a 5-minute wait. 8 wrong, a 1-hour wait. **10 wrong, and the server deletes `k_device`.** The PIN on that device then can never work again, even with the right PIN. The person unlocks with a passkey or restores with the phrase, then sets a new PIN. At 5 and at 10 failures they get an in-app and email security alert.
+3. **Every guess must go through the server, and the server counts.** The OPRF request is signed with the device key E, so it can only come from that device and a valid Beryl session. Each answer counts as a failed attempt until the browser proves it unlocked: it opens its slot and signs the server's challenge with the lock-proof key derived from the phrase (a P-256 key whose public half the server stored at setup). The proof resets the counter and creates the unlock grant.
+4. **Limits per device:** after 5 wrong PINs in a row, each further try waits 5 minutes; after 8, each try waits an hour. **10 wrong, and the server deletes `k_device`.** The PIN on that device then can never work again, even with the right PIN. The person unlocks with a passkey or restores with the phrase, then sets a new PIN. At 5, 8 and 10 failures they get an in-app and email security alert.
 5. Weak PINs are refused at setup and on change: all six digits the same, straight runs (123456, 654321) and a short list of the most common PINs.
 
 So the PIN can only be attacked offline by someone who has **both** the device's stored data, including the key D (which needs the phone unlocked and its storage extracted, or malware on it), **and** the server's OPRF key for that device (which needs the database and the server secret). Even then each guess costs one Argon2id run.
@@ -113,7 +122,6 @@ So the PIN can only be attacked offline by someone who has **both** the device's
 
 Even with the **entire database and every server secret**:
 
-- The vault needs the vault key.
 - The passkey slots need a PRF output, which only exists inside the passkey (on the person's device or their passkey provider).
 - The device slots are not on the server at all, and also need the device key D.
 - The OPRF keys (decrypted with the server secret) let an attacker compute the server's half of the PIN step, but without D and the device's slot that leads nowhere.
@@ -125,12 +133,12 @@ The limit of a web wallet, stated plainly: **someone who controls the server can
 ### 6.1 Setup ("Create your Beryva wallet")
 
 1. The person opens Beryva (the I-3 step and its test network notice).
-2. The browser creates the phrase, the vault key, the device keys D and E, and the lock-proof key.
-3. **The phrase is shown once**, on a full-screen page: 12 numbered words, a "Write these down on paper" note, no copy button (other apps can read the clipboard), and screenshots discouraged in the text.
+2. The browser (the key worker) creates the phrase, the device keys D and E, and derives the addresses and the lock-proof key.
+3. **The phrase is shown once**, on a full-screen page, hidden until "Reveal recovery phrase": 12 numbered words, a "Write these down on paper" note, no copy button (other apps can read the clipboard), and screenshots discouraged in the text.
 4. **Check:** the person is asked for 3 words picked at random (for example words 3, 7 and 11), each from 4 choices. A wrong pick shows the phrase again. They can't continue until all 3 are right.
-5. **Passkey:** "Use Face ID, fingerprint or your screen lock to unlock Beryva". If PRF works, the passkey slot is created. They can skip this.
-6. **PIN:** set a 6-digit PIN, typed twice. This creates the device slot (with the server's OPRF answer).
-7. The browser sends the server the encrypted vault, the slots that belong on the server, the public keys (E, lock proof, passkey) and the **public addresses**. The server saves them in one step and writes an audit entry.
+5. **PIN:** set a 6-digit PIN, typed twice. This creates the device slot (with the server's OPRF answer).
+6. The browser sends the server the public keys (E, lock proof) and the **public addresses**, with a lock proof and a device signature. The server saves them, writes an audit entry and sends a security alert.
+7. **Passkey:** "Add a passkey" (Face ID, fingerprint or the screen lock). If PRF works, the passkey slot is sealed and stored. They can skip this.
 8. The browser wipes the phrase and keys from memory. The wallet opens.
 
 ### 6.2 Unlock
@@ -143,7 +151,7 @@ The limit of a web wallet, stated plainly: **someone who controls the server can
 1. The person reviews the transaction and taps Confirm.
 2. The server records an approval request with the transaction's hash.
 3. Passkey: a passkey prompt whose challenge contains that hash, with PRF in the same prompt. PIN: the PIN steps, with the lock proof signing that hash.
-4. The browser opens the vault, derives only the key it needs, signs, wipes everything, and sends the signed transaction.
+4. The browser opens a slot, derives only the key it needs, signs, wipes everything, and sends the signed transaction.
 5. The server relays it only if the hash matches an approval from the last few minutes.
 
 ### 6.4 Change PIN, forgotten PIN
@@ -154,7 +162,7 @@ The limit of a web wallet, stated plainly: **someone who controls the server can
 
 ### 6.5 New device and lost phone
 
-- **New device, with a synced passkey that supports PRF:** sign in to Beryl (email code) → Wallet → Unlock with passkey → the browser fetches the vault and passkey slot and opens them → set a PIN for this device. The other devices get a security alert: "Your Beryva wallet was opened on a new device."
+- **New device, with a synced passkey that supports PRF:** sign in to Beryl (email code) → Wallet → Unlock with passkey → the browser fetches the passkey slot and opens it → set a PIN for this device. The other devices get a security alert: "Your Beryva wallet was opened on a new device."
 - **New device, without one:** restore with the phrase (6.6).
 - **Lost or stolen phone:** on any other device, go to Settings → Devices and log the phone out (this already exists). That now also **revokes its Beryva device**: the server deletes the phone's `k_device` and its public key E, so the phone's PIN slot is dead even for someone who knows the PIN. If the phone held a passkey that didn't sync, remove that passkey under Beryva security. If the phrase might have been on the phone (a photo, a note), move the funds to a new wallet (I-5 adds "Move everything to a new wallet").
 
@@ -180,7 +188,7 @@ The old wallet can't be opened. The person can create a new wallet, which replac
 | Threat | What the attacker gets | What stops them |
 |---|---|---|
 | **Stolen Beryl session** (cookie, or someone who took over the email) | The social app. The wallet's public addresses (they're public on the chain anyway). | Money routes need an unlock grant. A PIN attempt needs the device key E, which only exists on the person's own device. A passkey can't be used from a session. Restoring needs the phrase, and it must match the stored addresses. "Start over" has a 72-hour wait with alerts. |
-| **Database leak** | Encrypted vaults, passkey slots, encrypted OPRF keys, public keys, addresses, audit log (personal data: addresses, IPs, devices) | Nothing in the database is encrypted with the PIN alone. Passkey slots need a PRF output; device slots aren't in the database. A privacy breach, not a money one: it still needs the breach plan in the owner's checklist. |
+| **Database leak** | Passkey slots, encrypted OPRF keys, public keys, addresses, audit log (personal data: addresses, IPs, devices) | Nothing in the database is encrypted with the PIN alone. Passkey slots need a PRF output; device slots aren't in the database. A privacy breach, not a money one: it still needs the breach plan in the owner's checklist. |
 | **Full server compromise** (database, all secrets, running code) | Everything above, plus the OPRF keys | Data at rest still can't be opened (section 5). **Not stopped:** serving changed JavaScript to capture the PIN, PRF output or phrase of people who unlock afterwards. Defences: deploy and CI security, dependency control, and the security review. Long term: a signed native app or a separately published wallet page. |
 | **Stolen unlocked phone** | The Beryl app, and possibly an open unlock grant: they can see balances and addresses | Every send needs a new passkey check (Face ID, fingerprint or screen lock) or the Beryva PIN. The grant ends after 5 minutes idle. Revoke the device from another device. Showing the phrase needs a fresh lock check. |
 | **Stolen locked phone** | Nothing usable while it stays locked: the operating system encrypts app storage | To use the device slot they'd need to unlock the phone, then the Beryva PIN, with 10 tries at most before the server deletes that device's OPRF key. Forensic extraction of a powered-on phone gets D and the slot, but guesses still need the server, and revoking the device ends that. |
@@ -213,6 +221,7 @@ All MIT-licensed. Nothing is installed yet. Versions are exact, and each was pub
 | `viem` (already installed) | 2.57.2 | ETH and USDC accounts and signing (`HDKey`, `privateKeyToAccount`, `signTransaction`) | Already in the app since I-3, and built on the libraries above |
 | `@scure/btc-signer` | 1.8.1 | Bitcoin addresses and transaction signing (P2WPKH, test network settings) | Same family. 1.8.1 shares noble 1.x with viem. 2.4.1 is newer but would add a second copy of noble. |
 | `@solana/kit` | 8.4.0 | Solana transactions and signing on devnet | Anza's official SDK (the successor to `@solana/web3.js` 1.x, which is in maintenance). It signs with WebCrypto Ed25519 using non-extractable keys. 8.5.0 is only 3 days old. |
+| `qr` | 0.7.2 | The receive screen's QR code (drawn as SVG from the raw module grid) | Same author as `@noble`, no dependencies. Added with the owner's approval in step 2. |
 | `@simplewebauthn/server` | 14.0.3 | Checking passkey registrations and sign-ins on the server | The most widely used WebAuthn server library for Node, kept up with the spec. The browser side uses `navigator.credentials` directly, since PRF needs extension handling anyway, so `@simplewebauthn/browser` isn't needed. |
 
 Without a library:
@@ -222,28 +231,29 @@ Without a library:
 
 Before installing, the audit reports listed in each library's README are checked against the pinned versions. Where no audit covers a version (likely `@scure/btc-signer`, `@solana/kit` and `@simplewebauthn/server`), the security review in section 12 covers how Beryva uses it.
 
-## 11. Server pieces (built in step 2)
+## 11. What was built (I-4 step 2)
 
+- **Browser (`lib/beryva/keys/`):** `phrase.ts` (BIP-39), `derive.ts` (paths of section 2), `slip10.ts` (Solana), `slots.ts` (Argon2id, HKDF, AES-GCM slots, PIN rules), `key-worker.ts` (the worker; every secret lives here), `device-store.ts` (IndexedDB), `key-client.ts`, `webauthn.ts` (passkeys with PRF; the PRF output is never sent), `flows.ts` (the steps of section 6). Shared with the server: `lib/beryva/oprf.ts` (RFC 9497) and `lib/beryva/lock-proof.ts`.
 - **Models (`models/beryva/`):**
-  - `BeryvaWallet`: user, vault, IV, version, addresses for each asset, phrase checked at.
-  - `BeryvaPasskey`: credential id, public key, counter, PRF salt, wrapped vault key, label, last used.
-  - `BeryvaDevice`: device id, public key E, encrypted `k_device`, failed attempts, locked until, PIN disabled at, revoked at, the Beryl session it belongs to.
-  - `BeryvaUnlock`: the grant, tied to the session, with an idle and an absolute expiry.
-  - `BeryvaApproval`: a transaction hash, single-use, short-lived.
-  - The existing `WalletAuditLog` gets the new events.
-- **Routes:** wallet setup, passkey register and sign-in options and checks, OPRF evaluate (signed by E, counted), lock proof, lock, change PIN, revoke device, restore, start over. All are rate-limited with Beryl's limiter and behind `BERYVA_ENABLED`.
-- **Env:**
-  - `BERYVA_OPRF_KEY_ENCRYPTION_KEY` (server-only, 32 random bytes) encrypts the OPRF keys.
-  - The passkey relying party ID and origin come from `NEXT_PUBLIC_APP_URL`. A separate server-only `BERYVA_PASSKEY_RP_ID` would let it be the parent domain.
-  - Solana and Bitcoin network URLs are server-only, like `BERYVA_SEPOLIA_RPC_URL`.
-- **Revoking a Beryl device in Settings → Devices** also revokes its Beryva device.
+  - `BeryvaWallet`: user, public addresses for each network, lock-proof public key, phrase checked at, a pending start over, replaced wallets.
+  - `BeryvaPasskey`: credential id, public key, counter, transports, PRF salt, passkey slot (or none), label, last used.
+  - `BeryvaDevice`: device id, public key E, status, encrypted `k_device` (and the next one during a PIN change), wrong-PIN count, last try, alert stage, PIN set or turned off, revoked (and why), the Beryl session that last used it.
+  - `BeryvaUnlock`: the grant, one per Beryl session, with an idle and an absolute expiry.
+  - `BeryvaChallenge`: single-use challenges, one-time permissions (adding a passkey) and the start-over email code (hash only).
+  - `WalletAuditLog` (I-3) now also records every security event.
+  - `BeryvaApproval` (a transaction hash, single-use) arrives with signing in I-5.
+- **Services (`server/beryva/lock/`):** `lock.service.ts` (challenges, grants, PIN tries and lockouts, proofs, setup, devices), `passkey.service.ts`, `start-over.service.ts`, `assets.service.ts` (four balances), `alerts.ts` (audit log, in-app alert, email), `crypto.ts` (OPRF key encryption, device signatures). `server/beryva/multichain-reader.ts` reads Solana devnet and Bitcoin signet.
+- **Routes (`app/api/beryva/keys/`):** `status`, `challenge`, `pin`, `pin/failed`, `proof`, `setup`, `devices` (+ `[deviceId]`), `passkeys` (+ `options`, `authenticate`, `[passkeyId]`), `lock`, `start-over` (+ `code`), `assets`. All behind `BERYVA_ENABLED`, signed in, strictly validated and rate-limited. The I-3 linked-wallet routes answer 423 (locked) once there's an in-app wallet and no unlock.
+- **Pages:** key pages under `/wallet/keys/` (`setup`, `unlock`, `restore`, `phrase`, `pin`, `passkey`) outside the app shell; `/wallet`, `/wallet/receive/[asset]`, `/wallet/security` and `/wallet/start-over` in the app.
+- **Env:** `BERYVA_OPRF_KEY_ENCRYPTION_KEY`, `BERYVA_ORIGIN`, `BERYVA_RP_ID`, `BERYVA_SOLANA_RPC_URL`, `BERYVA_BITCOIN_ESPLORA_URL` (all server-only, see `docs/beryva.md`).
+- **Settings, Devices:** logging a session out also revokes the Beryva device last used with it.
 
 ## 12. What the independent security audit must check
 
-1. Randomness: the phrase, vault key, IVs, PRF salts and OPRF keys all come from a CSPRNG. No IV is ever reused under one key.
+1. Randomness: the phrase, the device keys, IVs, PRF salts and OPRF keys all come from a CSPRNG. No IV is ever reused under one key.
 2. Derivation: every path and address matches the published vectors and real MetaMask, Phantom and Bitcoin wallet imports. SLIP-0010 is done correctly (hardened only for ed25519).
 3. The OPRF: matches RFC 9497. Points are validated, inputs are blinded, and the server can't learn or test a PIN. Counters can't be raced (atomic updates). The lockout really deletes `k_device`.
-4. No path where the server, the database or a server secret alone can decrypt the vault (go over section 5 again with real data).
+4. No path where the server, the database or a server secret alone can open a slot (go over section 5 again with real data).
 5. Key slots: AES-GCM additional data binds user and wallet, versions can't be downgraded, and a slot from one user or device fails for another.
 6. Passkeys: the relying party ID and origin checks, `userVerification` required, the signature counter, that PRF is really used and checked, and transaction-bound challenges.
 7. Unlock grants and approvals: tied to the session, expiring, single-use. A lock really deletes them. Every money route checks them on the server.
@@ -256,14 +266,15 @@ Before installing, the audit reports listed in each library's README are checked
 14. The UI tells the truth: test-network labels, "we can never recover your phrase", phishing warnings, and confirm screens that show what is actually signed.
 15. Before any mainnet: whether OPRF keys must move into an HSM or KMS, and whether a native app is needed.
 
-## 13. Open decisions for the owner
+## 13. Owner decisions (2026-10-16)
 
-1. **Bitcoin test network:** signet (recommended: steady blocks, working faucets, mempool.space explorer) or testnet4. Addresses are the same either way.
-2. **Showing the phrase again:** "shown once" leaves people who lose the paper with nothing. Recommended: allow "Show recovery phrase" in Beryva security behind a fresh passkey or PIN check, with a security alert each time.
-3. **Passkey domain:** the production domain and the planned Beryva subdomain, so the passkey relying party ID can be the shared parent domain from day one.
-4. **Solana derivation:** write SLIP-0010 on `@noble/hashes` with the official vectors (recommended, no new library), or add `micro-key-producer`.
-5. **PIN per device** (recommended, as in section 6.4) or one PIN for the whole account (which would need every device to re-unlock with a passkey after any change).
-6. **Timings:** auto-lock after 5 minutes idle and 30 minutes in total, 10 PIN tries, and the 72-hour wait for "start over". Change them if you want.
+1. **Bitcoin test network:** signet.
+2. **Showing the phrase again:** yes, in Beryva security, behind a fresh passkey or PIN check, with a security alert (in-app and email) every time.
+3. **Passkey domain:** not final yet. The relying party ID and the Beryva origin are server settings, `BERYVA_RP_ID` and `BERYVA_ORIGIN`, defaulting to the app URL (localhost in development). **Production must use the shared parent domain.** Under `npm run dev:phone` both are set to the tunnel's address, which changes every run, so passkeys and device PINs made on the phone only work for that run (restore with the phrase or a passkey made on the same run).
+4. **Solana derivation:** written here (`lib/beryva/keys/slip10.ts`) and tested against SLIP-0010's official vectors and Phantom's address for a known phrase.
+5. **PIN per device.**
+6. **Timings:** 5 minutes idle, 30 minutes in total, 10 PIN tries, 72-hour wait for "start over".
+7. **HSM or KMS for the server's PIN keys:** decided at the mainnet pause point. **It is a launch blocker** (`docs/INTEGRATION_PLAN.md` section 13, `docs/ROADMAP.md` launch prep).
 
 ## 14. Not in I-4
 

@@ -175,7 +175,9 @@ export type NotificationType =
   | "community_report"
   // Phase I-3: security alerts about your own Beryva wallets.
   | "beryva_wallet_linked"
-  | "beryva_wallet_unlinked";
+  | "beryva_wallet_unlinked"
+  // Phase I-4: security events of the Beryva in-app wallet and its lock (`detail` says which).
+  | "beryva_security";
 
 export interface INotification extends Document {
   _id: Types.ObjectId;
@@ -189,7 +191,7 @@ export interface INotification extends Document {
   chatId?: Types.ObjectId;
   /** Phase C-2. */
   communityId?: Types.ObjectId;
-  /** Phase I-3: beryva_wallet_*: the wallet's short address (0x1234…abcd). */
+  /** Phase I-3: beryva_wallet_*: the wallet's short address (0x1234…abcd). Phase I-4: beryva_security: the event (lib/beryva/security-events.ts). */
   detail?: string;
   /** Phase 11 — the reaction emoji for message_reaction. */
   emoji?: string;
@@ -233,6 +235,7 @@ const notificationSchema = new Schema<INotification>(
         // Phase I-3: Beryva security alerts.
         "beryva_wallet_linked",
         "beryva_wallet_unlinked",
+        "beryva_security",
       ],
       required: true,
     },

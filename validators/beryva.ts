@@ -34,3 +34,109 @@ export const updateWalletSchema = z
   .refine((v) => v.nickname !== undefined || v.main !== undefined, "Nothing to change.");
 
 export const walletParamsSchema = z.object({ walletId: z.string().regex(/^[0-9a-f]{24}$/i) });
+
+// Phase I-4: the in-app wallet and the Beryva lock. Strict too; the
+// services check every value again (shapes, signatures, challenges).
+const b64u = (max: number) => z.string().regex(/^[A-Za-z0-9_-]+$/).max(max);
+const objectId = z.string().regex(/^[0-9a-f]{24}$/i);
+const deviceId = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+const hexSig = z.string().regex(/^[0-9a-f]{128}$/);
+const addresses = z.object({ evm: z.string().max(42), sol: z.string().max(44), btc: z.string().max(62) }).strict();
+
+export const keyChallengeSchema = z
+  .object({ purpose: z.enum(["pin", "device", "setup"]), deviceId: deviceId.optional() })
+  .strict()
+  .refine((v) => v.purpose === "device" || v.deviceId, "deviceId is required.");
+
+export const pinEvaluateSchema = z
+  .object({
+    deviceId,
+    challengeId: objectId,
+    blinded: b64u(64),
+    intent: z.enum(["unlock", "show_phrase", "change_pin", "add_passkey", "new_pin"]),
+    signature: b64u(200),
+  })
+  .strict();
+
+export const pinFailedSchema = z.object({ deviceId, proofChallengeId: objectId.optional() }).strict();
+
+export const lockProofSchema = z.object({ challengeId: objectId, signature: hexSig }).strict();
+
+export const setupSchema = z
+  .object({
+    deviceId,
+    challengeId: objectId,
+    lockProofPublicKey: z.string().regex(/^0[23][0-9a-f]{64}$/),
+    lockProof: hexSig,
+    deviceSignature: b64u(200),
+    addresses,
+    phraseChecked: z.literal(true),
+  })
+  .strict();
+
+export const registerDeviceSchema = z
+  .object({
+    mode: z.enum(["setup", "add"]),
+    deviceId,
+    signingPublicKey: b64u(200),
+    challengeId: objectId,
+    deviceSignature: b64u(200),
+    lockProof: hexSig.optional(),
+    method: z.enum(["passkey", "phrase"]).optional(),
+    addresses: addresses.optional(),
+    replacesDeviceId: deviceId.optional(),
+  })
+  .strict();
+
+export const passkeyOptionsSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("register") }).strict(),
+  z
+    .object({
+      kind: z.literal("authenticate"),
+      intent: z.enum(["unlock", "show_phrase", "change_pin", "add_device", "add_passkey"]),
+      deviceId: deviceId.optional(),
+    })
+    .strict(),
+]);
+
+// WebAuthn responses: checked in full by @simplewebauthn/server; here only their outline.
+const webauthnBase = {
+  id: b64u(1_400),
+  rawId: b64u(1_400),
+  type: z.literal("public-key"),
+  authenticatorAttachment: z.enum(["platform", "cross-platform"]).optional(),
+  clientExtensionResults: z.object({}).passthrough().optional(),
+};
+
+export const passkeyRegisterSchema = z
+  .object({
+    challengeId: objectId,
+    label: z.string().trim().max(60).optional(),
+    slot: z.object({ v: z.literal(1), iv: b64u(16), ct: b64u(64) }).strict().nullable(),
+    response: z
+      .object({
+        ...webauthnBase,
+        response: z
+          .object({ clientDataJSON: b64u(4_000), attestationObject: b64u(20_000), transports: z.array(z.string().max(20)).max(8).optional() })
+          .passthrough(),
+      })
+      .strict(),
+  })
+  .strict();
+
+export const passkeyAuthenticateSchema = z
+  .object({
+    challengeId: objectId,
+    response: z
+      .object({
+        ...webauthnBase,
+        response: z.object({ clientDataJSON: b64u(4_000), authenticatorData: b64u(4_000), signature: b64u(2_000), userHandle: b64u(200).optional() }).strict(),
+      })
+      .strict(),
+  })
+  .strict();
+
+export const startOverSchema = z.object({ code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code from the email.") }).strict();
+
+export const keyDeviceParamsSchema = z.object({ deviceId });
+export const passkeyParamsSchema = z.object({ passkeyId: objectId });

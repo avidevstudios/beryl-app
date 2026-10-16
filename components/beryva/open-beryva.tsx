@@ -37,15 +37,15 @@ export function OpenBeryva({ again = false }: { again?: boolean }) {
           Before you start
         </h2>
         <ul className="flex list-disc flex-col gap-2 pl-5 text-sm text-text">
-          <li>Beryva runs on Sepolia, an Ethereum test network. Nothing here has real money value.</li>
-          <li>Test ETH and test USDC are free from faucets. You can't buy, sell or cash them out.</li>
+          <li>Beryva runs on test networks: Ethereum Sepolia, Solana devnet and Bitcoin signet. Nothing here has real money value.</li>
+          <li>Test ETH, USDC, SOL and BTC are free from faucets. You can't buy, sell or cash them out.</li>
           <li>Never send real funds to an address you use here. They can be lost.</li>
           <li>You can link wallets you already own. Beryl can't move anything from them: every action needs your wallet to sign.</li>
         </ul>
         <NeverAskForKeys />
         <label htmlFor={checkboxId} className="flex min-h-tap cursor-pointer items-start gap-3 text-sm text-text">
           <input id={checkboxId} type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-primary" />
-          <span>I understand this is a test network and nothing in Beryva has real money value.</span>
+          <span>I understand Beryva uses test networks and nothing in it has real money value.</span>
         </label>
         {open.error && (
           <p role="alert" className="text-sm text-danger">

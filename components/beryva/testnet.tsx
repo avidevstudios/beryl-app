@@ -13,8 +13,9 @@ export function TestnetBadge() {
 
 export function TestnetNotice() {
   return (
-    <Notice tone="warning" title="Sepolia test network only">
-      Test ETH and test USDC have no real money value. Never send real funds to these addresses.
+    <Notice tone="warning" title="Test networks only">
+      Beryva uses Ethereum Sepolia, Solana devnet and Bitcoin signet. Test ETH, USDC, SOL and BTC have no real money value. Never send real funds to these
+      addresses.
     </Notice>
   );
 }

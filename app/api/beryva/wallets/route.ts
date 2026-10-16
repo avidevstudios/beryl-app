@@ -6,14 +6,14 @@ import { linkWalletSchema } from "@/validators/beryva";
 
 /** Phase I-3: my linked wallets (main first). */
 export async function GET(req: NextRequest) {
-  const route = await beryvaRoute(req);
+  const route = await beryvaRoute(req, { lockGate: true });
   if (!route.ok) return route.response;
   return jsonOk({ wallets: await listWallets(route.userId) });
 }
 
 /** Phase I-3: link a wallet with its signed Sign-In with Ethereum message (from POST /api/beryva/wallets/nonce). */
 export async function POST(req: NextRequest) {
-  const route = await beryvaRoute(req);
+  const route = await beryvaRoute(req, { lockGate: true });
   if (!route.ok) return route.response;
   const parsed = linkWalletSchema.safeParse(await readJson(req));
   if (!parsed.success) return jsonError(400, parsed.error.issues[0]?.message ?? "Invalid request.", "bad_request");

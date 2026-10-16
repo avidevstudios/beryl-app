@@ -39,8 +39,14 @@ const balances = {
   checkedAt: new Date().toISOString(),
 };
 
+// Phase I-4: no in-app wallet yet, unless a test says otherwise.
+const NO_IN_APP_WALLET = {
+  status: { opened: true, hasWallet: false, unlocked: false, unlock: null, addresses: null, createdAt: null, passkeyCount: 0, device: null, startOver: null },
+};
+
 let fetchMock: ReturnType<typeof vi.fn>;
-function stubFetch(routes: Record<string, unknown | ((body: unknown) => { status?: number; body: unknown })>) {
+function stubFetch(given: Record<string, unknown | ((body: unknown) => { status?: number; body: unknown })>) {
+  const routes: typeof given = { "GET /api/beryva/keys/status": NO_IN_APP_WALLET, ...given };
   fetchMock = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
     const key = `${init?.method ?? "GET"} ${url}`;
     const route = routes[key];
@@ -107,7 +113,7 @@ describe("Open your Beryva wallet", () => {
 
     const open = screen.getByRole("button", { name: "Open Beryva" });
     expect(open).toBeDisabled();
-    await user.click(screen.getByRole("checkbox", { name: /I understand this is a test network/ }));
+    await user.click(screen.getByRole("checkbox", { name: /I understand Beryva uses test networks/ }));
     await user.click(open);
     await waitFor(() => expect(bodyOf("POST", "/api/beryva/account/open")).toEqual({ agree: true }));
     expect(await screen.findByRole("heading", { level: 1, name: "Beryva wallet" })).toBeInTheDocument();
@@ -120,13 +126,15 @@ describe("Wallet screen", () => {
     withClient(<BeryvaWallet walletConnectProjectId={null} />);
     expect(await screen.findByText("No wallets linked yet")).toBeInTheDocument();
     expect(screen.getByText("Test network")).toBeInTheDocument();
-    expect(screen.getByText("Sepolia test network only")).toBeInTheDocument();
+    expect(screen.getByText("Test networks only")).toBeInTheDocument();
+    // Phase I-4: before the in-app wallet exists, the screen offers to create it (the one orange action).
+    expect(screen.getByRole("link", { name: "Create wallet" })).toHaveAttribute("href", "/wallet/keys/setup");
     expect(screen.getByRole("link", { name: /Google Cloud Sepolia faucet/ })).toHaveAttribute(
       "href",
       "https://cloud.google.com/application/web3/faucet/ethereum/sepolia"
     );
     expect(screen.getByRole("link", { name: /Circle USDC faucet/ })).toHaveAttribute("href", "https://faucet.circle.com");
-    for (const link of screen.getAllByRole("link")) expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    for (const link of screen.getAllByRole("link").filter((l) => l.getAttribute("target") === "_blank")) expect(link).toHaveAttribute("rel", "noopener noreferrer");
     expect(screen.getAllByRole("button", { name: "Link a wallet" })).toHaveLength(1); // one primary action
     expect(calls("GET", "/api/beryva/wallets/balances")).toBe(0); // nothing to read
   });

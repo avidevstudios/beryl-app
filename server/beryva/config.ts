@@ -33,3 +33,53 @@ export function siweSite(): { domain: string; origin: string; scheme: "http" | "
   const url = new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000");
   return { domain: url.host, origin: url.origin, scheme: url.protocol === "https:" ? "https" : "http" };
 }
+
+/**
+ * Phase I-4: where passkeys for the Beryva lock belong.
+ *
+ * - BERYVA_ORIGIN: the exact origin the wallet pages are served from
+ *   (scheme, host and port). Defaults to NEXT_PUBLIC_APP_URL's origin, which
+ *   is http://localhost:3000 in development and the tunnel's https URL under
+ *   `npm run dev:phone`.
+ * - BERYVA_RP_ID: the passkey relying party ID. Defaults to that origin's
+ *   host name (localhost in development). In production it must be the
+ *   shared parent domain (for example beryl.app, not wallet.beryl.app), so
+ *   passkeys keep working when Beryva moves to its own subdomain.
+ *
+ * Passkeys only work on the exact relying party they were made for, and
+ * only over https (or http://localhost).
+ */
+export function passkeySite(): { rpId: string; origin: string; rpName: string } {
+  const origin = new URL(process.env.BERYVA_ORIGIN?.trim() || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").origin;
+  const rpId = process.env.BERYVA_RP_ID?.trim() || new URL(origin).hostname;
+  return { rpId, origin, rpName: "Beryl" };
+}
+
+/**
+ * Phase I-4: BERYVA_OPRF_KEY_ENCRYPTION_KEY (server-only, 32 random bytes as
+ * base64 or hex) encrypts each device's OPRF key in the database, so a
+ * database leak alone can't even run the server's half of a PIN check.
+ * Required in production. In development and tests, without it, a fixed
+ * development key is used (never use that with real data).
+ */
+export function oprfKeyEncryptionKey(): Uint8Array | null {
+  const raw = process.env.BERYVA_OPRF_KEY_ENCRYPTION_KEY?.trim();
+  if (raw) {
+    const bytes = /^[0-9a-f]{64}$/i.test(raw) ? Buffer.from(raw, "hex") : Buffer.from(raw, "base64");
+    return bytes.length === 32 ? new Uint8Array(bytes) : null;
+  }
+  if (process.env.NODE_ENV === "production") return null;
+  return new Uint8Array(Buffer.from("beryva-development-only-oprf-key!", "utf8").subarray(0, 32));
+}
+
+/** Phase I-4: Solana devnet RPC (server-only). Development falls back to the public devnet endpoint. */
+export function solanaRpcUrl(): string | null {
+  const configured = process.env.BERYVA_SOLANA_RPC_URL?.trim();
+  if (configured) return configured;
+  return process.env.NODE_ENV === "production" ? null : "https://api.devnet.solana.com";
+}
+
+/** Phase I-4: an Esplora API for Bitcoin signet (server-only). Defaults to mempool.space's signet API. */
+export function bitcoinEsploraUrl(): string {
+  return (process.env.BERYVA_BITCOIN_ESPLORA_URL?.trim() || "https://mempool.space/signet/api").replace(/\/+$/, "");
+}

@@ -72,7 +72,9 @@ tunnel.once("url", (url) => {
   const host = new URL(url).host;
   next = spawn(process.execPath, [require.resolve("next/dist/bin/next"), "dev", "-p", String(PORT)], {
     stdio: "inherit",
-    env: { ...process.env, BERYL_DEV_TUNNEL_HOST: host, NEXT_PUBLIC_APP_URL: url },
+    // Phase I-4: passkeys for the Beryva lock belong to the tunnel's own address
+    // (a new one each run, so passkeys and device PINs made here only work for that run).
+    env: { ...process.env, BERYL_DEV_TUNNEL_HOST: host, NEXT_PUBLIC_APP_URL: url, BERYVA_ORIGIN: url, BERYVA_RP_ID: host },
   });
   next.on("exit", (code) => stop(code ?? 0));
 

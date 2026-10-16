@@ -145,3 +145,10 @@ All four arrive in I-4, all on test networks:
 | BTC | Bitcoin test network (testnet or signet, see `docs/beryva-key-design.md`) |
 
 This replaces "EVM only, no Solana" (section 4). Linked outside wallets (I-3) stay EVM only for now.
+
+### I-4: the Beryva in-app wallet and lock (built 2026-10-16)
+
+- Built from `docs/beryva-key-design.md` (approved 2026-10-16; the changes made while building are listed at its top). How it works: `docs/beryva.md`.
+- Owner decisions: Bitcoin **signet**; "Show recovery phrase" again behind a fresh check with an alert every time; passkey relying party and origin are settings (`BERYVA_RP_ID`, `BERYVA_ORIGIN`), production must use the shared parent domain; Solana derivation written in-house with SLIP-0010's vectors; PIN per device; 5 minutes idle, 30 in total, 10 PIN tries, 72-hour start-over wait.
+- **Launch blocker:** whether the server's PIN keys (the OPRF keys) must move into an HSM or a cloud KMS is decided at the mainnet pause point. Until then they are encrypted with `BERYVA_OPRF_KEY_ENCRYPTION_KEY`.
+- **Launch blocker:** the money area moves to its own subdomain (section 6) before any mainnet; until then XSS anywhere on Beryl's origin could act on an unlocked wallet in the same browser.

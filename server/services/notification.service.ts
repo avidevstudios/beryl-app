@@ -59,7 +59,7 @@ export type AppNotificationType = (typeof APP_NOTIFICATION_TYPES)[number];
  * purpose: no other person is involved and there's no Settings switch for
  * them, so they can't be turned off. Created by createSecurityNotification.
  */
-export const SECURITY_NOTIFICATION_TYPES = ["beryva_wallet_linked", "beryva_wallet_unlinked"] as const;
+export const SECURITY_NOTIFICATION_TYPES = ["beryva_wallet_linked", "beryva_wallet_unlinked", "beryva_security"] as const;
 export type SecurityNotificationType = (typeof SECURITY_NOTIFICATION_TYPES)[number];
 const LISTED_NOTIFICATION_TYPES: readonly string[] = [...APP_NOTIFICATION_TYPES, ...SECURITY_NOTIFICATION_TYPES];
 
@@ -446,6 +446,8 @@ async function toViews(rows: LeanNotification[]): Promise<NotificationView[]> {
     }
     // Phase I-3: security alerts open the wallet screen.
     else if (type === "beryva_wallet_linked" || type === "beryva_wallet_unlinked") href = "/wallet";
+    // Phase I-4: in-app wallet security events open Beryva security.
+    else if (type === "beryva_security") href = "/wallet/security";
     else if (row.chatId) href = `/chat/${row.chatId.toString()}`;
     else if (row.groupId) href = group ? `/groups/${group._id.toString()}` : null;
 

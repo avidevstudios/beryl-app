@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createNonce, NONCE_HEADER, securityHeaders } from "@/lib/security/headers";
+import { createNonce, isKeyPagePath, NONCE_HEADER, securityHeaders } from "@/lib/security/headers";
 
 /**
  * Phase I-2 — a fresh CSP nonce and the security headers on every response.
@@ -12,6 +12,8 @@ export function middleware(request: NextRequest) {
     nonce,
     isDev: process.env.NODE_ENV !== "production",
     supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    // Phase I-4: Beryva key pages get the stricter policy.
+    keyPage: isKeyPagePath(request.nextUrl.pathname),
   });
 
   const requestHeaders = new Headers(request.headers);

@@ -8,7 +8,7 @@ type Params = { params: Promise<{ walletId: string }> };
 
 /** Phase I-3: change a linked wallet's nickname, or make it the main wallet. */
 export async function PATCH(req: NextRequest, { params }: Params) {
-  const route = await beryvaRoute(req);
+  const route = await beryvaRoute(req, { lockGate: true });
   if (!route.ok) return route.response;
   const ids = walletParamsSchema.safeParse(await params);
   if (!ids.success) return walletFailure({ ok: false, reason: "not_found" });
@@ -24,7 +24,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
 /** Phase I-3: unlink a wallet (the screen asks to confirm first). */
 export async function DELETE(req: NextRequest, { params }: Params) {
-  const route = await beryvaRoute(req);
+  const route = await beryvaRoute(req, { lockGate: true });
   if (!route.ok) return route.response;
   const ids = walletParamsSchema.safeParse(await params);
   if (!ids.success) return walletFailure({ ok: false, reason: "not_found" });
