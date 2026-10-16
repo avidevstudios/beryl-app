@@ -5,6 +5,7 @@
   "description": "Beryl — private/group messaging, phone & username discovery, status, TikTok-style channels, and WebRTC calls.",
   "scripts": {
     "dev": "next dev",
+    "dev:phone": "node scripts/dev-phone.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint . --ext .ts,.tsx",
@@ -14,7 +15,9 @@
     "test:watch": "vitest",
     "format": "prettier --write .",
     "seed": "tsx scripts/seed.ts",
-    "seed:reset": "tsx scripts/reset-and-seed.ts"
+    "seed:reset": "tsx scripts/reset-and-seed.ts",
+    "songs:import": "tsx scripts/import-songs.ts",
+    "songs:status": "tsx scripts/set-song-status.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "3.9.0",
@@ -60,6 +63,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "4.3.1",
     "autoprefixer": "10.4.19",
+    "cloudflared": "0.7.3",
     "eslint": "8.57.0",
     "eslint-config-next": "15.5.28",
     "jsdom": "24.1.1",

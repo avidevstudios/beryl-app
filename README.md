@@ -72,6 +72,22 @@ new MessageBubble senderName + 1 new MessageComposer typingEndpoint).
 **If something fails:** paste the exact terminal output and I'll fix it
 before continuing.
 
+## Testing on your phone
+
+Camera, microphone and calls need HTTPS, so a phone can't use `http://<your-pc>:3000`. Run:
+
+```bash
+npm run dev:phone
+```
+
+It starts the dev server and a temporary HTTPS link (a Cloudflare quick tunnel, no account needed), then prints the link to open on your phone. Stop `npm run dev` first: both use port 3000.
+
+- The link is different every time you run the command.
+- It only works while the command is running. Ctrl+C closes it.
+- Don't share it. Anyone with the link reaches your dev server and your dev database.
+- Sign in on the phone with the usual email code. Without Resend configured, the code is printed in this terminal.
+- This is for development only. Production settings don't change.
+
 ## Project structure so far
 
 ```

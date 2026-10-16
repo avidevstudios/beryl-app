@@ -1,3 +1,8 @@
+const { PHASE_DEVELOPMENT_SERVER } = require("next/constants");
+
+/** `npm run dev:phone` (scripts/dev-phone.mjs) sets this to its Cloudflare quick tunnel host. */
+const TUNNEL_HOST = /^[a-z0-9-]+\.trycloudflare\.com$/;
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -20,4 +25,11 @@ const nextConfig = {
   },
 };
 
-module.exports = nextConfig;
+module.exports = (phase) => {
+  const tunnelHost = process.env.BERYL_DEV_TUNNEL_HOST;
+  // Phone testing: the dev server only, and only that one tunnel host. Production builds never see this.
+  if (phase === PHASE_DEVELOPMENT_SERVER && tunnelHost && TUNNEL_HOST.test(tunnelHost)) {
+    return { ...nextConfig, allowedDevOrigins: [tunnelHost] };
+  }
+  return nextConfig;
+};
