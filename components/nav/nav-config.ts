@@ -48,6 +48,7 @@ const FOCUSED_SCREENS: RegExp[] = [
   /^\/channels\/c\/[^/]+\/(post|manage)/, // a community post, community moderator tools
   /^\/channels\/community\/new/, // creating a community
   /^\/channels\/song\/[^/]+/, // a song's page (Phase C-3)
+  /^\/wallet\/send(\/|$)/, // sending and its review (Phase I-5, DESIGN_SPEC.md section 7)
 ];
 
 export function isFocusedScreen(pathname: string): boolean {

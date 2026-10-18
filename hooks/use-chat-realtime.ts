@@ -50,6 +50,11 @@ export function useChatRealtime(options: UseChatRealtimeOptions): void {
       const p = payload as { userId: string; messageIds: string[] };
       optionsRef.current.onMessageEvent?.({ type: "delivered", userId: p.userId, messageIds: p.messageIds });
     },
+    // Phase I-5: a Beryva payment in this conversation changed status; its bubble refreshes itself.
+    "payment:updated": (payload) => {
+      const paymentId = (payload as { paymentId?: string }).paymentId;
+      if (paymentId && typeof window !== "undefined") window.dispatchEvent(new CustomEvent("beryva:payment-updated", { detail: { paymentId } }));
+    },
     typing: (payload) => {
       const p = payload as { userId: string; isTyping: boolean };
       optionsRef.current.onTyping?.(p.userId, p.isTyping);

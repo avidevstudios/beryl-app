@@ -43,20 +43,24 @@ const deviceId = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][
 const hexSig = z.string().regex(/^[0-9a-f]{128}$/);
 const addresses = z.object({ evm: z.string().max(42), sol: z.string().max(44), btc: z.string().max(62) }).strict();
 
+// Phase I-5: "gate" (seal this device's passkey gate) and "btc_change" (register the Bitcoin change address).
 export const keyChallengeSchema = z
-  .object({ purpose: z.enum(["pin", "device", "setup"]), deviceId: deviceId.optional() })
+  .object({ purpose: z.enum(["pin", "device", "setup", "gate", "btc_change"]), deviceId: deviceId.optional() })
   .strict()
-  .refine((v) => v.purpose === "device" || v.deviceId, "deviceId is required.");
+  .refine((v) => v.purpose === "device" || v.purpose === "btc_change" || v.deviceId, "deviceId is required.");
 
 export const pinEvaluateSchema = z
   .object({
     deviceId,
     challengeId: objectId,
     blinded: b64u(64),
-    intent: z.enum(["unlock", "show_phrase", "change_pin", "add_passkey", "new_pin"]),
+    intent: z.enum(["unlock", "show_phrase", "change_pin", "add_passkey", "new_pin", "send"]),
     signature: b64u(200),
+    // Phase I-5: the send a "send" PIN confirms.
+    sendId: objectId.optional(),
   })
-  .strict();
+  .strict()
+  .refine((v) => v.intent !== "send" || v.sendId, "sendId is required.");
 
 export const pinFailedSchema = z.object({ deviceId, proofChallengeId: objectId.optional() }).strict();
 
@@ -93,8 +97,9 @@ export const passkeyOptionsSchema = z.discriminatedUnion("kind", [
   z
     .object({
       kind: z.literal("authenticate"),
-      intent: z.enum(["unlock", "show_phrase", "change_pin", "add_device", "add_passkey"]),
+      intent: z.enum(["unlock", "show_phrase", "change_pin", "add_device", "add_passkey", "send"]),
       deviceId: deviceId.optional(),
+      sendId: objectId.optional(),
     })
     .strict(),
 ]);
@@ -124,17 +129,68 @@ export const passkeyRegisterSchema = z
   })
   .strict();
 
-export const passkeyAuthenticateSchema = z
+const assertion = z
   .object({
-    challengeId: objectId,
-    response: z
-      .object({
-        ...webauthnBase,
-        response: z.object({ clientDataJSON: b64u(4_000), authenticatorData: b64u(4_000), signature: b64u(2_000), userHandle: b64u(200).optional() }).strict(),
-      })
-      .strict(),
+    ...webauthnBase,
+    response: z.object({ clientDataJSON: b64u(4_000), authenticatorData: b64u(4_000), signature: b64u(2_000), userHandle: b64u(200).optional() }).strict(),
   })
   .strict();
+
+export const passkeyAuthenticateSchema = z.object({ challengeId: objectId, response: assertion }).strict();
+
+// Phase I-5: the passkey gate (a passkey without PRF confirms sends on this device).
+export const gateSealSchema = z
+  .object({ mode: z.literal("seal"), deviceId, challengeId: objectId, blinded: b64u(64), deviceSignature: b64u(200), lockProof: hexSig })
+  .strict();
+export const gateOpenSchema = z
+  .object({ mode: z.literal("open"), deviceId, challengeId: objectId, blinded: b64u(64), deviceSignature: b64u(200), response: assertion })
+  .strict();
+export const gateSchema = z.discriminatedUnion("mode", [gateSealSchema, gateOpenSchema]);
+
+export const btcChangeSchema = z
+  .object({ challengeId: objectId, lockProof: hexSig, address: z.string().regex(/^tb1q[02-9ac-hj-np-z]{38}$/) })
+  .strict();
+
+// Phase I-5: sends, history and settings.
+const assetKey = z.enum(["ETH", "USDC", "SOL", "BTC"]);
+export const sendDraftSchema = z
+  .object({
+    idempotencyKey: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/, "That request isn't valid."),
+    asset: assetKey,
+    linkedWalletId: objectId.optional(),
+    to: z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("address"), value: z.string().trim().min(1).max(120) }).strict(),
+      z.object({ kind: z.literal("username"), value: z.string().trim().regex(/^@?[A-Za-z0-9._]{3,24}$/, "Enter a valid @username.") }).strict(),
+      z.object({ kind: z.literal("user"), userId: objectId }).strict(),
+    ]),
+    amount: z.union([z.literal("max"), z.string().trim().regex(/^\d{1,30}(\.\d{1,18})?$/, "Enter an amount like 1.5.")]),
+    btcSpeed: z.enum(["slow", "normal", "fast"]).optional(),
+    chat: z
+      .object({ chatId: objectId.optional(), groupId: objectId.optional() })
+      .strict()
+      .refine((v) => Boolean(v.chatId) !== Boolean(v.groupId), "Pick one chat.")
+      .optional(),
+  })
+  .strict();
+
+export const sendSubmitSchema = z.object({ signed: z.string().min(10).max(200_000).regex(/^[A-Za-z0-9+/=x]+$/) }).strict();
+export const sendExternalSchema = z.object({ hash: z.string().regex(/^0x[0-9a-fA-F]{64}$/) }).strict();
+export const sendParamsSchema = z.object({ sendId: objectId });
+export const transferParamsSchema = z.object({ transferId: objectId });
+export const historyQuerySchema = z
+  .object({
+    asset: assetKey.optional(),
+    direction: z.enum(["in", "out"]).optional(),
+    cursor: z.string().max(200).optional(),
+    limit: z.coerce.number().int().min(1).max(50).optional(),
+  })
+  .strict();
+export const recipientQuerySchema = z.object({ username: z.string().trim().regex(/^@?[A-Za-z0-9._]{3,24}$/), asset: assetKey }).strict();
+export const sendSettingsSchema = z.object({ sendByUsername: z.boolean() }).strict();
+export const inviteSchema = z
+  .object({ chatId: objectId.optional(), groupId: objectId.optional() })
+  .strict()
+  .refine((v) => Boolean(v.chatId) !== Boolean(v.groupId), "Pick one chat.");
 
 export const startOverSchema = z.object({ code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code from the email.") }).strict();
 

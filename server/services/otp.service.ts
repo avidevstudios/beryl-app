@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { connectToDatabase } from "@/lib/mongodb";
 import { OtpCode } from "@/models/OtpCode";
@@ -7,10 +8,9 @@ const CODE_LENGTH = 6;
 const CODE_TTL_MINUTES = 10;
 const MAX_VERIFY_ATTEMPTS = 5;
 
-function generateCode(): string {
-  const max = 10 ** CODE_LENGTH;
-  const n = Math.floor(Math.random() * max);
-  return n.toString().padStart(CODE_LENGTH, "0");
+/** A uniform 6-digit code from the OS CSPRNG (never Math.random, which is predictable). */
+export function generateCode(): string {
+  return randomInt(0, 10 ** CODE_LENGTH).toString().padStart(CODE_LENGTH, "0");
 }
 
 export async function requestOtp(email: string, purpose: "sign_in" | "verify_email"): Promise<void> {

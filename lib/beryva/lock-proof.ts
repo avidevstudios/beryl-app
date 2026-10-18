@@ -21,10 +21,28 @@ export type ProofPurpose =
   | "add_passkey"
   | "setup"
   | "add_device"
-  | "cancel_start_over";
+  | "cancel_start_over"
+  // Phase I-5
+  | "send"
+  | "gate_seal"
+  | "btc_change";
 
 export function lockProofMessage(p: { purpose: ProofPurpose; userId: string; challengeId: string; challenge: string }): string {
   return `beryva-lock-proof-v1\n${p.purpose}\n${p.userId}\n${p.challengeId}\n${p.challenge}`;
+}
+
+/**
+ * Phase I-5: the lock proof for a send covers the transaction's approval
+ * hash (docs/beryva-key-design.md 4.4), so a PIN check made for one
+ * transaction can't approve another.
+ */
+export function sendProofMessage(p: { userId: string; challengeId: string; challenge: string; intentHash: string }): string {
+  return lockProofMessage({ purpose: "send", userId: p.userId, challengeId: p.challengeId, challenge: `${p.challenge}|${p.intentHash}` });
+}
+
+/** Phase I-5: the passkey challenge for a send: random bytes and the transaction's approval hash, hashed together. */
+export function sendPasskeyChallenge(nonce: string, intentHash: string): Uint8Array {
+  return sha256(utf8(`beryva-send-v1|${nonce}|${intentHash}`));
 }
 
 export function signLockProof(privateKey: Uint8Array, message: string): string {

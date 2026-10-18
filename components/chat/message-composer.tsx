@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Send, Plus, X, FileText, Film, Music, Reply, Pencil, Check, Image as ImageIcon, File as FileIcon, Mic } from "lucide-react";
+import { Send, Plus, X, FileText, Film, Music, Reply, Pencil, Check, Image as ImageIcon, File as FileIcon, Mic, Coins } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -32,6 +32,8 @@ interface MessageComposerProps {
   editing?: { key: string; text: string; allowEmpty: boolean } | null;
   onSubmitEdit?: (text: string) => void;
   onCancelEdit?: () => void;
+  /** Phase I-5 — adds "Crypto" to the "+" menu (send crypto from Beryva in this chat). */
+  onCrypto?: () => void;
 }
 
 const ALL_TYPES = Object.keys(ALLOWED_MIME_TYPES);
@@ -78,6 +80,7 @@ export function MessageComposer({
   editing,
   onSubmitEdit,
   onCancelEdit,
+  onCrypto,
 }: MessageComposerProps) {
   const draftKey = uploadContext?.targetId ?? chatId;
   const [value, setValue] = useState(() => (typeof window === "undefined" ? "" : readDraft(draftKey)));
@@ -258,6 +261,7 @@ export function MessageComposer({
                 entries={[
                   { label: "Media", icon: <ImageIcon className="h-5 w-5" aria-hidden="true" />, onSelect: () => pickFile("media") },
                   { label: "File", icon: <FileIcon className="h-5 w-5" aria-hidden="true" />, onSelect: () => pickFile("file") },
+                  ...(onCrypto ? [{ label: "Crypto", icon: <Coins className="h-5 w-5" aria-hidden="true" />, onSelect: onCrypto }] : []),
                 ]}
                 trigger={(props) => (
                   <button

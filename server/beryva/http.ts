@@ -4,6 +4,7 @@ import { Errors, jsonError } from "@/server/lib/api-response";
 import { isBeryvaEnabled } from "@/server/beryva/config";
 import { requestContext, type BeryvaRequestContext } from "@/server/beryva/request-context";
 import type { WalletFailure } from "@/server/beryva/wallet.service";
+import type { SendFailure, SendReason } from "@/server/beryva/send/send.service";
 import { MAX_LINKED_WALLETS, PIN_LIMITS } from "@/lib/beryva/limits";
 import { requireUnlockedIfWallet, type KeyActor, type LockFailure, type LockReason } from "@/server/beryva/lock/lock.service";
 
@@ -93,7 +94,47 @@ const LOCK_FAILURES: Record<Exclude<LockReason, "rate_limited">, { status: numbe
   code_invalid: { status: 400, message: "That code isn't right. Check the email and try again." },
   code_expired: { status: 400, message: "That code expired or was used too many times. Ask for a new one." },
   server_misconfigured: { status: 503, message: "Beryva isn't set up on this server yet." },
+  send_unknown: { status: 409, message: "This send can't be confirmed anymore. Start it again." },
+  gate_not_set: { status: 409, message: "Your passkey can't confirm sends on this device yet. Use your PIN, then turn it on in Beryva security." },
 };
+
+/** Phase I-5: a send that can't go ahead. The message comes from the service (it often names amounts). */
+const SEND_STATUS: Record<Exclude<SendReason, "rate_limited">, number> = {
+  not_opened: 403,
+  no_wallet: 404,
+  locked: 423,
+  bad_input: 400,
+  invalid_address: 400,
+  self_send: 400,
+  recipient_not_found: 404,
+  recipient_no_wallet: 409,
+  not_in_chat: 403,
+  cannot_message: 403,
+  limit_per_send: 422,
+  limit_daily: 422,
+  linked_unknown: 404,
+  not_found: 404,
+  expired: 410,
+  not_draft: 409,
+  approval_required: 403,
+  tx_changed: 409,
+  wrong_signer: 400,
+  malformed: 400,
+  chain_unavailable: 503,
+  insufficient: 422,
+  needs_gas: 422,
+  rent_recipient: 422,
+  rent_sender: 422,
+  too_small: 422,
+};
+
+export function sendFailure(failure: SendFailure): Response {
+  if (failure.reason === "rate_limited") return Errors.rateLimited(failure.resetAt ?? new Date());
+  return NextResponse.json(
+    { error: { message: failure.message, code: failure.reason, ...(failure.recipient !== undefined ? { recipient: failure.recipient } : {}) } },
+    { status: SEND_STATUS[failure.reason] }
+  );
+}
 
 export function lockFailure(failure: LockFailure): Response {
   if (failure.reason === "rate_limited") return Errors.rateLimited(failure.resetAt ?? new Date());

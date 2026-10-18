@@ -1,0 +1,141 @@
+import { Schema, model, models, Types, type Document, type Model } from "mongoose";
+
+/**
+ * Phase I-5: one send, from review to the network's answer.
+ *
+ * - `draft`: reviewed, with an unsigned transaction the server built
+ *   (`unsigned`). Expires after DRAFT_TTL_MINUTES.
+ * - `broadcasting`: claimed by one submit (an atomic status change, so a
+ *   double tap can't send twice), then handed to the network.
+ * - `pending`: the network has it (`hash`); `confirmed` once it's in a
+ *   block that succeeded, `failed` with a reason otherwise.
+ * - `cancelled`: left before confirming.
+ *
+ * `idempotencyKey` is made by the send screen once per send; the same key
+ * returns the same send instead of a new one (unique per user).
+ *
+ * Linked outside wallets (`source: "linked"`) sign and broadcast in the
+ * person's own wallet; Beryl only records the hash and checks it on chain.
+ */
+export type SendStatus = "draft" | "broadcasting" | "pending" | "confirmed" | "failed" | "cancelled";
+export type SendAsset = "ETH" | "USDC" | "SOL" | "BTC";
+
+export interface IBeryvaSend extends Document {
+  _id: Types.ObjectId;
+  userId: Types.ObjectId;
+  idempotencyKey: string;
+  source: "beryva" | "linked";
+  linkedWalletId?: Types.ObjectId | null;
+  asset: SendAsset;
+  network: "sepolia" | "solana-devnet" | "bitcoin-signet";
+  fromAddress: string;
+  toAddress: string;
+  /** How the recipient was chosen, and who they are when they're on Beryl. */
+  recipient: { via: "address" | "username" | "chat"; userId?: Types.ObjectId | null };
+  /** Base units, decimal string. */
+  amount: string;
+  max: boolean;
+  fee: {
+    /** What it will most likely cost (base units of the network's coin). */
+    estimated: string;
+    /** The most it can cost (EVM: gas limit × max fee per gas). */
+    max: string;
+    speed?: "slow" | "normal" | "fast" | null;
+    /** BTC: sat/vB. SOL: micro-lamports per compute unit. */
+    rate?: number | null;
+  };
+  /** The unsigned transaction and its approval hash. */
+  unsigned?: {
+    payload: string;
+    intentHash: string;
+    preparedAt: Date;
+    nonce?: number | null;
+    lastValidBlockHeight?: string | null;
+    btcInputs?: { txid: string; vout: number }[];
+  } | null;
+  firstToAddress: boolean;
+  status: SendStatus;
+  hash?: string | null;
+  /** The signed transaction, kept so it can be handed to the network again if it didn't answer. Public once broadcast. */
+  signed?: string | null;
+  confirmations: number;
+  blockNumber?: number | null;
+  failureReason?: string | null;
+  chat?: { chatId?: Types.ObjectId | null; groupId?: Types.ObjectId | null; messageId?: Types.ObjectId | null } | null;
+  expiresAt: Date;
+  broadcastAt?: Date | null;
+  confirmedAt?: Date | null;
+  lastCheckedAt?: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const beryvaSendSchema = new Schema<IBeryvaSend>(
+  {
+    userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    idempotencyKey: { type: String, required: true, maxlength: 64 },
+    source: { type: String, enum: ["beryva", "linked"], required: true },
+    linkedWalletId: { type: Schema.Types.ObjectId, ref: "LinkedWallet", default: null },
+    asset: { type: String, enum: ["ETH", "USDC", "SOL", "BTC"], required: true },
+    network: { type: String, enum: ["sepolia", "solana-devnet", "bitcoin-signet"], required: true },
+    fromAddress: { type: String, required: true },
+    toAddress: { type: String, required: true },
+    recipient: {
+      type: new Schema({ via: { type: String, enum: ["address", "username", "chat"], required: true }, userId: { type: Schema.Types.ObjectId, ref: "User", default: null } }, { _id: false }),
+      required: true,
+    },
+    amount: { type: String, required: true },
+    max: { type: Boolean, default: false },
+    fee: {
+      type: new Schema(
+        { estimated: String, max: String, speed: { type: String, enum: ["slow", "normal", "fast", null], default: null }, rate: { type: Number, default: null } },
+        { _id: false }
+      ),
+      required: true,
+    },
+    unsigned: {
+      type: new Schema(
+        {
+          payload: { type: String, required: true },
+          intentHash: { type: String, required: true },
+          preparedAt: { type: Date, required: true },
+          nonce: { type: Number, default: null },
+          lastValidBlockHeight: { type: String, default: null },
+          btcInputs: { type: [new Schema({ txid: String, vout: Number }, { _id: false })], default: undefined },
+        },
+        { _id: false }
+      ),
+      default: null,
+    },
+    firstToAddress: { type: Boolean, default: false },
+    status: { type: String, enum: ["draft", "broadcasting", "pending", "confirmed", "failed", "cancelled"], required: true },
+    hash: { type: String, default: null },
+    signed: { type: String, default: null, select: false },
+    confirmations: { type: Number, default: 0 },
+    blockNumber: { type: Number, default: null },
+    failureReason: { type: String, default: null, maxlength: 300 },
+    chat: {
+      type: new Schema(
+        {
+          chatId: { type: Schema.Types.ObjectId, ref: "Chat", default: null },
+          groupId: { type: Schema.Types.ObjectId, ref: "Group", default: null },
+          messageId: { type: Schema.Types.ObjectId, ref: "Message", default: null },
+        },
+        { _id: false }
+      ),
+      default: null,
+    },
+    expiresAt: { type: Date, required: true },
+    broadcastAt: { type: Date, default: null },
+    confirmedAt: { type: Date, default: null },
+    lastCheckedAt: { type: Date, default: null },
+  },
+  { timestamps: true }
+);
+
+beryvaSendSchema.index({ userId: 1, idempotencyKey: 1 }, { unique: true });
+beryvaSendSchema.index({ userId: 1, asset: 1, status: 1, broadcastAt: -1 });
+beryvaSendSchema.index({ status: 1, lastCheckedAt: 1 });
+beryvaSendSchema.index({ network: 1, hash: 1 });
+
+export const BeryvaSend: Model<IBeryvaSend> = models.BeryvaSend || model<IBeryvaSend>("BeryvaSend", beryvaSendSchema);

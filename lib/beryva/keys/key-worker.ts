@@ -1,7 +1,8 @@
 import { deleteDevice, getDevice, putDevice, type DeviceRecord } from "@/lib/beryva/keys/device-store";
 import { deriveWallet, lockProofKeyFromEntropy } from "@/lib/beryva/keys/derive";
 import { entropyToWords, newEntropy, wordsToEntropy } from "@/lib/beryva/keys/phrase";
-import { deviceSlotKey, openSlot, passkeySlotKey, sealSlot, slotAad, stretchPin, type SealedSlot } from "@/lib/beryva/keys/slots";
+import { deviceSlotKey, gateInput, gateSlotKey, openSlot, passkeySlotKey, sealSlot, slotAad, stretchPin, type SealedSlot } from "@/lib/beryva/keys/slots";
+import { btcChangeFromEntropy, signSend } from "@/lib/beryva/keys/sign";
 import { oprfBlind, oprfFinalize } from "@/lib/beryva/oprf";
 import { signLockProof } from "@/lib/beryva/lock-proof";
 import { fromB64u, toB64u, utf8, wipe } from "@/lib/beryva/keys/bytes";
@@ -31,6 +32,8 @@ const SETUP_HOLD_MS = 15 * 60 * 1000;
 let held: Uint8Array | null = null;
 let holdTimer: ReturnType<typeof setTimeout> | null = null;
 let pinState: { input: Uint8Array; blind: bigint } | null = null;
+/** Phase I-5: the passkey gate's blinding, between asking the server and opening or sealing the gate slot. */
+let gateState: { input: Uint8Array; blind: bigint } | null = null;
 
 function hold(entropy: Uint8Array, ms = HOLD_MS) {
   wipeAll();
@@ -39,9 +42,10 @@ function hold(entropy: Uint8Array, ms = HOLD_MS) {
 }
 
 function wipeAll() {
-  wipe(held, pinState?.input);
+  wipe(held, pinState?.input, gateState?.input);
   held = null;
   pinState = null;
+  gateState = null;
   if (holdTimer) clearTimeout(holdTimer);
   holdTimer = null;
 }
@@ -63,7 +67,9 @@ async function handle(req: KeyRequest): Promise<unknown> {
   switch (req.op) {
     case "device.info": {
       const r = await getDevice(recordKey(req.userId, req.staged));
-      return r ? { deviceId: r.deviceId, signingPublicKey: r.signingPublicKey, hasPinSlot: Boolean(r.pinSlot), lockProofPublicKey: r.lockProofPublicKey } : null;
+      return r
+        ? { deviceId: r.deviceId, signingPublicKey: r.signingPublicKey, hasPinSlot: Boolean(r.pinSlot), hasGateSlot: Boolean(r.gateSlot), lockProofPublicKey: r.lockProofPublicKey }
+        : null;
     }
     case "device.create": {
       const hmacKey = await crypto.subtle.generateKey({ name: "HMAC", hash: "SHA-256", length: 256 }, false, ["sign"]);
@@ -168,6 +174,50 @@ async function handle(req: KeyRequest): Promise<unknown> {
       const key = await passkeySlotKey(req.prf);
       wipe(req.prf);
       const entropy = await openSlot(key, req.slot as SealedSlot, slotAad({ userId: req.userId, lockProofPublicKey: req.lockProofPublicKey, kind: "passkey", id: req.credentialId }));
+      if (!entropy) return { ok: false };
+      hold(entropy);
+      return { ok: true };
+    }
+    // Phase I-5: sign one send (the worker checks it against what was reviewed and approved), then forget the wallet.
+    case "tx.sign": {
+      try {
+        return signSend(needHeld(), req.req);
+      } finally {
+        wipeAll();
+      }
+    }
+    case "wallet.btcChange":
+      return { address: btcChangeFromEntropy(needHeld()) };
+    case "gate.blind": {
+      const r = await needDevice(req.userId);
+      const input = gateInput(req.userId, r.deviceId);
+      const b = oprfBlind(input);
+      if (gateState) wipe(gateState.input);
+      gateState = { input, blind: b.blind };
+      return { blinded: toB64u(b.blindedElement) };
+    }
+    case "gate.seal": {
+      const entropy = needHeld();
+      if (!gateState) throw new Error("Start again.");
+      const r = await needDevice(req.userId);
+      const y = oprfFinalize(gateState.input, gateState.blind, fromB64u(req.evaluated));
+      const key = await gateSlotKey(r.hmacKey, y);
+      wipe(y, gateState.input);
+      gateState = null;
+      const lockProofPublicKey = deriveWallet(entropy).lockProofPublicKey;
+      const gateSlot = await sealSlot(key, entropy, slotAad({ userId: req.userId, lockProofPublicKey, kind: "gate", id: r.deviceId }));
+      await putDevice({ ...r, gateSlot });
+      return { ok: true };
+    }
+    case "gate.open": {
+      if (!gateState) throw new Error("Start again.");
+      const r = await needDevice(req.userId);
+      const y = oprfFinalize(gateState.input, gateState.blind, fromB64u(req.evaluated));
+      const key = await gateSlotKey(r.hmacKey, y);
+      wipe(y, gateState.input);
+      gateState = null;
+      if (!r.gateSlot || !r.lockProofPublicKey) return { ok: false };
+      const entropy = await openSlot(key, r.gateSlot, slotAad({ userId: req.userId, lockProofPublicKey: r.lockProofPublicKey, kind: "gate", id: r.deviceId }));
       if (!entropy) return { ok: false };
       hold(entropy);
       return { ok: true };

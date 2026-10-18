@@ -11,7 +11,9 @@ export default async function UnlockPage({ searchParams }: { searchParams: Promi
   const userId = await getCurrentUserId();
   if (!userId) redirect("/login");
   const { next } = await searchParams;
-  const safeNext = typeof next === "string" && /^\/wallet(\/[A-Za-z0-9/_-]*)?$/.test(next) && !next.startsWith("/wallet/keys") ? next : "/wallet";
+  // Phase I-5: a Wallet page, with an optional simple query (the send screen's ?asset=…&chat=…).
+  const safeNext =
+    typeof next === "string" && /^\/wallet(\/[A-Za-z0-9/_-]*)?(\?[A-Za-z0-9=&_-]{0,200})?$/.test(next) && !next.startsWith("/wallet/keys") ? next : "/wallet";
   return (
     <KeyPageFrame title="Unlock Beryva">
       <UnlockScreen userId={userId} next={safeNext} />

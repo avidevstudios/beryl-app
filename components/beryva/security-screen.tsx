@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, Fingerprint, KeyRound, Lock, Smartphone } from "lucide-react";
+import { ArrowLeft, AtSign, Fingerprint, KeyRound, Lock, Smartphone } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { useSendSettings, useUpdateSendSettings } from "@/hooks/beryva/use-send";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -30,6 +32,9 @@ import { getDevice } from "@/lib/beryva/keys/device-store";
  * PIN, passkeys, devices (removing one kills its PIN for good), a pending
  * start over (cancel), and Lock. Unlocked only. Every step that touches
  * the keys opens on its own key page.
+ *
+ * Phase I-5: "Let people send to me by username", and confirming sends
+ * with a passkey that has no PRF on this device (the passkey gate).
  */
 function when(iso: string | null) {
   return iso ? new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Never";
@@ -47,6 +52,8 @@ export function SecurityScreen({ userId }: { userId: string }) {
   const revoke = useRevokeDevice();
   const removePasskey = useRemovePasskey();
   const cancelStartOver = useCancelStartOver();
+  const sendSettings = useSendSettings(unlocked);
+  const updateSendSettings = useUpdateSendSettings();
   const { toast } = useToast();
   const [thisDevice, setThisDevice] = useState<string | null>(null);
   const [confirmDevice, setConfirmDevice] = useState<{ deviceId: string; label: string } | null>(null);
@@ -110,6 +117,35 @@ export function SecurityScreen({ userId }: { userId: string }) {
         </Notice>
       )}
 
+      <Card as="section" aria-labelledby="sec-username" className="flex flex-col gap-2">
+        <h2 id="sec-username" className="flex items-center gap-2 font-medium text-text">
+          <AtSign className="h-5 w-5" aria-hidden="true" /> Sending to you
+        </h2>
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <p id="sec-username-label" className="text-sm font-medium text-text">
+              Let people send to me by username
+            </p>
+            <p id="sec-username-hint" className="text-sm text-text-muted">
+              Anyone on Beryl who types your @username can then see your Beryva address for the network they pick, and send to it. Turned off, they need your
+              address.
+            </p>
+          </div>
+          <Switch
+            checked={sendSettings.data?.settings?.sendByUsername ?? true}
+            labelledBy="sec-username-label"
+            describedBy="sec-username-hint"
+            disabled={sendSettings.isLoading || updateSendSettings.isPending}
+            onChange={(on) =>
+              updateSendSettings.mutate(on, {
+                onSuccess: () => toast({ title: on ? "People can send to your username" : "Sending by username is off", tone: "success" }),
+                onError: (err) => toast({ title: err instanceof ApiError ? err.message : "Couldn't change it. Try again.", tone: "error" }),
+              })
+            }
+          />
+        </div>
+      </Card>
+
       <Card as="section" aria-labelledby="sec-phrase" className="flex flex-col gap-2">
         <h2 id="sec-phrase" className="flex items-center gap-2 font-medium text-text">
           <KeyRound className="h-5 w-5" aria-hidden="true" /> Recovery phrase
@@ -160,6 +196,16 @@ export function SecurityScreen({ userId }: { userId: string }) {
         <a href="/wallet/keys/passkey" className={linkButton}>
           Add a passkey
         </a>
+        {(passkeys.data?.passkeys ?? []).some((p) => !p.canOpenWallet) && (
+          <>
+            <p className="text-sm text-text">
+              A passkey marked &quot;Unlock only&quot; can also confirm sends on this device once you turn it on here, with your PIN first.
+            </p>
+            <a href="/wallet/keys/passkey?mode=gate" className={linkButton}>
+              Confirm sends with a passkey on this device
+            </a>
+          </>
+        )}
       </Card>
 
       <Card as="section" aria-labelledby="sec-devices" className="flex flex-col gap-2">

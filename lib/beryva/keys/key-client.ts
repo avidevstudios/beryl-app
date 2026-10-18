@@ -3,6 +3,7 @@
 import { wipe } from "@/lib/beryva/keys/bytes";
 import type { DeviceInfo, KeyRequest, KeyResponse, PublicWallet } from "@/lib/beryva/keys/worker-protocol";
 import type { SealedSlot } from "@/lib/beryva/keys/slots";
+import type { SignRequest, SignResult } from "@/lib/beryva/keys/sign";
 
 /**
  * Phase I-4: the page's side of the key worker. Only the Beryva key pages
@@ -96,5 +97,11 @@ export const keys = {
       wipe(prf);
     }
   },
+  // Phase I-5
+  signTx: (req: SignRequest) => call<SignResult>({ op: "tx.sign", req }),
+  btcChange: () => call<{ address: string }>({ op: "wallet.btcChange" }),
+  gateBlind: (userId: string) => call<{ blinded: string }>({ op: "gate.blind", userId }),
+  gateSeal: (userId: string, evaluated: string) => call<{ ok: true }>({ op: "gate.seal", userId, evaluated }),
+  gateOpen: (userId: string, evaluated: string) => call<{ ok: boolean }>({ op: "gate.open", userId, evaluated }),
   wipe: () => call<null>({ op: "wipe" }),
 };

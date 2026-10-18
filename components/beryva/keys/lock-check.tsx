@@ -9,6 +9,7 @@ import { PinField, errorText } from "@/components/beryva/keys/parts";
 import { api, ApiError } from "@/lib/api-client";
 import { keys } from "@/lib/beryva/keys/key-client";
 import { passkeyTry, pinTry } from "@/lib/beryva/keys/flows";
+import { registerBtcChange } from "@/lib/beryva/keys/send-flows";
 import { passkeysSupported, PasskeyCancelledError } from "@/lib/beryva/keys/webauthn";
 import { PIN_LENGTH } from "@/lib/beryva/keys/slots";
 import { PIN_LIMITS } from "@/lib/beryva/limits";
@@ -96,7 +97,11 @@ export function LockCheck({
       if (result.ok) {
         setPin("");
         // A plain unlock needs no keys: drop the opened wallet at once. Other steps use it next.
-        if (intent === "unlock") await keys.wipe();
+        // Phase I-5: while it's open, register the Bitcoin change address if the server doesn't have it yet.
+        if (intent === "unlock") {
+          if (!ctx.status.btcChangeRegistered) await registerBtcChange(userId);
+          await keys.wipe();
+        }
         onDone();
         return;
       }

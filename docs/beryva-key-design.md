@@ -11,6 +11,9 @@ Status: **approved by the owner on 2026-10-16 and built in I-4 step 2.** The own
 | **Waits after wrong PINs:** after 5 wrong in a row, every further try waits 5 minutes; after 8, every try waits an hour. | The design said "a 5-minute wait" and "a 1-hour wait" without saying how often; repeating it per try is the stricter reading. |
 | **Trusted Types only in production builds.** | The development server's React Refresh needs `eval`, which Trusted Types blocks. The production policy is tested (`tests/beryva/csp.test.ts`) and was checked in the browser. |
 | **`qr` 0.7.2 added** (owner approved on 2026-10-16) for the receive screen's QR code. | None of the approved libraries makes QR codes. |
+| **I-5: the approval binds the transaction's own hash.** EVM: keccak256 of the unsigned EIP-1559 transaction (the hash the key signs). SOL: SHA-256 of the message. BTC: the txid, which SegWit leaves unchanged by signing. | Any change to recipient, amount, fee or inputs changes it, and the worker recomputes it from the bytes it signs. |
+| **I-5: the key worker checks before signing,** not only the server: the recipient and amount the confirm page showed, the approved hash, and that the transaction is a plain transfer from this wallet (Sepolia chain id; one system transfer on Solana; every Bitcoin input ours and at most one outside output). | A wrong or tampered transaction from the server is refused in the browser, before any key is derived. |
+| **I-5: the Bitcoin change address** (`m/84'/1'/0'/1/0`) is registered by the browser with a lock proof that covers it, the first time the wallet is open after I-5. | The server can't derive it (it never sees the keys); until it's registered, change goes back to receive address 0. Address scanning beyond index 0 (the gap limit of section 2) is left for later: Beryva only ever uses receive 0 and change 0. |
 
 Scope: the Beryva in-app wallet. It is **non-custodial**: the keys are created and used only in the person's browser, and Beryl's servers can never move money or decrypt the keys. One recovery phrase covers all four assets, on test networks only (`docs/INTEGRATION_PLAN.md` section 13):
 
@@ -79,7 +82,7 @@ The lock is a **passkey**, with a **6-digit PIN** as the fallback. Every person 
 
 ### 4.2 Passkey without PRF
 
-**Built in I-4:** such a passkey unlocks the Wallet area (the server checks its signature); steps that need the keys use the PIN. **Arrives with signing in I-5:** the passkey proves the person is there, but gives no secret to encrypt with. On such a device the passkey becomes a **gate** for a second device slot: the server releases that device's OPRF answer (4.3) only after a valid passkey signature instead of a PIN guess. It never backs anything up on the server. A new device then needs the phrase, or a passkey that does support PRF.
+**Built in I-4:** such a passkey unlocks the Wallet area (the server checks its signature); steps that need the keys use the PIN. **Built in I-5** ("Confirm sends with a passkey on this device", turned on with the PIN first): the passkey proves the person is there, but gives no secret to encrypt with. On such a device the passkey becomes a **gate** for a second device slot: the server releases that device's OPRF answer (4.3) only after a valid passkey signature instead of a PIN guess. It never backs anything up on the server. A new device then needs the phrase, or a passkey that does support PRF.
 
 ### 4.3 The PIN, and why it can't be guessed offline
 
@@ -146,7 +149,7 @@ The limit of a web wallet, stated plainly: **someone who controls the server can
 - **Passkey with PRF:** one passkey prompt → the server checks the signature and creates the unlock grant. The PRF output is not needed just to view, so it's dropped at once.
 - **PIN:** six digits → OPRF request signed with E → open the device slot → sign the server's challenge with the lock-proof key → unlock grant, counter reset. Then everything is wiped from memory.
 
-### 6.3 Signing a transaction (built in I-5, designed now)
+### 6.3 Signing a transaction (built in I-5)
 
 1. The person reviews the transaction and taps Confirm.
 2. The server records an approval request with the transaction's hash.
@@ -241,7 +244,7 @@ Before installing, the audit reports listed in each library's README are checked
   - `BeryvaUnlock`: the grant, one per Beryl session, with an idle and an absolute expiry.
   - `BeryvaChallenge`: single-use challenges, one-time permissions (adding a passkey) and the start-over email code (hash only).
   - `WalletAuditLog` (I-3) now also records every security event.
-  - `BeryvaApproval` (a transaction hash, single-use) arrives with signing in I-5.
+  - `BeryvaApproval` (a transaction hash, single-use): built in I-5, with `BeryvaSend` and `BeryvaTransfer` (`docs/beryva.md`).
 - **Services (`server/beryva/lock/`):** `lock.service.ts` (challenges, grants, PIN tries and lockouts, proofs, setup, devices), `passkey.service.ts`, `start-over.service.ts`, `assets.service.ts` (four balances), `alerts.ts` (audit log, in-app alert, email), `crypto.ts` (OPRF key encryption, device signatures). `server/beryva/multichain-reader.ts` reads Solana devnet and Bitcoin signet.
 - **Routes (`app/api/beryva/keys/`):** `status`, `challenge`, `pin`, `pin/failed`, `proof`, `setup`, `devices` (+ `[deviceId]`), `passkeys` (+ `options`, `authenticate`, `[passkeyId]`), `lock`, `start-over` (+ `code`), `assets`. All behind `BERYVA_ENABLED`, signed in, strictly validated and rate-limited. The I-3 linked-wallet routes answer 423 (locked) once there's an in-app wallet and no unlock.
 - **Pages:** key pages under `/wallet/keys/` (`setup`, `unlock`, `restore`, `phrase`, `pin`, `passkey`) outside the app shell; `/wallet`, `/wallet/receive/[asset]`, `/wallet/security` and `/wallet/start-over` in the app.

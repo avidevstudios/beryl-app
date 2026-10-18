@@ -9,7 +9,7 @@ import { BeryvaChallenge, type IBeryvaChallenge } from "@/models/beryva/BeryvaCh
 import { hasOpenedBeryva } from "@/server/beryva/account.service";
 import { recordSecurityEvent } from "@/server/beryva/lock/alerts";
 import { decryptOprfKey, encryptOprfKey, isDevicePublicKey, randomChallenge, verifyDeviceSignature } from "@/server/beryva/lock/crypto";
-import { deviceMessage, lockProofMessage, verifyLockProof, type ProofPurpose } from "@/lib/beryva/lock-proof";
+import { deviceMessage, lockProofMessage, sendProofMessage, verifyLockProof, type ProofPurpose } from "@/lib/beryva/lock-proof";
 import { newOprfKey, oprfEvaluate } from "@/lib/beryva/oprf";
 import { fromB64u, toB64u, wipe } from "@/lib/beryva/keys/bytes";
 import { ADDRESS_PATTERNS, type WalletAddresses } from "@/lib/beryva/networks";
@@ -63,7 +63,10 @@ export type LockReason =
   | "no_start_over"
   | "code_invalid"
   | "code_expired"
-  | "server_misconfigured";
+  | "server_misconfigured"
+  // Phase I-5
+  | "send_unknown"
+  | "gate_not_set";
 
 export type LockFailure = { ok: false; reason: LockReason; resetAt?: Date; lockedUntil?: Date; attemptsLeft?: number };
 
@@ -230,6 +233,8 @@ export interface DeviceStatusView {
   attemptsLeft: number;
   /** This device's slot belongs to the account's current wallet. */
   current: boolean;
+  /** Phase I-5: a passkey without PRF can confirm sends on this device (the passkey gate). */
+  gateSet: boolean;
 }
 
 export interface KeyStatusView {
@@ -243,6 +248,8 @@ export interface KeyStatusView {
   passkeyCount: number;
   /** The device this browser says it is (from its local store), if the server knows it. */
   device: DeviceStatusView | null;
+  /** Phase I-5: the Bitcoin change address is registered (until then change goes to receive address 0). */
+  btcChangeRegistered: boolean;
   startOver: { requestedAt: string; readyAt: string; ready: boolean } | null;
 }
 
@@ -264,6 +271,7 @@ export function deviceStatus(device: IBeryvaDevice, wallet: IBeryvaWallet | null
     lockedUntil: until > Date.now() ? new Date(until).toISOString() : null,
     attemptsLeft: Math.max(0, PIN_LIMITS.wipeAfter - device.failedAttempts),
     current: Boolean(wallet && device.lockProofPublicKey === wallet.lockProofPublicKey),
+    gateSet: Boolean(device.gateOprfKey),
   };
 }
 
@@ -283,6 +291,7 @@ export async function getKeyStatus(actor: KeyActor, deviceId?: string | null): P
     createdAt: wallet ? wallet.createdAt.toISOString() : null,
     passkeyCount,
     device: device ? deviceStatus(device, wallet) : null,
+    btcChangeRegistered: Boolean(wallet?.btcChange),
     startOver: so ? { requestedAt: so.requestedAt.toISOString(), readyAt: so.readyAt.toISOString(), ready: so.readyAt.getTime() <= Date.now() } : null,
   };
 }
@@ -417,7 +426,7 @@ export async function retireDevices(filter: Record<string, unknown>, reason: "re
   if (devices.length === 0) return [];
   await BeryvaDevice.updateMany(
     { _id: { $in: devices.map((d) => d._id) } },
-    { $set: { status: "revoked", revokedAt: new Date(), revokedReason: reason, oprfKey: null, pendingOprfKey: null } }
+    { $set: { status: "revoked", revokedAt: new Date(), revokedReason: reason, oprfKey: null, pendingOprfKey: null, gateOprfKey: null, gateSetAt: null } }
   );
   return devices;
 }
@@ -425,9 +434,9 @@ export async function retireDevices(filter: Record<string, unknown>, reason: "re
 // ---------------------------------------------------------------------------
 // PIN attempts
 
-/** What a PIN answer is for. Every one except "new_pin" counts as a try. */
-export type PinIntent = "unlock" | "show_phrase" | "change_pin" | "add_passkey" | "new_pin";
-export const PIN_INTENTS: PinIntent[] = ["unlock", "show_phrase", "change_pin", "add_passkey", "new_pin"];
+/** What a PIN answer is for. Every one except "new_pin" counts as a try. Phase I-5: "send" confirms one transaction. */
+export type PinIntent = "unlock" | "show_phrase" | "change_pin" | "add_passkey" | "new_pin" | "send";
+export const PIN_INTENTS: PinIntent[] = ["unlock", "show_phrase", "change_pin", "add_passkey", "new_pin", "send"];
 
 /**
  * After wrong PINs: alerts at 5 and 8, and at 10 the OPRF key is deleted
@@ -466,7 +475,7 @@ export type EvaluateResult =
  */
 export async function evaluatePin(
   actor: KeyActor,
-  input: { deviceId: string; challengeId: string; blinded: string; intent: PinIntent; signature: string }
+  input: { deviceId: string; challengeId: string; blinded: string; intent: PinIntent; signature: string; sendId?: string }
 ): Promise<EvaluateResult> {
   const denied = await limited("pinEvaluate", actor.userId);
   if (denied) return denied;
@@ -478,6 +487,14 @@ export async function evaluatePin(
     return fail("bad_input");
   }
   if (blinded.length !== 32) return fail("bad_input");
+  // Phase I-5: a PIN for a send is bound to that send's current transaction.
+  let sendIntent: { sendId: string; intentHash: string } | null = null;
+  if (input.intent === "send") {
+    const { approvableIntent } = await import("@/server/beryva/send/send.service");
+    const found = await approvableIntent(actor.userId, input.sendId);
+    if (!found) return fail("send_unknown");
+    sendIntent = { sendId: found.sendId.toString(), intentHash: found.intentHash };
+  }
 
   const ch = await consumeChallenge(actor, input.challengeId, "pin", input.deviceId);
   if (!ch) return fail("challenge_invalid");
@@ -533,7 +550,7 @@ export async function evaluatePin(
     } catch {
       return fail("bad_input");
     }
-    const proof = await createChallenge(actor, `proof:${input.intent}`, { deviceId: device.deviceId });
+    const proof = await createChallenge(actor, `proof:${input.intent}`, { deviceId: device.deviceId, data: sendIntent ?? undefined });
     return { ok: true, evaluated: toB64u(evaluated), proofChallengeId: proof.challengeId, proofChallenge: proof.challenge, attemptsLeft };
   } finally {
     if (key) wipe(key);
@@ -581,7 +598,12 @@ export async function submitProof(actor: KeyActor, input: { challengeId: string;
   if (!wallet) return fail("no_wallet");
   const device = await BeryvaDevice.findOne({ deviceId: ch.deviceId, userId: oid(actor.userId), status: { $ne: "revoked" } });
   if (!device) return fail("device_unknown");
-  const message = lockProofMessage({ purpose: intent as ProofPurpose, userId: actor.userId, challengeId: input.challengeId, challenge: ch.value });
+  const sendIntent = intent === "send" ? (ch.data as { sendId?: string; intentHash?: string } | null) : null;
+  if (intent === "send" && (!sendIntent?.sendId || !sendIntent.intentHash)) return fail("challenge_invalid");
+  const message =
+    intent === "send"
+      ? sendProofMessage({ userId: actor.userId, challengeId: input.challengeId, challenge: ch.value, intentHash: sendIntent!.intentHash! })
+      : lockProofMessage({ purpose: intent as ProofPurpose, userId: actor.userId, challengeId: input.challengeId, challenge: ch.value });
   if (!verifyLockProof(wallet.lockProofPublicKey, message, input.signature)) return fail("bad_proof");
 
   const now = new Date();
@@ -610,6 +632,9 @@ export async function submitProof(actor: KeyActor, input: { challengeId: string;
     await recordSecurityEvent({ userId: actor.userId, action: "pin_changed", context: actor.context, deviceId: device.deviceId, alert: "pin_changed" });
   } else if (intent === "add_passkey") {
     await grantElevation(actor, "add_passkey");
+  } else if (intent === "send") {
+    const { createApproval } = await import("@/server/beryva/send/send.service");
+    await createApproval(actor, { sendId: new Types.ObjectId(sendIntent!.sendId!), intentHash: sendIntent!.intentHash!, method: "pin", deviceId: device.deviceId });
   }
   await createGrant(actor, "pin");
   return { ok: true, intent, unlock: await checkGrant(actor.userId, actor.sessionId) };

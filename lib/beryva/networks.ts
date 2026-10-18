@@ -20,6 +20,11 @@ export interface WalletNetwork {
   testnet: true;
   explorerName: string;
   explorerAddressUrl: (address: string) => string;
+  /** Phase I-5: the explorer page of one transaction. */
+  explorerTxUrl: (hash: string) => string;
+  /** Phase I-5: the network's own coin (what fees are paid in). */
+  feeSymbol: "ETH" | "SOL" | "BTC";
+  feeDecimals: number;
   /** What someone might pick by mistake in another wallet (the wrong-network warning). */
   wrongNetworkExamples: string;
 }
@@ -42,6 +47,9 @@ export const WALLET_NETWORKS: Record<WalletNetworkKey, WalletNetwork> = {
     testnet: true,
     explorerName: "Etherscan (Sepolia)",
     explorerAddressUrl: (a) => `${EXPLORER_URL}/address/${a}`,
+    explorerTxUrl: (h) => `${EXPLORER_URL}/tx/${h}`,
+    feeSymbol: "ETH",
+    feeDecimals: 18,
     wrongNetworkExamples: "Ethereum mainnet, Base, Arbitrum or any other network",
   },
   "solana-devnet": {
@@ -50,6 +58,9 @@ export const WALLET_NETWORKS: Record<WalletNetworkKey, WalletNetwork> = {
     testnet: true,
     explorerName: "Solana Explorer (devnet)",
     explorerAddressUrl: (a) => `https://explorer.solana.com/address/${a}?cluster=devnet`,
+    explorerTxUrl: (h) => `https://explorer.solana.com/tx/${h}?cluster=devnet`,
+    feeSymbol: "SOL",
+    feeDecimals: 9,
     wrongNetworkExamples: "Solana mainnet or testnet",
   },
   "bitcoin-signet": {
@@ -58,6 +69,9 @@ export const WALLET_NETWORKS: Record<WalletNetworkKey, WalletNetwork> = {
     testnet: true,
     explorerName: "mempool.space (signet)",
     explorerAddressUrl: (a) => `https://mempool.space/signet/address/${a}`,
+    explorerTxUrl: (h) => `https://mempool.space/signet/tx/${h}`,
+    feeSymbol: "BTC",
+    feeDecimals: 8,
     wrongNetworkExamples: "Bitcoin mainnet, testnet3 or testnet4",
   },
 };

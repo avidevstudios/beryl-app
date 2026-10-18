@@ -270,6 +270,8 @@ export function ChatWindow({ chatId, otherUser, canMessage }: ChatWindowProps) {
         uploadContext={{ purpose: "chat_message", targetId: chatId }}
         disabled={!canMessage}
         disabledReason="You're no longer able to message this person."
+        // Phase I-5: send crypto from Beryva in this chat (the Wallet area may ask to unlock first).
+        onCrypto={() => window.location.assign(`/wallet/send?chat=${chatId}`)}
         {...interactions.composerProps}
       />
 

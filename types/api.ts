@@ -123,6 +123,15 @@ export interface Reaction {
   emoji: string;
 }
 
+/** Phase I-5: a crypto payment in a chat (its live status comes from Beryva). */
+export interface PaymentRef {
+  paymentId: string;
+  recipientId: string;
+  asset: "ETH" | "USDC" | "SOL" | "BTC";
+  /** Base units, decimal string. */
+  amount: string;
+}
+
 export interface MessageView {
   messageId: string;
   chatId: string;
@@ -140,6 +149,8 @@ export interface MessageView {
   replyTo: ReplyPreview | null;
   /** Phase 13a — a reply to a status (private chats only). */
   statusReply?: StatusReplyQuote | null;
+  /** Phase I-5 */
+  payment?: PaymentRef | null;
   reactions: Reaction[];
 }
 
@@ -203,6 +214,8 @@ export interface GroupMessageView {
   replyTo: ReplyPreview | null;
   /** Phase 13a — a reply to a status (private chats only). */
   statusReply?: StatusReplyQuote | null;
+  /** Phase I-5 */
+  payment?: PaymentRef | null;
   reactions: Reaction[];
 }
 
@@ -363,7 +376,8 @@ export type AppNotificationType =
   | "community_report"
   | "beryva_wallet_linked"
   | "beryva_wallet_unlinked"
-  | "beryva_security";
+  | "beryva_security"
+  | "beryva_payment";
 
 export interface AppNotification {
   notificationId: string;

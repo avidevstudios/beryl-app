@@ -21,6 +21,8 @@ export interface DeviceRecord {
   /** Which wallet the PIN slot belongs to. */
   lockProofPublicKey: string | null;
   pinSlot: SealedSlot | null;
+  /** Phase I-5: the passkey gate slot (a passkey without PRF confirms sends on this device). */
+  gateSlot?: SealedSlot | null;
   createdAt: number;
 }
 

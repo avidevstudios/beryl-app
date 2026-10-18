@@ -177,7 +177,9 @@ export type NotificationType =
   | "beryva_wallet_linked"
   | "beryva_wallet_unlinked"
   // Phase I-4: security events of the Beryva in-app wallet and its lock (`detail` says which).
-  | "beryva_security";
+  | "beryva_security"
+  // Phase I-5: a send or an arrival (`detail` = "event|amount|symbol", `entityId` = the history row).
+  | "beryva_payment";
 
 export interface INotification extends Document {
   _id: Types.ObjectId;
@@ -236,6 +238,8 @@ const notificationSchema = new Schema<INotification>(
         "beryva_wallet_linked",
         "beryva_wallet_unlinked",
         "beryva_security",
+        // Phase I-5: sends and arrivals.
+        "beryva_payment",
       ],
       required: true,
     },

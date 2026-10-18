@@ -53,6 +53,10 @@ export const SECURITY_EVENTS = {
     subject: "Starting over was cancelled",
     text: "The request to replace your Beryva wallet was cancelled. Your wallet stays as it is.",
   },
+  send_gate_enabled: {
+    subject: "A passkey can now confirm Beryva sends on a device",
+    text: "A passkey can now confirm sends from your Beryva wallet on one of your devices. If this wasn't you, remove that device in Beryva security.",
+  },
   start_over_completed: {
     subject: "Your Beryva wallet was replaced",
     text: "Your Beryva wallet was replaced with a new one after the 72-hour wait. The old wallet's funds stay at its old addresses.",

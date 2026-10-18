@@ -10,13 +10,14 @@ import type { MessageView } from "@/types/api";
 import type { AttachmentView } from "@/types/media";
 import { STATUS_KIND_LABELS } from "@/lib/status-config";
 import { VoiceNotePlayer } from "@/components/chat/voice-note-player";
+import { PaymentBubble } from "@/components/beryva/payment-bubble";
 
 export type MessageStatus = "sent" | "pending" | "failed";
 
 interface MessageBubbleProps {
   /** Everything but text/createdAt is optional so pending (optimistic) bubbles and older callers can omit it. */
   message: Pick<MessageView, "text" | "createdAt"> &
-    Partial<Pick<MessageView, "attachments" | "editedAt" | "isDeleted" | "isForwarded" | "replyTo" | "statusReply" | "reactions">>;
+    Partial<Pick<MessageView, "attachments" | "editedAt" | "isDeleted" | "isForwarded" | "replyTo" | "statusReply" | "reactions" | "payment">>;
   isMine: boolean;
   status: MessageStatus;
   /** Only meaningful for isMine messages — whether the other participant has read it. Superseded by deliveryState when given. */
@@ -242,7 +243,12 @@ export function MessageBubble({
               ))}
             </div>
           )}
-          {message.text && <p className="whitespace-pre-wrap break-words text-sm">{message.text}</p>}
+          {/* Phase I-5: a Beryva payment shows as its own card instead of its text. */}
+          {message.payment ? (
+            <PaymentBubble payment={message.payment} isMine={isMine} />
+          ) : (
+            message.text && <p className="whitespace-pre-wrap break-words text-sm">{message.text}</p>
+          )}
           <div
             className={cn(
               "mt-1 flex items-center justify-end gap-1 text-xs",

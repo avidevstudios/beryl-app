@@ -77,12 +77,32 @@ export async function deviceSlotKey(deviceHmacKey: CryptoKey, oprfOutput: Uint8A
   }
 }
 
+/**
+ * Phase I-5: the passkey gate slot's key (docs/beryva-key-design.md 4.2),
+ * for a device whose passkey has no PRF. Same shape as the device slot,
+ * with its own OPRF key on the server, which answers only after a valid
+ * passkey signature, never after a PIN guess.
+ */
+export async function gateSlotKey(deviceHmacKey: CryptoKey, oprfOutput: Uint8Array): Promise<CryptoKey> {
+  const mixed = new Uint8Array(await crypto.subtle.sign("HMAC", deviceHmacKey, buf(oprfOutput)));
+  try {
+    return await hkdfAesKey(mixed, "beryva gate slot v1");
+  } finally {
+    wipe(mixed);
+  }
+}
+
+/** Phase I-5: the gate's OPRF input. Not a secret (the secret is D and the server's key); blinded anyway. */
+export function gateInput(userId: string, deviceId: string): Uint8Array {
+  return sha256(utf8(`beryva-gate-v1|${userId}|${deviceId}`));
+}
+
 /** The passkey slot's key: needs the passkey's PRF output. */
 export function passkeySlotKey(prfOutput: Uint8Array): Promise<CryptoKey> {
   return hkdfAesKey(prfOutput, "beryva passkey slot v1");
 }
 
-export function slotAad(p: { userId: string; lockProofPublicKey: string; kind: "device" | "passkey"; id: string }): Uint8Array {
+export function slotAad(p: { userId: string; lockProofPublicKey: string; kind: "device" | "passkey" | "gate"; id: string }): Uint8Array {
   return utf8(`beryva-slot-v1|${p.userId}|${p.lockProofPublicKey}|${p.kind}|${p.id}`);
 }
 

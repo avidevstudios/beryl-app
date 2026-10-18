@@ -28,6 +28,16 @@ export const WALLET_AUDIT_ACTIONS = [
   "start_over_requested",
   "start_over_cancelled",
   "start_over_completed",
+  // Phase I-5: every send, from the lock check to the network's answer.
+  "send_approved",
+  "send_broadcast",
+  "send_rejected",
+  "send_confirmed",
+  "send_failed",
+  "send_external",
+  "gate_enabled",
+  "btc_change_registered",
+  "send_by_username_changed",
 ] as const;
 export type WalletAuditAction = (typeof WALLET_AUDIT_ACTIONS)[number];
 
@@ -42,6 +52,12 @@ export interface IWalletAuditLog extends Document {
   deviceId?: string;
   /** Phase I-4: e.g. "passkey" or "pin", or how many wrong PINs. */
   detail?: string;
+  /** Phase I-5: the send, its asset, amount (base units), recipient and transaction hash. */
+  sendId?: Types.ObjectId;
+  asset?: string;
+  amount?: string;
+  toAddress?: string;
+  hash?: string;
   sessionId?: Types.ObjectId;
   /** e.g. "Chrome on Windows" (from the session). */
   device?: string;
@@ -56,6 +72,11 @@ const walletAuditLogSchema = new Schema<IWalletAuditLog>({
   address: { type: String, lowercase: true },
   deviceId: { type: String, maxlength: 64 },
   detail: { type: String, maxlength: 120 },
+  sendId: { type: Schema.Types.ObjectId, ref: "BeryvaSend" },
+  asset: { type: String, maxlength: 8 },
+  amount: { type: String, maxlength: 80 },
+  toAddress: { type: String, maxlength: 100 },
+  hash: { type: String, maxlength: 128 },
   sessionId: { type: Schema.Types.ObjectId, ref: "Session" },
   device: { type: String, maxlength: 120 },
   ip: { type: String, maxlength: 64 },

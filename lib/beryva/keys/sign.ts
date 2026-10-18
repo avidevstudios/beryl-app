@@ -1,0 +1,134 @@
+import { HDKey } from "@scure/bip32";
+import { secp256k1 } from "@noble/curves/secp256k1";
+import { ed25519 } from "@noble/curves/ed25519";
+import { Transaction, TEST_NETWORK, p2wpkh } from "@scure/btc-signer";
+import { getAddressDecoder } from "@solana/kit";
+import { DERIVATION_PATHS, seedFromEntropy } from "@/lib/beryva/keys/derive";
+import { slip10Ed25519 } from "@/lib/beryva/keys/slip10";
+import { fromB64, fromHex, toHex, wipe } from "@/lib/beryva/keys/bytes";
+import { describeEvm, evmIntentHash, serializeSignedEvm } from "@/lib/beryva/tx/evm";
+import { describeSol, decodeSolMessage, solIntentHash, solWireTransaction } from "@/lib/beryva/tx/sol";
+import { describeBtc } from "@/lib/beryva/tx/btc";
+import type { WalletAssetKey } from "@/lib/beryva/networks";
+import type { Hex } from "viem";
+
+/**
+ * Phase I-5: signing a send, inside the key worker only
+ * (docs/beryva-key-design.md 6.3 step 4). The worker reads the unsigned
+ * transaction itself, checks it pays exactly the recipient and amount the
+ * page showed and that its hash is the one the lock check approved, then
+ * derives only the key it needs, signs, and wipes the seed and the key.
+ */
+export interface SignRequest {
+  asset: WalletAssetKey;
+  /** EVM: unsigned hex. SOL: message base64url. BTC: PSBT base64. */
+  payload: string;
+  intentHash: string;
+  /** What the confirm page showed: the recipient and the amount in base units. */
+  expect: { to: string; amount: string };
+}
+
+export interface SignResult {
+  /** EVM: signed hex. SOL: base64 wire transaction. BTC: raw hex. */
+  signed: string;
+}
+
+export class SignRefusedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SignRefusedError";
+  }
+}
+
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+function refuseUnless(ok: boolean, message = "This transaction doesn't match what you reviewed. Nothing was signed.") {
+  if (!ok) throw new SignRefusedError(message);
+}
+
+/** The wallet's own Bitcoin addresses: receive 0 and change 0. */
+export function btcOwnAddresses(seed: Uint8Array): { receive: string; change: string } {
+  const root = HDKey.fromMasterSeed(seed);
+  const r = root.derive(DERIVATION_PATHS.btcReceive(0));
+  const c = root.derive(DERIVATION_PATHS.btcChange(0));
+  const out = { receive: p2wpkh(r.publicKey!, TEST_NETWORK).address!, change: p2wpkh(c.publicKey!, TEST_NETWORK).address! };
+  r.wipePrivateData();
+  c.wipePrivateData();
+  return out;
+}
+
+export function btcChangeFromEntropy(entropy: Uint8Array): string {
+  const seed = seedFromEntropy(entropy);
+  try {
+    return btcOwnAddresses(seed).change;
+  } finally {
+    wipe(seed);
+  }
+}
+
+export function signSend(entropy: Uint8Array, req: SignRequest): SignResult {
+  const seed = seedFromEntropy(entropy);
+  try {
+    if (req.asset === "ETH" || req.asset === "USDC") return signEvm(seed, req);
+    if (req.asset === "SOL") return signSol(seed, req);
+    return signBtc(seed, req);
+  } finally {
+    wipe(seed);
+  }
+}
+
+function signEvm(seed: Uint8Array, req: SignRequest): SignResult {
+  const unsigned = req.payload as Hex;
+  const d = describeEvm(unsigned);
+  refuseUnless(d.asset === req.asset && same(d.to, req.expect.to) && d.amount.toString() === req.expect.amount);
+  const hash = evmIntentHash(unsigned);
+  refuseUnless(hash === req.intentHash, "This transaction changed after your lock check. Nothing was signed.");
+  const node = HDKey.fromMasterSeed(seed).derive(DERIVATION_PATHS.evm);
+  const priv = node.privateKey!.slice();
+  node.wipePrivateData();
+  try {
+    const sig = secp256k1.sign(fromHex(hash), priv, { lowS: true });
+    return { signed: serializeSignedEvm(unsigned, { r: sig.r, s: sig.s, recovery: sig.recovery }) };
+  } finally {
+    wipe(priv);
+  }
+}
+
+function signSol(seed: Uint8Array, req: SignRequest): SignResult {
+  const message = decodeSolMessage(req.payload);
+  const d = describeSol(message);
+  refuseUnless(d.to === req.expect.to && d.lamports.toString() === req.expect.amount);
+  refuseUnless(solIntentHash(message) === req.intentHash, "This transaction changed after your lock check. Nothing was signed.");
+  const priv = slip10Ed25519(seed, DERIVATION_PATHS.sol);
+  try {
+    const own = getAddressDecoder().decode(ed25519.getPublicKey(priv));
+    refuseUnless(own === d.from, "This transaction isn't from your wallet. Nothing was signed.");
+    const signature = ed25519.sign(message, priv);
+    return { signed: solWireTransaction(message, signature) };
+  } finally {
+    wipe(priv);
+  }
+}
+
+function signBtc(seed: Uint8Array, req: SignRequest): SignResult {
+  const own = btcOwnAddresses(seed);
+  const d = describeBtc(req.payload, [own.receive, own.change]);
+  refuseUnless(same(d.to, req.expect.to) && d.amount.toString() === req.expect.amount);
+  refuseUnless(d.txid === req.intentHash, "This transaction changed after your lock check. Nothing was signed.");
+  const root = HDKey.fromMasterSeed(seed);
+  const keys = [root.derive(DERIVATION_PATHS.btcReceive(0)), root.derive(DERIVATION_PATHS.btcChange(0))];
+  const tx = Transaction.fromPSBT(fromB64(req.payload));
+  try {
+    for (let i = 0; i < tx.inputsLength; i++) {
+      const script = (tx.getInput(i).witnessUtxo as { script: Uint8Array }).script;
+      const key = keys.find((k) => toHex(p2wpkh(k.publicKey!, TEST_NETWORK).script) === toHex(script));
+      refuseUnless(Boolean(key), "This transaction spends coins that aren't yours. Nothing was signed.");
+      tx.signIdx(key!.privateKey!, i);
+    }
+    tx.finalize();
+    refuseUnless(tx.id === req.intentHash, "This transaction changed after your lock check. Nothing was signed.");
+    return { signed: tx.hex };
+  } finally {
+    for (const k of keys) k.wipePrivateData();
+  }
+}

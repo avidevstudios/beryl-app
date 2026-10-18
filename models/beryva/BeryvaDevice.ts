@@ -35,6 +35,14 @@ export interface IBeryvaDevice extends Document {
   sessionId?: Types.ObjectId;
   oprfKey?: EncryptedKey | null;
   pendingOprfKey?: EncryptedKey | null;
+  /**
+   * Phase I-5: the passkey gate (docs/beryva-key-design.md 4.2). A second
+   * OPRF key for this device, answered only after a valid passkey
+   * signature, never after a PIN guess. It opens the device's gate slot on
+   * a device whose passkey has no PRF. Deleted with the device.
+   */
+  gateOprfKey?: EncryptedKey | null;
+  gateSetAt?: Date | null;
   pinSetAt?: Date | null;
   failedAttempts: number;
   lastAttemptAt?: Date | null;
@@ -61,6 +69,8 @@ const beryvaDeviceSchema = new Schema<IBeryvaDevice>(
     sessionId: { type: Schema.Types.ObjectId, ref: "Session" },
     oprfKey: { type: encryptedKey, default: null },
     pendingOprfKey: { type: encryptedKey, default: null },
+    gateOprfKey: { type: encryptedKey, default: null },
+    gateSetAt: { type: Date, default: null },
     pinSetAt: { type: Date, default: null },
     failedAttempts: { type: Number, required: true, default: 0, min: 0 },
     lastAttemptAt: { type: Date, default: null },

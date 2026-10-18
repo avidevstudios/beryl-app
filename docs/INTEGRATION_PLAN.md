@@ -152,3 +152,11 @@ This replaces "EVM only, no Solana" (section 4). Linked outside wallets (I-3) st
 - Owner decisions: Bitcoin **signet**; "Show recovery phrase" again behind a fresh check with an alert every time; passkey relying party and origin are settings (`BERYVA_RP_ID`, `BERYVA_ORIGIN`), production must use the shared parent domain; Solana derivation written in-house with SLIP-0010's vectors; PIN per device; 5 minutes idle, 30 in total, 10 PIN tries, 72-hour start-over wait.
 - **Launch blocker:** whether the server's PIN keys (the OPRF keys) must move into an HSM or a cloud KMS is decided at the mainnet pause point. Until then they are encrypted with `BERYVA_OPRF_KEY_ENCRYPTION_KEY`.
 - **Launch blocker:** the money area moves to its own subdomain (section 6) before any mainnet; until then XSS anywhere on Beryl's origin could act on an unlocked wallet in the same browser.
+
+### I-5: send, receive, history and crypto in chat (built 2026-10-17)
+
+- Built: sending ETH, USDC, SOL and BTC from the Beryva wallet (to an address or a Beryl `@username`), the Beryva lock bound to each transaction, ETH and USDC sends from linked outside wallets, one history for all four assets with receipts, arrival notifications, and crypto in 1:1 and group chats with live payment bubbles. The passkey-without-PRF "gate" from I-4 is finished. How it works: `docs/beryva.md`.
+- Section 8 still holds: send to any address, and picking a Beryl user only fills in their address. A person can turn off being found by username ("Let people send to me by username", on by default).
+- Real test sends confirmed on all four networks (Sepolia ETH and USDC, Solana devnet, Bitcoin signet).
+- **Owner decision needed:** ETH sent to a Beryva wallet from outside Beryl isn't in the history (plain RPC can't list incoming ETH; it shows in the balance). Listing it needs an indexer service (for example Alchemy's transfers API or Etherscan's), which is the owner's call.
+- Swaps moved to I-6 (section 13), as planned.

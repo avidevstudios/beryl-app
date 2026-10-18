@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownToLine, Lock, ShieldCheck } from "lucide-react";
+import { ArrowDownToLine, ArrowUpRight, History, Lock, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -11,7 +11,9 @@ import type { WalletAssetView } from "@/types/beryva";
 /**
  * Phase I-4: the Beryva in-app wallet on the Wallet screen: the four
  * assets on their test networks, each with its balance (read on the
- * server) and a Receive link. No sending yet (phase I-5).
+ * server) and a Receive link.
+ *
+ * Phase I-5: Send on each asset, History, and the latest activity.
  */
 export function InAppWallet({ assets }: { assets: ReturnType<typeof useWalletAssets> }) {
   const lock = useLockNow();
@@ -25,6 +27,9 @@ export function InAppWallet({ assets }: { assets: ReturnType<typeof useWalletAss
           Your Beryva wallet
         </h2>
         <span className="flex-1" />
+        <a href="/wallet/history" className="inline-flex min-h-tap items-center gap-1.5 rounded px-2 text-sm font-medium text-accent-text hover:underline">
+          <History className="h-4 w-4" aria-hidden="true" /> History
+        </a>
         <a href="/wallet/security" className="inline-flex min-h-tap items-center gap-1.5 rounded px-2 text-sm font-medium text-accent-text hover:underline">
           <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Security
         </a>
@@ -59,7 +64,6 @@ export function InAppWallet({ assets }: { assets: ReturnType<typeof useWalletAss
               </li>
             ))}
       </ul>
-      <p className="text-sm text-text-muted">Sending arrives in a later update. For now you can receive test coins and see your balances.</p>
     </section>
   );
 }
@@ -80,12 +84,20 @@ function AssetCard({ asset }: { asset: WalletAssetView }) {
           {asset.error}
         </p>
       )}
-      <a
-        href={`/wallet/receive/${asset.key.toLowerCase()}`}
-        className="mt-auto inline-flex h-11 items-center gap-1.5 self-start rounded border-hairline border-border-control px-4 text-sm font-medium text-text hover:bg-surface-raised"
-      >
-        <ArrowDownToLine className="h-4 w-4" aria-hidden="true" /> Receive {asset.symbol}
-      </a>
+      <div className="mt-auto flex flex-wrap gap-2">
+        <a
+          href={`/wallet/send?asset=${asset.key.toLowerCase()}`}
+          className="inline-flex h-11 items-center gap-1.5 rounded border-hairline border-border-control px-4 text-sm font-medium text-text hover:bg-surface-raised"
+        >
+          <ArrowUpRight className="h-4 w-4" aria-hidden="true" /> Send {asset.symbol}
+        </a>
+        <a
+          href={`/wallet/receive/${asset.key.toLowerCase()}`}
+          className="inline-flex h-11 items-center gap-1.5 rounded border-hairline border-border-control px-4 text-sm font-medium text-text hover:bg-surface-raised"
+        >
+          <ArrowDownToLine className="h-4 w-4" aria-hidden="true" /> Receive {asset.symbol}
+        </a>
+      </div>
     </Card>
   );
 }

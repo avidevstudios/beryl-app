@@ -11,6 +11,7 @@ import { NewPinForm } from "@/components/beryva/keys/new-pin-form";
 import { NoRecoveryNotice, PhraseGrid, errorText } from "@/components/beryva/keys/parts";
 import { keys } from "@/lib/beryva/keys/key-client";
 import { addPasskey, pinTry } from "@/lib/beryva/keys/flows";
+import { enablePasskeyGate } from "@/lib/beryva/keys/send-flows";
 import { passkeysSupported, PasskeyCancelledError } from "@/lib/beryva/keys/webauthn";
 
 /**
@@ -150,11 +151,21 @@ export function AddPasskeyFlow({ userId }: { userId: string }) {
     setAddError(null);
     try {
       const r = await addPasskey(userId);
+      // Phase I-5: a passkey without PRF can still confirm sends on this device, through the gate slot.
+      let gate = false;
+      if (!r.canOpenWallet && ctx.local) {
+        gate = await enablePasskeyGate(userId, ctx.local.deviceId).then(
+          () => true,
+          () => false
+        );
+      }
       await keys.wipe();
       setResult(
         r.canOpenWallet
-          ? "Passkey added. You can unlock Beryva with it, and use it to open your wallet on a new device."
-          : "Passkey added. It can unlock Beryva, but this device can't use it to open the wallet on its own, so keep your PIN."
+          ? "Passkey added. You can unlock Beryva and confirm sends with it, and use it to open your wallet on a new device."
+          : gate
+            ? "Passkey added. It can unlock Beryva and confirm sends on this device. On a new device you'll still need your phrase, so keep your PIN too."
+            : "Passkey added. It can unlock Beryva, but this device can't use it to open the wallet on its own, so keep your PIN."
       );
       setStep("done");
     } catch (err) {
@@ -191,6 +202,65 @@ export function AddPasskeyFlow({ userId }: { userId: string }) {
     <div className="flex flex-col gap-4">
       <p className="text-sm text-text">First enter your PIN, or use a passkey you already have.</p>
       <LockCheck userId={userId} ctx={ctx} intent="add_passkey" submitLabel="Continue" onReload={reload} onDone={() => setStep("add")} />
+    </div>
+  );
+}
+
+/**
+ * Phase I-5: let a passkey without PRF confirm sends on this device (the
+ * passkey gate, docs/beryva-key-design.md 4.2). A PIN check first: the
+ * gate slot is sealed from the opened wallet, with a security alert.
+ */
+export function PasskeyGateFlow({ userId }: { userId: string }) {
+  const { ctx, error, reload } = useKeyContext(userId);
+  const [done, setDone] = useState(false);
+  const [gateError, setGateError] = useState<string | null>(null);
+  if (!ctx) return <Loading error={error} />;
+  if (!ctx.status.hasWallet) return <NoWallet />;
+  if (!ctx.local || !ctx.status.device?.current) {
+    return (
+      <Notice title="This device isn't set up for your Beryva wallet">
+        <a href="/wallet/keys/unlock" className="font-medium text-accent-text hover:underline">Set up this device</a> first.
+      </Notice>
+    );
+  }
+  if (done) {
+    return (
+      <Card className="flex flex-col gap-3">
+        <h2 className="font-medium text-text">Passkey sends are on for this device</h2>
+        <p className="text-sm text-text">When you send, choose &quot;Use a passkey&quot; and confirm with Face ID, a fingerprint or your screen lock.</p>
+        {backToSecurity}
+      </Card>
+    );
+  }
+  const deviceId = ctx.local.deviceId;
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm text-text">
+        Enter your PIN to turn it on. Your passkey then confirms sends on this device only. You&apos;ll get a security alert in the app and by email.
+      </p>
+      {gateError && (
+        <p role="alert" className="text-sm text-danger">
+          {gateError}
+        </p>
+      )}
+      <LockCheck
+        userId={userId}
+        ctx={{ ...ctx, status: { ...ctx.status, passkeyCount: 0 } }}
+        intent="add_passkey"
+        submitLabel="Turn on"
+        onReload={reload}
+        onDone={async () => {
+          try {
+            await enablePasskeyGate(userId, deviceId);
+            setDone(true);
+          } catch (err) {
+            setGateError(errorText(err, "Couldn't turn it on. Try again."));
+          } finally {
+            await keys.wipe().catch(() => undefined);
+          }
+        }}
+      />
     </div>
   );
 }

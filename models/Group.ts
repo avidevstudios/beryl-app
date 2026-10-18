@@ -17,7 +17,7 @@ export interface IGroup extends Document {
     /** Phase 10 — lets edit/delete find out whether they touched the last message (absent on older previews). */
     messageId?: Types.ObjectId;
     text?: string;
-    type: "text" | "image" | "video" | "audio" | "file" | "system";
+    type: "text" | "image" | "video" | "audio" | "file" | "system" | "payment";
     senderId: Types.ObjectId;
     createdAt: Date;
     /** Phase 10 — the last message was deleted for everyone. */
@@ -43,7 +43,7 @@ const groupSchema = new Schema<IGroup>(
     lastMessage: {
       messageId: { type: Schema.Types.ObjectId, ref: "Message" },
       text: String,
-      type: { type: String, enum: ["text", "image", "video", "audio", "file", "system"] },
+      type: { type: String, enum: ["text", "image", "video", "audio", "file", "system", "payment"] },
       senderId: { type: Schema.Types.ObjectId, ref: "User" },
       createdAt: Date,
       deleted: Boolean,

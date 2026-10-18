@@ -61,7 +61,14 @@ export type AppNotificationType = (typeof APP_NOTIFICATION_TYPES)[number];
  */
 export const SECURITY_NOTIFICATION_TYPES = ["beryva_wallet_linked", "beryva_wallet_unlinked", "beryva_security"] as const;
 export type SecurityNotificationType = (typeof SECURITY_NOTIFICATION_TYPES)[number];
-const LISTED_NOTIFICATION_TYPES: readonly string[] = [...APP_NOTIFICATION_TYPES, ...SECURITY_NOTIFICATION_TYPES];
+/**
+ * Phase I-5: Beryva payments: your send went out, confirmed or failed, or
+ * crypto arrived in your Beryva wallet. Like a bank's receipts they can't
+ * be switched off. `detail` is "event|amount|symbol", `entityId` the
+ * history row the receipt opens. Created by createPaymentNotification.
+ */
+export const PAYMENT_NOTIFICATION_TYPES = ["beryva_payment"] as const;
+const LISTED_NOTIFICATION_TYPES: readonly string[] = [...APP_NOTIFICATION_TYPES, ...SECURITY_NOTIFICATION_TYPES, ...PAYMENT_NOTIFICATION_TYPES];
 
 export const NOTIFICATION_READ_RATE_LIMIT = { limit: 120, windowSeconds: 60 };
 export const NOTIFICATION_READ_ALL_RATE_LIMIT = { limit: 20, windowSeconds: 60 };
@@ -75,7 +82,7 @@ function toId(id: string | Types.ObjectId): Types.ObjectId {
 
 export interface NotificationView {
   notificationId: string;
-  type: AppNotificationType | SecurityNotificationType;
+  type: AppNotificationType | SecurityNotificationType | "beryva_payment";
   read: boolean;
   createdAt: string;
   actor: { userId: string; name: string; username: string; avatarUrl: string | null } | null;
@@ -277,6 +284,57 @@ export async function createNotifications(
 }
 
 /**
+ * Phase I-5: one payment event for one history row, once (the dedupe key
+ * is the row and the event, and the row is only inserted, never reset).
+ * The actor is the other person when they're on Beryl (so blocks hide it),
+ * or the recipient themselves. Pushed live. Never throws.
+ */
+export async function createPaymentNotification(input: {
+  userId: string | Types.ObjectId;
+  actorId?: Types.ObjectId | null;
+  event: "sent" | "confirmed" | "failed" | "received" | "received_from";
+  detail: string;
+  transferId: Types.ObjectId;
+}): Promise<void> {
+  await safely("creating beryva_payment", async () => {
+    await connectToDatabase();
+    const userId = toId(input.userId);
+    const actorId = input.actorId ?? userId;
+    if (!actorId.equals(userId)) {
+      const blocked = await Block.exists({ $or: [{ blockerId: userId, blockedId: actorId }, { blockerId: actorId, blockedId: userId }] });
+      if (blocked) return;
+    }
+    const key = `beryva_payment:${input.transferId.toString()}:${input.event}`;
+    const now = new Date();
+    const res = await Notification.updateOne(
+      { dedupeKey: key },
+      {
+        $setOnInsert: {
+          userId,
+          actorId,
+          type: "beryva_payment",
+          detail: input.detail.slice(0, 64),
+          entityId: input.transferId,
+          entityType: "beryva_transfer",
+          dedupeKey: key,
+          read: false,
+          createdAt: now,
+        },
+      },
+      { upsert: true, timestamps: false }
+    ).catch((err) => {
+      if (isDuplicateKeyError(err)) return { upsertedCount: 0 };
+      throw err;
+    });
+    if (!res.upsertedCount) return;
+    const row = await Notification.findOne({ dedupeKey: key }).lean<LeanNotification>();
+    if (!row) return;
+    const [view] = await toViews([row]);
+    if (view) await realtimeProvider.publishMany([{ channel: userTopic(userId), event: "notification:new", payload: { ...view, muted: false } }]);
+  });
+}
+
+/**
  * Phase I-3: a security alert about the person's own account (a wallet
  * linked or unlinked). Unlike every other notification there's no other
  * person: it can't be blocked or switched off in Settings, and it's always
@@ -426,7 +484,7 @@ async function toViews(rows: LeanNotification[]): Promise<NotificationView[]> {
     const actor = row.actorId ? actorById.get(row.actorId.toString()) : undefined;
     const group = row.groupId ? groupById.get(row.groupId.toString()) : undefined;
     const community = row.communityId ? communityById.get(row.communityId.toString()) : undefined;
-    const type = row.type as AppNotificationType | SecurityNotificationType;
+    const type = row.type as AppNotificationType | SecurityNotificationType | "beryva_payment";
     let href: string | null = null;
     if (type === "follow" || type === "friendship") href = actor ? `/u/${actor._id.toString()}` : null;
     else if (type === "group_added" || type === "group_admin" || type === "group_join_approved") {
@@ -448,6 +506,8 @@ async function toViews(rows: LeanNotification[]): Promise<NotificationView[]> {
     else if (type === "beryva_wallet_linked" || type === "beryva_wallet_unlinked") href = "/wallet";
     // Phase I-4: in-app wallet security events open Beryva security.
     else if (type === "beryva_security") href = "/wallet/security";
+    // Phase I-5: payments open their receipt.
+    else if (type === "beryva_payment") href = row.entityId ? `/wallet/tx/${row.entityId.toString()}` : "/wallet/history";
     else if (row.chatId) href = `/chat/${row.chatId.toString()}`;
     else if (row.groupId) href = group ? `/groups/${group._id.toString()}` : null;
 

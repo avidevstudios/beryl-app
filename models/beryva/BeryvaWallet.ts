@@ -25,6 +25,24 @@ export interface IBeryvaWallet extends Document {
   phraseConfirmedAt: Date;
   startOver?: { requestedAt: Date; readyAt: Date } | null;
   previous: { addresses: WalletAddressSet; lockProofPublicKey: string; createdAt: Date; replacedAt: Date }[];
+  /**
+   * Phase I-5: the Bitcoin change address (BIP-84 m/84'/1'/0'/1/0),
+   * registered by the browser with a lock proof the first time it has the
+   * wallet open. Until then change goes back to receive address 0.
+   */
+  btcChange?: string | null;
+  /** Phase I-5: how far the server has read each chain for this wallet's history. */
+  scan?: {
+    /** Sepolia block the USDC log scan has reached. */
+    usdcBlock?: number | null;
+    /** Newest Solana signature already read. */
+    solSignature?: string | null;
+    /** Newest Bitcoin txid already read. */
+    btcTxid?: string | null;
+    /** Transfers seen before this time are listed but never notified. */
+    startedAt?: Date | null;
+    lastScanAt?: Date | null;
+  } | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -45,6 +63,14 @@ const beryvaWalletSchema = new Schema<IBeryvaWallet>(
     previous: {
       type: [new Schema({ addresses: addressSet, lockProofPublicKey: String, createdAt: Date, replacedAt: Date }, { _id: false })],
       default: [],
+    },
+    btcChange: { type: String, default: null },
+    scan: {
+      type: new Schema(
+        { usdcBlock: Number, solSignature: String, btcTxid: String, startedAt: Date, lastScanAt: Date },
+        { _id: false }
+      ),
+      default: null,
     },
   },
   { timestamps: true }

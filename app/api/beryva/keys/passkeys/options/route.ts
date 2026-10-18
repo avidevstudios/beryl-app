@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
   const result =
     parsed.data.kind === "register"
       ? await passkeyRegistrationOptions(route.actor)
-      : await passkeyAuthenticationOptions(route.actor, { intent: parsed.data.intent, deviceId: parsed.data.deviceId });
+      : await passkeyAuthenticationOptions(route.actor, { intent: parsed.data.intent, deviceId: parsed.data.deviceId, sendId: parsed.data.sendId });
   if (!result.ok) return lockFailure(result);
   const { ok: _ok, ...rest } = result;
   return jsonOk(rest);

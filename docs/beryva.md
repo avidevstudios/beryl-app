@@ -1,6 +1,6 @@
-# Beryva (money area): phases I-3 and I-4
+# Beryva (money area): phases I-3, I-4 and I-5
 
-Sepolia testnet only. EVM only. In I-3 there's no in-app wallet, no private keys and no sending. Those come in I-4 (in-app wallet and the Beryva lock) and I-5 (payments).
+Test networks only: Ethereum Sepolia (ETH, test USDC), Solana devnet (SOL) and Bitcoin signet (BTC). I-3 brought wallet linking (no keys, no sending), I-4 the in-app wallet and the Beryva lock, I-5 sending, receiving, history and crypto in chat (at the end of this file).
 
 ## What a person sees
 
@@ -64,7 +64,7 @@ The full design, the threat model and what changed while building it: `docs/bery
 - **Recovery:** a new device opens the wallet with a synced passkey or the phrase (the phrase must belong to the account's wallet). "Show recovery phrase" again after a fresh check. Lost everything: "start over" with an email code and a 72-hour wait that anyone who can still unlock can cancel. **Nobody can recover a lost phrase, not even Beryva support.**
 - **Security events** (setup, wrong PINs, lockouts, the PIN turned off, showing the phrase, new devices, restores, removed devices, passkeys, PIN changes, start over) go to the audit log and send an in-app alert and an email.
 - **Key pages** (`/wallet/keys/…`) run outside the app shell under a stricter CSP: no outside origin, workers from Beryl only, and Trusted Types in production.
-- **No sending yet** (I-5).
+- **Sending** arrived in I-5 (below).
 
 ### Env vars added in I-4 (all server-only)
 
@@ -83,3 +83,63 @@ They work: the script sets `BERYVA_ORIGIN` and `BERYVA_RP_ID` to the tunnel's ht
 ### Faucets
 
 Sepolia ETH (Google Cloud), test USDC (Circle, pick Ethereum Sepolia), devnet SOL (faucet.solana.com), signet BTC (signetfaucet.com, alt.signetfaucet.com).
+
+## Phase I-5: send, receive, history and crypto in chat
+
+### What a person sees
+
+- **Send** (`/wallet/send`): pick the asset, type a wallet address or a Beryl `@username`, the amount (with **Max**, which leaves room for the fee) and, for BTC, the speed (Slow, Normal, Fast). The limits are shown before anyone hits them. **Review:** recipient (with name and avatar for a Beryl user), network, amount, network fee, total, estimated time, a warning the first time you send to an address, and a "Test network" label.
+- **Confirm** (`/wallet/keys/send/[sendId]`, a key page): the page reads the unsigned transaction itself and shows what the wallet will sign, then asks for the Beryva lock (a passkey, or the PIN). The lock check covers that exact transaction.
+- **Status and receipt** (`/wallet/tx/[transferId]`): Pending, Confirmed (with the confirmation count) or Failed (with a plain reason), updating live; amount, asset, network, from, to (Beryl names when known), fee, time, the hash with an explorer link, and **Share receipt** (the system share sheet, or a copy).
+- **History** (`/wallet/history`): all four assets, in and out, newest first, with filters by asset and direction. The wallet home shows the latest few, and Send and History buttons.
+- **Crypto in chat:** "Crypto" sits next to Media and File in the "+" menu of 1:1 chats and groups (in a group you pick the member). It's the same send flow and lock. A **payment bubble** (amount, asset, live status) appears on both sides; the sender and the recipient tap it for their receipt. If the person has no Beryva wallet yet, you can send them an invite message instead.
+- **Wallet security:** "Let people send to me by username" (on by default), and "Confirm sends with a passkey on this device" on a device whose passkey has no PRF.
+- **Notifications:** sent, confirmed, failed, and crypto arriving in your Beryva wallet (`beryva_payment`).
+
+### How a send works (`docs/beryva-key-design.md` 6.3)
+
+1. **Review** (`POST /api/beryva/sends`, with an idempotency key from the send screen: the same key returns the same send). The server checks the recipient, refuses your own addresses, checks the balance and the per-send and daily limits, works out the fee and builds the unsigned transaction. A review lasts 15 minutes.
+2. **Prepare** (`POST /api/beryva/sends/[id]/prepare`): the confirm page gets a fresh unsigned transaction when it's stale (always for SOL, whose blockhash is short-lived; after 45 seconds for the others).
+3. **Lock check:** the PIN's lock proof, the passkey's challenge or the passkey gate covers the transaction's hash (`keccak256` of the unsigned EVM transaction, the Solana message hash, the Bitcoin txid). The server records a one-time **approval** for that hash, this session and this send, good for 5 minutes (`BeryvaApproval`).
+4. **Sign:** the key worker decodes the transaction and refuses it unless it pays exactly the reviewed recipient and amount from this wallet with the approved hash (EVM: Sepolia chain id and a plain transfer or a USDC `transfer()` only; SOL: one system transfer plus compute budget only; BTC: every input ours, at most one output that isn't our change). It derives only the key it needs, signs and wipes.
+5. **Submit** (`POST /api/beryva/sends/[id]/submit`): the server checks the signed transaction is exactly the approved one, signed by the wallet's key, then uses up the approval and claims the send in atomic updates (so a double submit sends once). It stores the hash and the signed transaction, then hands it to the network.
+6. **Status:** checked when someone involved looks (the receipt, history, the wallet, a payment bubble), at most every 10 seconds. A transaction the network doesn't know yet is handed over again until it's dropped (EVM 30 minutes, BTC a day) or, on Solana, its blockhash expires.
+
+A stolen Beryl session can't send: every send needs the Beryva lock, bound to that transaction, and the keys never leave the browser.
+
+### Safety checks (all on the server; the send screen shows the same rules as people type)
+
+- **Addresses:** Sepolia: EIP-55 checksum, not the zero address, not the USDC contract. Solana: base58 of exactly 32 bytes, not a program address. Bitcoin: a signet address (`tb1…` bech32 or bech32m, or base58 `m…`, `n…`, `2…`) with a valid checksum. An address of another network (an Ethereum address in the BTC field, a mainnet Bitcoin address) is refused with a message naming that network.
+- **Your own addresses** (the in-app wallet, the Bitcoin change address, linked wallets) are refused.
+- **First send to an address:** a warning on the review.
+- **Balance:** the amount plus the most the fee can be. **USDC needs Sepolia ETH for gas**, and the message says how much.
+- **Limits** (one file, `lib/beryva/send-config.ts`): per send ETH 1, USDC 1,000, SOL 10, BTC 0.05; per rolling 24 hours ETH 3, USDC 3,000, SOL 30, BTC 0.2. The daily limit is checked again at submit, so two sends at once can't both slip under it.
+- **Rate limits** per user on every new route (`SEND_RATE_LIMITS` in the same file).
+- **Audit log:** every approval, broadcast, refusal, confirmation and failure, with the send, asset, amount, recipient and hash (`WalletAuditLog`).
+
+### Fees
+
+- **ETH and USDC:** EIP-1559 (the network's max fee and priority fee). Gas is always estimated by the network. Sepolia charges more than 21,000 to send ETH to a new account or to an address with code (seen in the live tests: 207,391 for a new account), so any estimate above 21,000 gets 20% more room. Unused gas isn't charged.
+- **SOL:** 5,000 lamports per signature plus a priority fee: at least 20,000 micro-lamports per compute unit (600 units), more when the network is busy (the median of recent fees). Devnet dropped a send without one during testing.
+- **BTC:** the fee rate for Slow (144 blocks), Normal (6) or Fast (2) from the Esplora fee estimates, at least 1 sat/vB. Coins are picked with `@scure/btc-signer`'s `selectUTXO`; change below the dust limit (546 sats) goes to the fee. Change goes to the wallet's change address `m/84'/1'/0'/1/0`, which the browser registers (with a lock proof) the first time the wallet is open.
+
+### History and receiving
+
+Read from the networks on the server, with the same endpoints as balances; no indexer service. SOL: the address's recent signatures. BTC: the receive and change addresses' transactions on Esplora. USDC: `Transfer` logs, read forward from a stored block in chunks. Sends made through Beryl are in history from the send itself, for both sides when the recipient is a Beryva wallet. Opening history reads the networks at most every 30 seconds; a network that doesn't answer is named and everything already known is still listed. Transfers found on the first read of a wallet are listed but not notified.
+
+**Not covered without an indexer:** ETH sent to a Beryva wallet from outside Beryl. Plain RPC can't list incoming ETH transfers, so it shows in the balance only. Adding an indexer is the owner's decision.
+
+### Linked outside wallets
+
+ETH and USDC can also be sent from a linked wallet (MetaMask, or a phone wallet through WalletConnect). Beryl reviews it the same way (limits, address checks, a fee estimate); the person's own wallet shows, signs and sends it on Sepolia. Beryl then records the hash (`POST /api/beryva/sends/[id]/external`) and checks on the network that the transaction is exactly the reviewed one (sender, recipient, amount); anything else is marked failed. No Beryva lock is needed, because Beryl can't move a linked wallet.
+
+### The passkey gate (finishes I-4's "passkey without PRF")
+
+On a device whose passkey has no PRF, the person can turn on "Confirm sends with a passkey on this device". The device gets a second slot, sealed under `HKDF(HMAC(D, OPRF(k_gate, input)))`. The server answers with `k_gate` only after a valid passkey signature over a send's challenge (never after a PIN guess), and only for that device. Revoking the device deletes `k_gate`.
+
+### Data, routes and settings
+
+- **New models:** `BeryvaSend` (one send, from review to confirmed or failed), `BeryvaTransfer` (a history row per person and direction), `BeryvaApproval` (a lock check bound to one transaction).
+- **Changed:** `BeryvaAccount.sendByUsername`; `BeryvaDevice.gateOprfKey`; `BeryvaWallet.btcChange` and `scan` (where each network's history read has reached); `WalletAuditLog` send actions and fields; messages get type `payment` with a `payment` pointer (and chats' and groups' last-message type); notification type `beryva_payment`.
+- **Routes** (all behind `BERYVA_ENABLED`, sign-in and rate limits): `POST /api/beryva/sends`, `GET|DELETE /api/beryva/sends/[id]`, `POST …/prepare`, `POST …/submit`, `POST …/external`, `GET /api/beryva/sends/limits`, `GET /api/beryva/sends/chat-members`, `GET /api/beryva/recipients`, `GET /api/beryva/history`, `GET /api/beryva/history/[transferId]`, `GET /api/beryva/payments/[paymentId]`, `POST /api/beryva/payments/invite`, `GET|PATCH /api/beryva/account/settings`, `POST /api/beryva/keys/gate`, `POST /api/beryva/keys/btc-change`.
+- **No new env vars and no new dependencies** (viem, `@solana/kit`, `@scure/btc-signer` and the `@noble` and `@scure` libraries were already there).

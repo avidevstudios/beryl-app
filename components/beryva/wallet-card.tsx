@@ -78,6 +78,8 @@ export function WalletCard({ wallet, balances, loadingBalances }: { wallet: Link
         <Menu
           label={`Options for ${name}`}
           entries={[
+            // Phase I-5: send ETH or USDC from this wallet (it signs in the person's own wallet app).
+            { label: "Send from this wallet", onSelect: () => window.location.assign(`/wallet/send?from=${wallet.walletId}`) },
             { label: "Rename", onSelect: () => setRenaming(true) },
             ...(wallet.isMain
               ? []

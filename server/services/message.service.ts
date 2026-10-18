@@ -125,6 +125,8 @@ export interface NewMessageFields {
   forwardedFromMessageId?: Types.ObjectId;
   /** Phase 13a — a reply to a status (authorized by status.service.ts). */
   statusReply?: IMessage["statusReply"];
+  /** Phase I-5 — a crypto payment (authorized and sent by server/beryva/send). */
+  payment?: IMessage["payment"];
 }
 
 /**
@@ -148,6 +150,7 @@ export async function createChatMessage(
     ...(fields.replyTo ? { replyToMessageId: fields.replyTo._id } : {}),
     ...(fields.forwardedFromMessageId ? { forwardedFromMessageId: fields.forwardedFromMessageId } : {}),
     ...(fields.statusReply ? { statusReply: fields.statusReply } : {}),
+    ...(fields.payment ? { payment: fields.payment } : {}),
     deliveredTo: [sender],
     readBy: [sender],
   });

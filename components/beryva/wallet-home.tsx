@@ -13,6 +13,7 @@ import { LinkWalletSheet } from "@/components/beryva/link-wallet-sheet";
 import { useLinkedWallets, useWalletBalances } from "@/hooks/beryva/use-beryva";
 import { useAutoLock, useWalletAssets } from "@/hooks/beryva/use-keys";
 import { CreateWalletCard, InAppWallet } from "@/components/beryva/in-app-wallet";
+import { LatestActivity } from "@/components/beryva/send/latest-activity";
 import { LockBadge } from "@/components/beryva/keys/parts";
 import { WALLET_ASSETS } from "@/lib/beryva/networks";
 import type { KeyStatusView } from "@/types/beryva";
@@ -28,7 +29,10 @@ import { cn } from "@/lib/utils";
  *
  * Phase I-4: the in-app wallet comes first (or the card to create it),
  * with ETH, USDC, SOL and BTC on their test networks, the lock badge and
- * auto-lock. No sending yet (phase I-5).
+ * auto-lock.
+ *
+ * Phase I-5: sending (each asset's Send, and Send from a linked wallet's
+ * menu), history and the latest activity.
  */
 export function WalletHome({ walletConnectProjectId, keyStatus }: { walletConnectProjectId: string | null; keyStatus: KeyStatusView }) {
   const hasWallet = keyStatus.hasWallet;
@@ -73,6 +77,9 @@ export function WalletHome({ walletConnectProjectId, keyStatus }: { walletConnec
       <TestnetNotice />
 
       {hasWallet ? <InAppWallet assets={assets} /> : <CreateWalletCard startOverReady={Boolean(keyStatus.startOver?.ready)} />}
+
+      {/* Phase I-5 */}
+      {(hasWallet || list.length > 0) && <LatestActivity enabled={!hasWallet || keyStatus.unlocked} />}
 
       <section aria-labelledby="linked-wallets-title" className="flex flex-col gap-3">
         <div className="flex items-center gap-3">

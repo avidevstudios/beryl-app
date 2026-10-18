@@ -1,13 +1,16 @@
 "use client";
 
-import { toHex } from "viem";
+import { encodeFunctionData, erc20Abi, getAddress, toHex } from "viem";
 import { SEPOLIA_CHAIN_ID } from "@/lib/beryva/chains";
 
 /**
- * Phase I-3: talking to the person's own wallet in the browser, only to
- * read its address and ask it to sign the link message. Nothing here can
- * move money: no transactions are ever requested, and Beryl never sees a
+ * Phase I-3: talking to the person's own wallet in the browser, to read
+ * its address and ask it to sign the link message. Beryl never sees a
  * private key or recovery phrase.
+ *
+ * Phase I-5: sending ETH or USDC from a linked wallet. The person's own
+ * wallet shows the transaction, signs it and sends it (Beryl only asks);
+ * Beryl then records the hash and checks it on the network.
  *
  * - Browser wallets (MetaMask and others): found with EIP-6963, so several
  *   installed wallets don't fight over window.ethereum; window.ethereum is
@@ -75,15 +78,15 @@ export interface PhoneWalletSession {
 }
 
 /** WalletConnect: opens its QR code (or wallet list on a phone) and waits for the wallet to connect. */
-export async function connectPhoneWallet(projectId: string, themeMode: "light" | "dark"): Promise<PhoneWalletSession> {
+export async function connectPhoneWallet(projectId: string, themeMode: "light" | "dark", opts: { send?: boolean } = {}): Promise<PhoneWalletSession> {
   const { EthereumProvider } = await import("@walletconnect/ethereum-provider");
   const provider = await EthereumProvider.init({
     projectId,
     chains: [],
     optionalChains: [SEPOLIA_CHAIN_ID],
     showQrModal: true,
-    methods: ["personal_sign"],
-    optionalMethods: [],
+    methods: opts.send ? ["eth_sendTransaction"] : ["personal_sign"],
+    optionalMethods: opts.send ? ["wallet_switchEthereumChain"] : [],
     events: ["accountsChanged"],
     metadata: {
       name: "Beryl",
@@ -104,12 +107,46 @@ export async function connectPhoneWallet(projectId: string, themeMode: "light" |
 
 export class WalletConnectionError extends Error {}
 
+/** Phase I-5: asks the wallet to use Sepolia (the only network Beryva sends on). */
+export async function ensureSepolia(provider: Eip1193Provider): Promise<void> {
+  const current = await provider.request({ method: "eth_chainId" }).catch(() => null);
+  if (typeof current === "string" && parseInt(current, 16) === SEPOLIA_CHAIN_ID) return;
+  try {
+    await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: toHex(SEPOLIA_CHAIN_ID) }] });
+  } catch {
+    throw new WalletConnectionError("Switch your wallet to the Sepolia test network, then try again.");
+  }
+  const after = await provider.request({ method: "eth_chainId" }).catch(() => null);
+  if (typeof after !== "string" || parseInt(after, 16) !== SEPOLIA_CHAIN_ID) {
+    throw new WalletConnectionError("Switch your wallet to the Sepolia test network, then try again.");
+  }
+}
+
+/** Phase I-5: the wallet signs and sends an ETH or USDC transfer. Returns the transaction hash. */
+export async function sendFromWallet(
+  provider: Eip1193Provider,
+  p: { from: string; asset: "ETH" | "USDC"; to: string; amount: bigint; usdcAddress: string }
+): Promise<string> {
+  const tx =
+    p.asset === "ETH"
+      ? { from: getAddress(p.from), to: getAddress(p.to), value: toHex(p.amount) }
+      : {
+          from: getAddress(p.from),
+          to: getAddress(p.usdcAddress),
+          value: "0x0",
+          data: encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [getAddress(p.to), p.amount] }),
+        };
+  const hash = await provider.request({ method: "eth_sendTransaction", params: [tx] });
+  if (typeof hash !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(hash)) throw new WalletConnectionError("Your wallet didn't return a transaction. Check it before trying again.");
+  return hash;
+}
+
 /** A short, specific message for anything a wallet throws (never the raw error text). */
-export function walletErrorMessage(err: unknown): string {
+export function walletErrorMessage(err: unknown, action: "linked" | "sent" = "linked"): string {
   if (err instanceof WalletConnectionError) return err.message;
   const code = (err as { code?: number } | null)?.code;
   const text = err instanceof Error ? err.message : "";
-  if (code === 4001 || /user rejected|user denied|rejected the request|cancel/i.test(text)) return "You cancelled in your wallet. Nothing was linked.";
+  if (code === 4001 || /user rejected|user denied|rejected the request|cancel/i.test(text)) return `You cancelled in your wallet. Nothing was ${action}.`;
   if (code === -32002) return "Your wallet already has a request waiting. Open your wallet and finish or close it.";
   if (/modal closed|proposal expired/i.test(text)) return "The connection was closed before your wallet finished. Try again.";
   return "Couldn't reach your wallet. Check it's unlocked and try again.";

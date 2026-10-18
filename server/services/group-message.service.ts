@@ -115,6 +115,7 @@ export async function createGroupMessage(
     attachments: fields.attachments,
     ...(fields.replyTo ? { replyToMessageId: fields.replyTo._id } : {}),
     ...(fields.forwardedFromMessageId ? { forwardedFromMessageId: fields.forwardedFromMessageId } : {}),
+    ...(fields.payment ? { payment: fields.payment } : {}),
     deliveredTo: [sender],
     readBy: [sender],
   });

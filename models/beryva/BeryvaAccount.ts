@@ -17,6 +17,12 @@ export interface IBeryvaAccount extends Document {
   noticeVersion: string;
   noticeAcceptedAt: Date;
   walletCount: number;
+  /**
+   * Phase I-5: "Let people send to me by username" (Wallet security). On by
+   * default: someone who types this person's @username sees their Beryva
+   * address for the chosen network. Off: the username finds nothing.
+   */
+  sendByUsername: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -28,6 +34,7 @@ const beryvaAccountSchema = new Schema<IBeryvaAccount>(
     noticeVersion: { type: String, required: true },
     noticeAcceptedAt: { type: Date, required: true },
     walletCount: { type: Number, required: true, default: 0, min: 0 },
+    sendByUsername: { type: Boolean, default: true },
   },
   { timestamps: true }
 );

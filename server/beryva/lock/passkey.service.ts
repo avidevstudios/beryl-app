@@ -15,7 +15,7 @@ import { BeryvaDevice } from "@/models/beryva/BeryvaDevice";
 import { BeryvaPasskey } from "@/models/beryva/BeryvaPasskey";
 import { passkeySite } from "@/server/beryva/config";
 import { recordSecurityEvent } from "@/server/beryva/lock/alerts";
-import { encryptOprfKey } from "@/server/beryva/lock/crypto";
+import { encryptOprfKey, randomChallenge } from "@/server/beryva/lock/crypto";
 import {
   checkGrant,
   consumeChallenge,
@@ -34,6 +34,7 @@ import {
 } from "@/server/beryva/lock/lock.service";
 import { newOprfKey } from "@/lib/beryva/oprf";
 import { toB64u, wipe } from "@/lib/beryva/keys/bytes";
+import { sendPasskeyChallenge } from "@/lib/beryva/lock-proof";
 import { MAX_PASSKEYS } from "@/lib/beryva/limits";
 
 /**
@@ -47,8 +48,9 @@ import { MAX_PASSKEYS } from "@/lib/beryva/limits";
  * what it sends, and only uses it to open or seal the passkey slot.
  */
 
-export type PasskeyIntent = "unlock" | "show_phrase" | "change_pin" | "add_device" | "add_passkey";
-export const PASSKEY_INTENTS: PasskeyIntent[] = ["unlock", "show_phrase", "change_pin", "add_device", "add_passkey"];
+/** Phase I-5: "send" confirms one transaction (the challenge covers its hash). */
+export type PasskeyIntent = "unlock" | "show_phrase" | "change_pin" | "add_device" | "add_passkey" | "send";
+export const PASSKEY_INTENTS: PasskeyIntent[] = ["unlock", "show_phrase", "change_pin", "add_device", "add_passkey", "send"];
 
 export interface SealedSlotView {
   v: 1;
@@ -171,7 +173,7 @@ export async function registerPasskey(
 /** Options for navigator.credentials.get(), with each passkey's PRF salt. */
 export async function passkeyAuthenticationOptions(
   actor: KeyActor,
-  input: { intent: PasskeyIntent; deviceId?: string }
+  input: { intent: PasskeyIntent; deviceId?: string; sendId?: string }
 ): Promise<{ ok: true; challengeId: string; options: PublicKeyCredentialRequestOptionsJSON; prfSalts: Record<string, string> } | LockFailure> {
   const denied = await limited("passkey", actor.userId);
   if (denied) return denied;
@@ -181,14 +183,24 @@ export async function passkeyAuthenticationOptions(
   if (!wallet) return fail("no_wallet");
   const passkeys = await BeryvaPasskey.find({ userId: oid(actor.userId), lockProofPublicKey: wallet.lockProofPublicKey }).lean();
   if (passkeys.length === 0) return fail("no_passkey");
+  // Phase I-5: a passkey prompt for a send signs a challenge made from that send's transaction hash.
+  let sendData: { sendId: string; intentHash: string; nonce: string } | null = null;
+  if (input.intent === "send") {
+    if (input.deviceId !== undefined && !isDeviceId(input.deviceId)) return fail("bad_input");
+    const { approvableIntent } = await import("@/server/beryva/send/send.service");
+    const found = await approvableIntent(actor.userId, input.sendId);
+    if (!found) return fail("send_unknown");
+    sendData = { sendId: found.sendId.toString(), intentHash: found.intentHash, nonce: randomChallenge() };
+  }
   const site = passkeySite();
   const options = await generateAuthenticationOptions({
     rpID: site.rpId,
     allowCredentials: passkeys.map((p) => ({ id: p.credentialId, transports: p.transports as never })),
     userVerification: "required",
     timeout: 120_000,
+    ...(sendData ? { challenge: sendPasskeyChallenge(sendData.nonce, sendData.intentHash) } : {}),
   });
-  const ch = await createChallenge(actor, `passkey_auth:${input.intent}`, { value: options.challenge, deviceId: input.deviceId ?? null });
+  const ch = await createChallenge(actor, `passkey_auth:${input.intent}`, { value: options.challenge, deviceId: input.deviceId ?? null, data: sendData ?? undefined });
   return { ok: true, challengeId: ch.challengeId, options, prfSalts: Object.fromEntries(passkeys.map((p) => [p.credentialId, p.prfSalt])) };
 }
 
@@ -202,12 +214,18 @@ export type PasskeyAuthResult =
  * the server returns that passkey's slot, which only the passkey's PRF
  * output can open, in this browser.
  */
-export async function authenticatePasskey(actor: KeyActor, input: { challengeId: string; response: AuthenticationResponseJSON }): Promise<PasskeyAuthResult> {
-  const denied = await limited("passkey", actor.userId);
-  if (denied) return denied;
-  const ch = await consumeChallenge(actor, input.challengeId, /^passkey_auth:/);
+/**
+ * Phase I-5: checks a passkey sign-in against a challenge of the given
+ * purpose (used once), with user verification. Shared by
+ * authenticatePasskey and the passkey gate.
+ */
+export async function verifyPasskeyAssertion(
+  actor: KeyActor,
+  input: { challengeId: string; response: AuthenticationResponseJSON },
+  purpose: RegExp
+): Promise<{ ok: true; ch: Awaited<ReturnType<typeof consumeChallenge>> & object; passkey: InstanceType<typeof BeryvaPasskey>; wallet: NonNullable<Awaited<ReturnType<typeof getWallet>>> } | LockFailure> {
+  const ch = await consumeChallenge(actor, input.challengeId, purpose);
   if (!ch) return fail("challenge_invalid");
-  const intent = ch.purpose.slice("passkey_auth:".length) as PasskeyIntent;
   const wallet = await getWallet(actor.userId);
   if (!wallet) return fail("no_wallet");
   const passkey = await BeryvaPasskey.findOne({ userId: oid(actor.userId), credentialId: String(input.response?.id ?? "") });
@@ -233,6 +251,16 @@ export async function authenticatePasskey(actor: KeyActor, input: { challengeId:
   }
   if (!verification.verified) return fail("passkey_failed");
   await BeryvaPasskey.updateOne({ _id: passkey._id }, { $set: { counter: verification.authenticationInfo.newCounter, lastUsedAt: new Date() } });
+  return { ok: true, ch, passkey, wallet };
+}
+
+export async function authenticatePasskey(actor: KeyActor, input: { challengeId: string; response: AuthenticationResponseJSON }): Promise<PasskeyAuthResult> {
+  const denied = await limited("passkey", actor.userId);
+  if (denied) return denied;
+  const checked = await verifyPasskeyAssertion(actor, input, /^passkey_auth:/);
+  if (!checked.ok) return checked;
+  const { ch, passkey, wallet } = checked;
+  const intent = ch.purpose.slice("passkey_auth:".length) as PasskeyIntent;
 
   // Everything but "unlock" needs the wallet itself (adding a passkey seals a new slot from it).
   const needsSlot = intent !== "unlock";
@@ -251,6 +279,12 @@ export async function authenticatePasskey(actor: KeyActor, input: { challengeId:
     await recordSecurityEvent({ userId: actor.userId, action: "show_phrase", context: actor.context, detail: "passkey", alert: "phrase_shown" });
   } else if (intent === "add_passkey") {
     await grantElevation(actor, "add_passkey");
+  } else if (intent === "send") {
+    // Phase I-5: the passkey signed this send's transaction hash; the approval is for exactly that.
+    const data = ch.data as { sendId?: string; intentHash?: string } | null;
+    if (!data?.sendId || !data.intentHash) return fail("challenge_invalid");
+    const { createApproval } = await import("@/server/beryva/send/send.service");
+    await createApproval(actor, { sendId: oid(data.sendId), intentHash: data.intentHash, method: "passkey" });
   }
   // A new device gets its grant when it registers (it still has to prove the slot opened).
   if (intent !== "add_device") await createGrant(actor, "passkey");

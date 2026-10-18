@@ -1,6 +1,18 @@
 import { Schema, model, models, Types, type Document, type Model } from "mongoose";
 
-export type MessageType = "text" | "image" | "video" | "audio" | "file" | "contact" | "location" | "system";
+export type MessageType = "text" | "image" | "video" | "audio" | "file" | "contact" | "location" | "system" | "payment";
+
+/**
+ * Phase I-5: a crypto payment sent in the chat (Beryva). Only a pointer to
+ * the send and what the bubble shows; its live status is read from Beryva.
+ */
+export interface IPaymentRef {
+  sendId: Types.ObjectId;
+  recipientId: Types.ObjectId;
+  asset: "ETH" | "USDC" | "SOL" | "BTC";
+  /** Base units, decimal string. */
+  amount: string;
+}
 
 export interface IAttachment {
   url: string;
@@ -51,6 +63,8 @@ export interface IMessage extends Document {
   forwardedFromMessageId?: Types.ObjectId;
   /** Phase 13a */
   statusReply?: IStatusReplyRef;
+  /** Phase I-5 */
+  payment?: IPaymentRef;
   editedAt?: Date;
   /** "Delete for everyone": set together with clearing text/attachments/reactions. */
   deletedAt?: Date;
@@ -104,7 +118,7 @@ const messageSchema = new Schema<IMessage>(
     senderId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     type: {
       type: String,
-      enum: ["text", "image", "video", "audio", "file", "contact", "location", "system"],
+      enum: ["text", "image", "video", "audio", "file", "contact", "location", "system", "payment"],
       required: true,
     },
     text: { type: String, maxlength: 4000 },
@@ -122,6 +136,17 @@ const messageSchema = new Schema<IMessage>(
       ),
     },
     forwardedFromMessageId: { type: Schema.Types.ObjectId, ref: "Message" },
+    payment: {
+      type: new Schema<IPaymentRef>(
+        {
+          sendId: { type: Schema.Types.ObjectId, ref: "BeryvaSend", required: true },
+          recipientId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+          asset: { type: String, enum: ["ETH", "USDC", "SOL", "BTC"], required: true },
+          amount: { type: String, required: true, maxlength: 80 },
+        },
+        { _id: false }
+      ),
+    },
     editedAt: { type: Date },
     deletedAt: { type: Date },
     deletedBy: { type: Schema.Types.ObjectId, ref: "User" },

@@ -5,10 +5,14 @@ let deviceId: string | null = null;
 
 export function callDeviceId(): string {
   if (!deviceId) {
-    deviceId =
-      typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : `tab-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+    // randomUUID only exists in secure contexts (https, localhost); a plain-http
+    // LAN address still has getRandomValues. Never Math.random: it is predictable.
+    if (typeof crypto.randomUUID === "function") {
+      deviceId = crypto.randomUUID();
+    } else {
+      const bytes = crypto.getRandomValues(new Uint8Array(16));
+      deviceId = `tab-${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
+    }
   }
   return deviceId;
 }

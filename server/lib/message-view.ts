@@ -1,5 +1,5 @@
 import { Types } from "mongoose";
-import type { IAttachment, IReaction, IStatusReplyRef } from "@/models/Message";
+import type { IAttachment, IPaymentRef, IReaction, IStatusReplyRef } from "@/models/Message";
 import type { AttachmentView } from "@/types/media";
 import { REPLY_SNIPPET_LENGTH } from "@/lib/message-actions-config";
 
@@ -21,6 +21,7 @@ export interface MessageLikeDoc {
   replyToMessageId?: Types.ObjectId;
   forwardedFromMessageId?: Types.ObjectId;
   statusReply?: IStatusReplyRef;
+  payment?: IPaymentRef;
   reactions?: IReaction[];
   deliveredTo: Types.ObjectId[];
   readBy: Types.ObjectId[];
@@ -53,6 +54,18 @@ export interface StatusReplyView {
   available: boolean;
 }
 
+/**
+ * Phase I-5: a crypto payment in the chat. The bubble reads its live
+ * status from Beryva (/api/beryva/payments/{paymentId}).
+ */
+export interface PaymentRefView {
+  paymentId: string;
+  recipientId: string;
+  asset: "ETH" | "USDC" | "SOL" | "BTC";
+  /** Base units, decimal string. */
+  amount: string;
+}
+
 export interface ReactionView {
   userId: string;
   emoji: string;
@@ -76,6 +89,8 @@ export interface BaseMessageView {
   replyTo: ReplyPreviewView | null;
   /** Phase 13a */
   statusReply: StatusReplyView | null;
+  /** Phase I-5 (absent on ordinary messages). */
+  payment?: PaymentRefView | null;
   reactions: ReactionView[];
 }
 
@@ -135,6 +150,17 @@ export function toBaseMessageView(
     reactions: isDeleted
       ? []
       : (message.reactions ?? []).map((r) => ({ userId: r.userId.toString(), emoji: r.emoji })),
+    // Phase I-5: only payment messages carry it, so other messages look exactly as before.
+    ...(message.payment && !isDeleted
+      ? {
+          payment: {
+            paymentId: message.payment.sendId.toString(),
+            recipientId: message.payment.recipientId.toString(),
+            asset: message.payment.asset,
+            amount: message.payment.amount,
+          },
+        }
+      : {}),
   };
 }
 
