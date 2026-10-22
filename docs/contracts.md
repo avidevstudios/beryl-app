@@ -94,13 +94,13 @@ Status: **deployed on 2026-10-22** from the throwaway deployer wallet `0x8485770
 
 | Contract | Address | Verified |
 |---|---|---|
-| BeryvaFactory | [`0xDf38C32C3d72a11782d240d9BC362C8091D20ED7`](https://sepolia.etherscan.io/address/0xDf38C32C3d72a11782d240d9BC362C8091D20ED7) | [Sourcify, exact match](https://repo.sourcify.dev/11155111/0xDf38C32C3d72a11782d240d9BC362C8091D20ED7) |
-| BeryvaRouter | [`0x00BAE4bf12c1261176B7a90C74E0C0DB5A97D0C2`](https://sepolia.etherscan.io/address/0x00BAE4bf12c1261176B7a90C74E0C0DB5A97D0C2) | [Sourcify, exact match](https://repo.sourcify.dev/11155111/0x00BAE4bf12c1261176B7a90C74E0C0DB5A97D0C2) |
-| ETH/USDC pool (BeryvaPair) | [`0x4B05eaBF44b802122952F476CfF98D2c056B8F1C`](https://sepolia.etherscan.io/address/0x4B05eaBF44b802122952F476CfF98D2c056B8F1C) | [Sourcify, exact match](https://repo.sourcify.dev/11155111/0x4B05eaBF44b802122952F476CfF98D2c056B8F1C) |
+| BeryvaFactory | [`0xDf38C32C3d72a11782d240d9BC362C8091D20ED7`](https://sepolia.etherscan.io/address/0xDf38C32C3d72a11782d240d9BC362C8091D20ED7) | [Etherscan](https://sepolia.etherscan.io/address/0xDf38C32C3d72a11782d240d9BC362C8091D20ED7#code) and [Sourcify, exact match](https://repo.sourcify.dev/11155111/0xDf38C32C3d72a11782d240d9BC362C8091D20ED7) |
+| BeryvaRouter | [`0x00BAE4bf12c1261176B7a90C74E0C0DB5A97D0C2`](https://sepolia.etherscan.io/address/0x00BAE4bf12c1261176B7a90C74E0C0DB5A97D0C2) | [Etherscan](https://sepolia.etherscan.io/address/0x00BAE4bf12c1261176B7a90C74E0C0DB5A97D0C2#code) and [Sourcify, exact match](https://repo.sourcify.dev/11155111/0x00BAE4bf12c1261176B7a90C74E0C0DB5A97D0C2) |
+| ETH/USDC pool (BeryvaPair) | [`0x4B05eaBF44b802122952F476CfF98D2c056B8F1C`](https://sepolia.etherscan.io/address/0x4B05eaBF44b802122952F476CfF98D2c056B8F1C) | [Etherscan](https://sepolia.etherscan.io/address/0x4B05eaBF44b802122952F476CfF98D2c056B8F1C#code) and [Sourcify, exact match](https://repo.sourcify.dev/11155111/0x4B05eaBF44b802122952F476CfF98D2c056B8F1C) |
 | WETH9 (existing) | `0x7b79995e5f793A07Bc00c21412e50Ecae098E7f9` | yes (Uniswap's Sepolia WETH) |
 | Test USDC (Circle, existing) | `0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238` | yes |
 
-Deploy block: 11970636. Sepolia Etherscan verification is still to do (it needs a real `ETHERSCAN_API_KEY`).
+Deploy block: 11970636. Verified on Sepolia Etherscan on 2026-10-22 (solc 0.8.30, optimizer 200 runs).
 
 **Seed.** 15 test USDC and 0.00625 Sepolia ETH, an opening price of $2,400 per ETH (CoinGecko showed $2,397.65). The deployer holds the LP tokens (306,186,216,847 `BRV-LP`); 1,000 are locked at `0x…dEaD`.
 
@@ -138,7 +138,9 @@ cast send --private-key "$BERYVA_DEPLOYER_PRIVATE_KEY" <router> 'addLiquidityETH
 
 `forge verify-contract <address> src/BeryvaRouter.sol:BeryvaRouter --chain sepolia --verifier sourcify --constructor-args $(cast abi-encode "constructor(address,address)" <factory> 0x7b79995e5f793A07Bc00c21412e50Ecae098E7f9)`
 
-Sepolia Etherscan needs `ETHERSCAN_API_KEY` and `--verifier etherscan`.
+Sepolia Etherscan needs `ETHERSCAN_API_KEY` (in `.env.local`): the same command with `--verifier etherscan --etherscan-api-key "$ETHERSCAN_API_KEY"`. The pool's constructor arguments are USDC then WETH.
+
+**Live checks with the real keys (2026-10-22).** CoinGecko (Demo key): one `/simple/price` call returned all four coins in USD and NGN with their 24-hour change, and the ETH 24H chart returned 286 points. Alchemy indexer (`alchemy_getAssetTransfers`): the deployer's transfers from block 11970000 came back as 4 in and 4 out, matching the funding, the seed and both live swaps, with exact amounts and the swap's ETH payout found as an internal transfer.
 
 ## What the professional audit must check before any mainnet use
 
