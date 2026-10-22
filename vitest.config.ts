@@ -12,6 +12,8 @@ export default defineConfig({
     // second test command to remember.
     environmentMatchGlobs: [["**/*.test.tsx", "jsdom"]],
     globals: true,
+    // Phase I-6: contracts/ is the Solidity workspace (forge test); its installed libraries carry their own JS tests.
+    exclude: ["**/node_modules/**", "contracts/**"],
     setupFiles: ["./tests/setup.ts"],
     testTimeout: 20000,
     hookTimeout: 20000,

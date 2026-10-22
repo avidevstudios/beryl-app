@@ -10,7 +10,8 @@ import { describeEvm, evmIntentHash, serializeSignedEvm } from "@/lib/beryva/tx/
 import { describeSol, decodeSolMessage, solIntentHash, solWireTransaction } from "@/lib/beryva/tx/sol";
 import { describeBtc } from "@/lib/beryva/tx/btc";
 import type { WalletAssetKey } from "@/lib/beryva/networks";
-import type { Hex } from "viem";
+import { bytesToHex, type Hex } from "viem";
+import { publicKeyToAddress } from "viem/accounts";
 
 /**
  * Phase I-5: signing a send, inside the key worker only
@@ -24,8 +25,13 @@ export interface SignRequest {
   /** EVM: unsigned hex. SOL: message base64url. BTC: PSBT base64. */
   payload: string;
   intentHash: string;
-  /** What the confirm page showed: the recipient and the amount in base units. */
-  expect: { to: string; amount: string };
+  /**
+   * What the confirm page showed: the recipient and the amount in base units.
+   * Phase I-6: `kind` (default "transfer"); for an approval `to` is the spender
+   * (the router) and `amount` the allowance; for a swap `to` is the router,
+   * `amount` the input and `minOut` the least it may pay out.
+   */
+  expect: { to: string; amount: string; kind?: "transfer" | "approve" | "swap"; minOut?: string };
 }
 
 export interface SignResult {
@@ -77,16 +83,27 @@ export function signSend(entropy: Uint8Array, req: SignRequest): SignResult {
   }
 }
 
+/** A swap's deadline must be in the future, and not far off (the server sets it minutes ahead). */
+const MAX_DEADLINE_AHEAD_SECONDS = 24 * 60 * 60;
+
 function signEvm(seed: Uint8Array, req: SignRequest): SignResult {
   const unsigned = req.payload as Hex;
   const d = describeEvm(unsigned);
+  refuseUnless(d.kind === (req.expect.kind ?? "transfer"));
   refuseUnless(d.asset === req.asset && same(d.to, req.expect.to) && d.amount.toString() === req.expect.amount);
+  if (d.kind === "swap") {
+    refuseUnless(d.minOut.toString() === req.expect.minOut);
+    const now = Math.floor(Date.now() / 1000);
+    refuseUnless(d.deadline > now && d.deadline < now + MAX_DEADLINE_AHEAD_SECONDS, "This swap's deadline isn't right. Nothing was signed.");
+  }
   const hash = evmIntentHash(unsigned);
   refuseUnless(hash === req.intentHash, "This transaction changed after your lock check. Nothing was signed.");
   const node = HDKey.fromMasterSeed(seed).derive(DERIVATION_PATHS.evm);
   const priv = node.privateKey!.slice();
   node.wipePrivateData();
   try {
+    // Phase I-6: a swap pays out to this wallet and nowhere else.
+    if (d.kind === "swap") refuseUnless(same(d.recipient, publicKeyToAddress(bytesToHex(secp256k1.getPublicKey(priv, false)))), "This swap doesn't pay out to your wallet. Nothing was signed.");
     const sig = secp256k1.sign(fromHex(hash), priv, { lowS: true });
     return { signed: serializeSignedEvm(unsigned, { r: sig.r, s: sig.s, recovery: sig.recovery }) };
   } finally {

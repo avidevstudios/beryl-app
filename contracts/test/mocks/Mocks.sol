@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.30;
+
+import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+
+/// @notice A plain test token with chosen decimals (6 for a USDC stand-in).
+contract MockERC20 is ERC20 {
+    uint8 private immutable _decimals;
+
+    constructor(string memory name_, string memory symbol_, uint8 decimals_) ERC20(name_, symbol_) {
+        _decimals = decimals_;
+    }
+
+    function decimals() public view override returns (uint8) {
+        return _decimals;
+    }
+
+    function mint(address to, uint256 amount) external {
+        _mint(to, amount);
+    }
+}
+
+/// @notice WETH9's behaviour (deposit, withdraw, 1:1 with ETH), for tests.
+contract MockWETH is ERC20 {
+    constructor() ERC20("Wrapped Ether", "WETH") {}
+
+    receive() external payable {
+        deposit();
+    }
+
+    function deposit() public payable {
+        _mint(msg.sender, msg.value);
+    }
+
+    function withdraw(uint256 amount) external {
+        _burn(msg.sender, amount);
+        (bool ok,) = msg.sender.call{value: amount}("");
+        require(ok, "WETH: ETH transfer failed");
+    }
+}
+
+/// @notice Tries to re-enter the router when it receives ETH.
+contract ReentrantReceiver {
+    address public immutable router;
+    bool public reentered;
+    bool public reentryBlocked;
+
+    constructor(address router_) {
+        router = router_;
+    }
+
+    receive() external payable {
+        if (reentered) return;
+        reentered = true;
+        address[] memory path = new address[](0);
+        (bool ok,) = router.call(abi.encodeWithSignature("swapExactETHForTokens(uint256,address[],address,uint256)", 0, path, address(this), block.timestamp));
+        reentryBlocked = !ok;
+    }
+}
+
+/// @notice Refuses ETH.
+contract EthRefuser {
+    receive() external payable {
+        revert("no ETH");
+    }
+}

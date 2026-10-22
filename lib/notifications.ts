@@ -61,8 +61,12 @@ export function describeNotification(n: AppNotification): { actorName: string; a
       };
     // Phase I-5: Beryva payments. `detail` is "event|amount|symbol"; the actor is the sender of crypto you received.
     case "beryva_payment": {
-      const [event, amount = "", symbol = ""] = (n.detail ?? "").split("|");
+      const [event, amount = "", symbol = "", amountOut = "", symbolOut = ""] = (n.detail ?? "").split("|");
       const what = `${amount} ${symbol}`.trim() || "crypto";
+      // Phase I-6: Beryva Swap.
+      if (event === "swap_sent") return { actorName: "Beryva", action: `Your swap of ${what} for about ${amountOut} ${symbolOut} is on its way.` };
+      if (event === "swap_confirmed") return { actorName: "Beryva", action: `Your swap is confirmed: ${what} for ${amountOut} ${symbolOut}.` };
+      if (event === "swap_failed") return { actorName: "Beryva", action: `Your swap of ${what} didn't go through. Open it to see why.` };
       if (event === "received_from") return { actorName, action: `sent you ${what}. It's in your Beryva wallet.` };
       if (event === "received") return { actorName: "Beryva", action: `You received ${what} in your Beryva wallet.` };
       if (event === "sent") return { actorName: "Beryva", action: `You sent ${what}. It's on its way.` };

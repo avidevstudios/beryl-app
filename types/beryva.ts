@@ -112,8 +112,28 @@ export interface PersonView {
   avatarUrl: string | null;
 }
 
+/** Phase I-6: a swap's reviewed quote, and its real payout once confirmed. */
+export interface SwapDetailsView {
+  from: "ETH" | "USDC";
+  to: "ETH" | "USDC";
+  amountIn: string;
+  amountInFormatted: string;
+  quotedOut: string;
+  quotedOutFormatted: string;
+  minOut: string;
+  minOutFormatted: string;
+  actualOutFormatted: string | null;
+  slippageBps: number;
+  priceImpactBps: number;
+}
+
 export interface SendView {
   sendId: string;
+  /** Phase I-6: "transfer", or a Beryva Swap step. */
+  kind: "transfer" | "swap" | "approve";
+  swap: SwapDetailsView | null;
+  /** Phase I-6: the exact call a linked wallet sends for a swap step. */
+  call: { to: string; data: string; value: string } | null;
   status: "draft" | "broadcasting" | "pending" | "confirmed" | "failed" | "cancelled";
   source: "beryva" | "linked";
   linkedWalletId: string | null;
@@ -185,12 +205,17 @@ export interface TransferView {
   at: string;
   sendId: string | null;
   source: "beryva" | "linked" | "chain";
+  /** Phase I-6. */
+  kind: "transfer" | "swap" | "approve";
+  swap: { from: string; to: string; amountInFormatted: string; amountOutFormatted: string; final: boolean } | null;
 }
 
 export interface HistoryPageView {
   items: TransferView[];
   nextCursor: string | null;
   unavailable: ("solana" | "bitcoin" | "sepolia")[];
+  /** Phase I-6: ETH from outside Beryl is listed (the indexer is on). Absent in older responses. */
+  indexed?: boolean;
 }
 
 export interface PaymentStatusView {
@@ -204,4 +229,52 @@ export interface PaymentStatusView {
 
 export interface ChatPaymentMember extends PersonView {
   hasWallet: boolean;
+}
+
+// Phase I-6: prices, the portfolio and Beryva Swap (mirrors server/beryva/prices/* and server/beryva/swap/*).
+
+export interface AssetPriceView {
+  asset: WalletAssetKeyView;
+  usd: number;
+  ngn: number;
+  change24h: { usd: number | null; ngn: number | null };
+}
+
+export interface PricesView {
+  prices: AssetPriceView[];
+  usdToNgn: number;
+  source: string;
+  updatedAt: string;
+  stale: boolean;
+}
+
+export interface ChartView {
+  asset: WalletAssetKeyView;
+  range: "24h" | "7d" | "1m" | "1y";
+  points: [number, number][];
+  updatedAt: string;
+  stale: boolean;
+}
+
+export interface SwapQuoteView {
+  from: "ETH" | "USDC";
+  to: "ETH" | "USDC";
+  amountIn: string;
+  amountInFormatted: string;
+  quotedOut: string;
+  quotedOutFormatted: string;
+  minOut: string;
+  minOutFormatted: string;
+  slippageBps: number;
+  priceImpactBps: number;
+  impact: "low" | "warn" | "high" | "blocked";
+  rate: string;
+  poolFeeFormatted: string;
+  networkFee: { estimatedFormatted: string; maxFormatted: string; symbol: "ETH" };
+  needsApproval: boolean;
+  balances: { fromFormatted: string; ethFormatted: string };
+  problem: string | null;
+  limits: { perSwap: string; daily: string; leftToday: string };
+  pool: { reserveInFormatted: string; reserveOutFormatted: string };
+  quotedAt: string;
 }

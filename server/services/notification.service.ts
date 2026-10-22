@@ -292,7 +292,7 @@ export async function createNotifications(
 export async function createPaymentNotification(input: {
   userId: string | Types.ObjectId;
   actorId?: Types.ObjectId | null;
-  event: "sent" | "confirmed" | "failed" | "received" | "received_from";
+  event: "sent" | "confirmed" | "failed" | "received" | "received_from" | "swap_sent" | "swap_confirmed" | "swap_failed";
   detail: string;
   transferId: Types.ObjectId;
 }): Promise<void> {

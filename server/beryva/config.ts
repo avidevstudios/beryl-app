@@ -18,8 +18,22 @@ export function isBeryvaEnabled(): boolean {
 export function sepoliaRpcUrl(): string | null {
   const configured = process.env.BERYVA_SEPOLIA_RPC_URL?.trim();
   if (configured) return configured;
+  // Phase I-6: the Alchemy key (for the indexer) also gives a Sepolia RPC.
+  const alchemy = alchemySepoliaUrl();
+  if (alchemy) return alchemy;
   if (process.env.NODE_ENV === "production") return null;
   return sepolia.rpcUrls.default.http[0] ?? null;
+}
+
+/**
+ * Phase I-6: ALCHEMY_API_KEY (server-only, a secret) turns on the Sepolia
+ * indexer (alchemy_getAssetTransfers): ETH and USDC sent to or from a
+ * Beryva wallet outside Beryl then show in history. Without it, USDC is
+ * still read from Transfer logs and outside ETH shows in the balance only.
+ */
+export function alchemySepoliaUrl(): string | null {
+  const key = process.env.ALCHEMY_API_KEY?.trim();
+  return key && /^[A-Za-z0-9_-]{8,128}$/.test(key) ? `https://eth-sepolia.g.alchemy.com/v2/${key}` : null;
 }
 
 /**
@@ -72,14 +86,40 @@ export function oprfKeyEncryptionKey(): Uint8Array | null {
   return new Uint8Array(Buffer.from("beryva-development-only-oprf-key!", "utf8").subarray(0, 32));
 }
 
+const PUBLIC_SOLANA_DEVNET = "https://api.devnet.solana.com";
+const MEMPOOL_SIGNET = "https://mempool.space/signet/api";
+const BLOCKSTREAM_SIGNET = "https://blockstream.info/signet/api";
+
 /** Phase I-4: Solana devnet RPC (server-only). Development falls back to the public devnet endpoint. */
 export function solanaRpcUrl(): string | null {
   const configured = process.env.BERYVA_SOLANA_RPC_URL?.trim();
   if (configured) return configured;
-  return process.env.NODE_ENV === "production" ? null : "https://api.devnet.solana.com";
+  return process.env.NODE_ENV === "production" ? null : PUBLIC_SOLANA_DEVNET;
+}
+
+/**
+ * Phase I-6: every Solana devnet endpoint to try, in order (server/beryva/failover.ts).
+ * BERYVA_SOLANA_RPC_FALLBACK_URL is the second one. In development, a configured
+ * first endpoint gets the public devnet endpoint as its fallback.
+ */
+export function solanaRpcUrls(): string[] {
+  const primary = solanaRpcUrl();
+  const fallback = process.env.BERYVA_SOLANA_RPC_FALLBACK_URL?.trim() || (process.env.NODE_ENV === "production" ? null : PUBLIC_SOLANA_DEVNET);
+  return [...new Set([primary, fallback].filter((u): u is string => Boolean(u)))];
 }
 
 /** Phase I-4: an Esplora API for Bitcoin signet (server-only). Defaults to mempool.space's signet API. */
 export function bitcoinEsploraUrl(): string {
-  return (process.env.BERYVA_BITCOIN_ESPLORA_URL?.trim() || "https://mempool.space/signet/api").replace(/\/+$/, "");
+  return (process.env.BERYVA_BITCOIN_ESPLORA_URL?.trim() || MEMPOOL_SIGNET).replace(/\/+$/, "");
+}
+
+/**
+ * Phase I-6: both signet Esploras, in order: BERYVA_BITCOIN_ESPLORA_URL (default
+ * mempool.space), then BERYVA_BITCOIN_ESPLORA_FALLBACK_URL (default Blockstream,
+ * or mempool.space when the first one is Blockstream's).
+ */
+export function bitcoinEsploraUrls(): string[] {
+  const primary = bitcoinEsploraUrl();
+  const fallback = (process.env.BERYVA_BITCOIN_ESPLORA_FALLBACK_URL?.trim() || (primary === BLOCKSTREAM_SIGNET ? MEMPOOL_SIGNET : BLOCKSTREAM_SIGNET)).replace(/\/+$/, "");
+  return [...new Set([primary, fallback])];
 }

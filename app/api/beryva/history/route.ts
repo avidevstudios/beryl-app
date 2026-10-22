@@ -12,5 +12,5 @@ export async function GET(req: NextRequest) {
   if (!parsed.success) return jsonError(400, "That filter isn't valid.", "bad_request");
   const result = await listHistory(route.actor, parsed.data);
   if (!result.ok) return lockFailure(result);
-  return jsonOk({ items: result.items, nextCursor: result.nextCursor, unavailable: result.unavailable });
+  return jsonOk({ items: result.items, nextCursor: result.nextCursor, unavailable: result.unavailable, indexed: result.indexed });
 }

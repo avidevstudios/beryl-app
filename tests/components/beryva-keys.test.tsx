@@ -247,7 +247,7 @@ describe("wallet screens", () => {
   it("the four assets with balances and Receive links", async () => {
     routes = {};
     const query = { data: { assets: (["ETH", "USDC", "SOL", "BTC"] as const).map((k) => asset(k, k === "BTC" ? { ok: false, formatted: null, error: "Couldn't reach Bitcoin signet. Try again in a minute." } : {})), checkedAt: "" }, isLoading: false, error: null };
-    withClient(<InAppWallet assets={query as never} />);
+    withClient(<InAppWallet assets={query as never} currency="ngn" />);
     for (const k of ["eth", "usdc", "sol", "btc"]) expect(screen.getByRole("link", { name: new RegExp(`Receive ${k}`, "i") })).toHaveAttribute("href", `/wallet/receive/${k}`);
     expect(screen.getByRole("article", { name: /Devnet SOL on Solana devnet/ })).toHaveTextContent("1.5");
     expect(screen.getByText("Couldn't reach Bitcoin signet. Try again in a minute.")).toBeInTheDocument();

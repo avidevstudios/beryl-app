@@ -9,6 +9,7 @@ import { notifyPayment } from "@/server/beryva/send/notify";
 import { publishPaymentUpdate } from "@/server/beryva/send/chat-payments";
 import { walletAsset } from "@/lib/beryva/networks";
 import { DROPPED_AFTER_MINUTES, STATUS_CHECK_SECONDS } from "@/lib/beryva/send-config";
+import { swapOutFromLogs } from "@/lib/beryva/tx/swap";
 import type { Types } from "mongoose";
 
 /**
@@ -38,6 +39,8 @@ interface Outcome {
   failureReason?: string | null;
   /** The fee actually paid, when the network says. */
   fee?: bigint | null;
+  /** Phase I-6: what the pool paid out to a confirmed swap (its Swap event). */
+  swapOut?: bigint | null;
 }
 
 const SYSTEM_CONTEXT = { device: "Beryl server (status check)" };
@@ -60,6 +63,11 @@ async function handOverAgain(send: IBeryvaSend): Promise<Outcome | null> {
 /** A linked wallet's transaction must be the one reviewed: same sender, recipient and amount. */
 function matchesReview(send: IBeryvaSend, tx: { from: string; to: string | null; value: bigint; input: Hex }): boolean {
   if (tx.from.toLowerCase() !== send.fromAddress.toLowerCase() || !tx.to) return false;
+  // Phase I-6: a swap step must be exactly the call Beryl gave the wallet.
+  if (send.kind === "swap" || send.kind === "approve") {
+    const call = send.call;
+    return Boolean(call) && tx.to.toLowerCase() === call!.to.toLowerCase() && tx.value.toString() === call!.value && tx.input.toLowerCase() === call!.data.toLowerCase();
+  }
   if (send.asset === "ETH") return tx.to.toLowerCase() === send.toAddress.toLowerCase() && tx.value.toString() === send.amount;
   if (tx.to.toLowerCase() !== walletAsset("USDC")!.tokenAddress!.toLowerCase() || tx.value !== 0n) return false;
   try {
@@ -89,8 +97,9 @@ async function checkEvm(send: IBeryvaSend): Promise<Outcome> {
       status: receipt.success ? "confirmed" : "failed",
       confirmations: receipt.success ? confirmations : 0,
       blockNumber: Number(receipt.blockNumber),
-      failureReason: receipt.success ? null : "reverted",
+      failureReason: receipt.success ? null : send.kind === "swap" ? "swap_reverted" : "reverted",
       fee: receipt.gasUsed * receipt.effectiveGasPrice,
+      swapOut: receipt.success && send.kind === "swap" ? swapOutFromLogs(receipt.logs ?? []) : null,
     };
   }
   if (send.source === "beryva" && !(await evm.transaction(hash))) {
@@ -172,6 +181,14 @@ async function applyOutcome(send: IBeryvaSend, outcome: Outcome): Promise<IBeryv
   const rowSet: Record<string, unknown> = { status: outcome.status, confirmations };
   if (outcome.status === "failed") rowSet.failureReason = updated.failureReason;
   await BeryvaTransfer.updateMany({ sendId: updated._id }, { $set: rowSet });
+  // Phase I-6: the swap's real payout replaces the quote, on the swap and both history rows.
+  if (updated.kind === "swap" && outcome.swapOut != null && !updated.swap?.actualOut) {
+    const out = outcome.swapOut.toString();
+    await BeryvaSend.updateOne({ _id: updated._id }, { $set: { "swap.actualOut": out } });
+    if (updated.swap) updated.swap.actualOut = out;
+    await BeryvaTransfer.updateMany({ sendId: updated._id, kind: "swap" }, { $set: { "swap.amountOut": out, "swap.final": true } });
+    await BeryvaTransfer.updateOne({ sendId: updated._id, kind: "swap", direction: "in" }, { $set: { amount: out } });
+  }
   if (outcome.fee !== undefined && outcome.fee !== null) {
     await BeryvaTransfer.updateMany({ sendId: updated._id, direction: "out" }, { $set: { fee: outcome.fee.toString() } });
   }

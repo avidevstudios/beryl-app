@@ -7,6 +7,7 @@ import { ChainUnavailableError } from "@/server/beryva/chain-reader";
 import { sendChains, type EsploraTx } from "@/server/beryva/send/chains";
 import { beryvaOwnerOf } from "@/server/beryva/send/recipients";
 import { notifyArrival } from "@/server/beryva/send/notify";
+import { evmIndexer, type EvmIndexer } from "@/server/beryva/indexer/alchemy";
 
 /**
  * Phase I-5: reading each test network for transfers into (and out of)
@@ -21,8 +22,10 @@ import { notifyArrival } from "@/server/beryva/send/notify";
  *   from a stored block in chunks (public RPCs only keep recent logs).
  * - ETH (Sepolia): plain RPC has no way to list incoming ETH transfers
  *   without an indexer. ETH sent through Beryl (to or from Beryva wallets)
- *   is in the history from the send itself; ETH from outside shows in the
- *   balance only. Adding an indexer is the owner's decision.
+ *   is in the history from the send itself.
+ * - Phase I-6: with ALCHEMY_API_KEY set, the indexer
+ *   (server/beryva/indexer/alchemy.ts) lists ETH and USDC both ways instead
+ *   of the USDC log read, so ETH from outside Beryl shows and is notified too.
  *
  * Reads happen when the person opens history or the wallet, at most every
  * SCAN_EVERY_SECONDS. A network that doesn't answer is skipped and named
@@ -51,6 +54,9 @@ interface FoundTransfer {
 
 async function fileTransfer(userId: Types.ObjectId, t: FoundTransfer, notifyAfter: Date | null): Promise<void> {
   if (t.amount <= 0n) return;
+  // Phase I-6: a row made by a send or swap through Beryl is kept up to date by its tracker (which
+  // knows if it failed, and a swap's real amounts), never by a chain read.
+  if (await BeryvaTransfer.exists({ userId, network: t.network, hash: t.hash, asset: t.asset, direction: t.direction, sendId: { $ne: null } })) return;
   const counterpartyAddress = t.direction === "in" ? t.fromAddress : t.toAddress;
   const owner = await beryvaOwnerOf(t.asset, counterpartyAddress);
   const counterpartyUserId = owner && owner.showName && !owner.userId.equals(userId) ? owner.userId : null;
@@ -216,6 +222,49 @@ async function scanUsdc(userId: Types.ObjectId, wallet: IBeryvaWallet, notifyAft
   await BeryvaWallet.updateOne({ _id: wallet._id }, { $set: { "scan.usdcBlock": Number(reached) } });
 }
 
+// ---------------------------------------------------------------------------
+// Phase I-6: ETH and USDC (Sepolia) through the indexer
+
+const INDEX_PAGES_PER_SCAN = 3;
+
+async function scanIndexed(userId: Types.ObjectId, wallet: IBeryvaWallet, notifyAfter: Date | null, indexer: EvmIndexer): Promise<void> {
+  const evm = sendChains().evm;
+  const me = getAddress(wallet.addresses.evm).toLowerCase();
+  const tip = await evm.blockNumber();
+  const from = wallet.scan?.evmIndexBlock != null ? BigInt(wallet.scan.evmIndexBlock) + 1n : 0n;
+  let reached = tip;
+  for (const direction of ["in", "out"] as const) {
+    let pageKey: string | null = null;
+    for (let i = 0; i < INDEX_PAGES_PER_SCAN; i++) {
+      const page = await indexer.transfers(me, direction, from, pageKey);
+      for (const t of page.items) {
+        await fileTransfer(
+          userId,
+          {
+            network: "sepolia",
+            asset: t.asset,
+            direction,
+            hash: t.hash,
+            fromAddress: t.from,
+            toAddress: t.to,
+            amount: t.amount,
+            fee: null,
+            status: "confirmed",
+            confirmations: Math.max(1, Number(tip - t.blockNumber + 1n)),
+            at: t.at ?? new Date(),
+          },
+          notifyAfter
+        );
+      }
+      pageKey = page.pageKey;
+      if (!pageKey) break;
+      // Pages left over: the next read starts again just before where this one stopped (rows are never added twice).
+      if (i === INDEX_PAGES_PER_SCAN - 1 && page.lastBlock !== null && page.lastBlock - 1n < reached) reached = page.lastBlock - 1n;
+    }
+  }
+  await BeryvaWallet.updateOne({ _id: wallet._id }, { $set: { "scan.evmIndexBlock": Number(reached) } });
+}
+
 /**
  * Reads the three networks for this wallet if the last read is older than
  * SCAN_EVERY_SECONDS. Returns the networks that didn't answer.
@@ -244,6 +293,9 @@ export async function scanWallet(userId: Types.ObjectId, opts: { force?: boolean
       }
     }
   };
-  await Promise.all([run("solana", () => scanSol(userId, wallet, notifyAfter)), run("bitcoin", () => scanBtc(userId, wallet, notifyAfter)), run("sepolia", () => scanUsdc(userId, wallet, notifyAfter))]);
+  await Promise.all([run("solana", () => scanSol(userId, wallet, notifyAfter)), run("bitcoin", () => scanBtc(userId, wallet, notifyAfter)), run("sepolia", () => {
+      const indexer = evmIndexer();
+      return indexer ? scanIndexed(userId, wallet, notifyAfter, indexer) : scanUsdc(userId, wallet, notifyAfter);
+    })]);
   return { unavailable };
 }

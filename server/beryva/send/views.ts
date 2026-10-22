@@ -19,8 +19,28 @@ export interface PersonView {
   avatarUrl: string | null;
 }
 
+/** Phase I-6: a swap's reviewed quote, and its real payout once confirmed. */
+export interface SwapDetailsView {
+  from: "ETH" | "USDC";
+  to: "ETH" | "USDC";
+  amountIn: string;
+  amountInFormatted: string;
+  quotedOut: string;
+  quotedOutFormatted: string;
+  minOut: string;
+  minOutFormatted: string;
+  actualOutFormatted: string | null;
+  slippageBps: number;
+  priceImpactBps: number;
+}
+
 export interface SendView {
   sendId: string;
+  /** Phase I-6: "transfer", or a Beryva Swap step ("swap", "approve"). */
+  kind: "transfer" | "swap" | "approve";
+  swap: SwapDetailsView | null;
+  /** Phase I-6: the exact call a linked wallet must send for a swap step. */
+  call: { to: string; data: string; value: string } | null;
   status: IBeryvaSend["status"];
   source: "beryva" | "linked";
   linkedWalletId: string | null;
@@ -66,6 +86,7 @@ export const FAILURE_TEXT: Record<string, string> = {
   limit_daily: "It would have gone over your daily limit, so it wasn't sent.",
   mismatch: "The transaction from your wallet didn't match what you reviewed in Beryl, so Beryl doesn't count it as this send.",
   not_found: "Your wallet's transaction never showed up on the network. If your wallet says it was sent, check it on the explorer.",
+  swap_reverted: "The pool's price moved past your slippage setting (or the deadline passed) before it ran, so the swap didn't happen. Only the network fee was paid. Get a new quote and try again.",
 };
 
 export function failureText(code: string | null | undefined): string | null {
@@ -106,8 +127,26 @@ export async function toSendView(send: IBeryvaSend, opts: { recipient?: PersonVi
   }
   const sameCoin = net.feeSymbol === meta.symbol;
   const feeAsset = net.feeSymbol as WalletAssetKey;
+  const s = send.swap;
   return {
     sendId: send._id.toString(),
+    kind: send.kind ?? "transfer",
+    swap: s
+      ? {
+          from: s.from,
+          to: s.to,
+          amountIn: s.amountIn,
+          amountInFormatted: fmtAsset(s.from, s.amountIn, 18),
+          quotedOut: s.quotedOut,
+          quotedOutFormatted: fmtAsset(s.to, s.quotedOut, 6),
+          minOut: s.minOut,
+          minOutFormatted: fmtAsset(s.to, s.minOut, 6),
+          actualOutFormatted: s.actualOut ? fmtAsset(s.to, s.actualOut, 6) : null,
+          slippageBps: s.slippageBps,
+          priceImpactBps: s.priceImpactBps,
+        }
+      : null,
+    call: send.call ? { to: send.call.to, data: send.call.data, value: send.call.value } : null,
     status: send.status,
     source: send.source,
     linkedWalletId: send.linkedWalletId ? send.linkedWalletId.toString() : null,

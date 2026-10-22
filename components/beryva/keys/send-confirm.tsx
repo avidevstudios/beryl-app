@@ -36,35 +36,54 @@ import type { PreparedSendView, SendView } from "@/types/beryva";
  *
  * Key pages allow no outside images (stricter CSP), so the recipient shows
  * with initials instead of their photo.
+ *
+ * Phase I-6: Beryva Swap steps use this page too. A swap shows what goes
+ * in, the least that comes out, that it pays out to this wallet and its
+ * deadline; an approval shows that Beryva Swap may then take exactly that
+ * much USDC. Both are read from the transaction, like a send.
  */
 interface Decoded {
+  kind: "transfer" | "approve" | "swap";
   to: string;
   amount: bigint;
   fee: bigint;
+  minOut?: bigint;
+  recipient?: string;
+  deadline?: number;
 }
 
 function decode(p: PreparedSendView): Decoded {
   const s = p.send;
   if (s.asset === "ETH" || s.asset === "USDC") {
     const d = describeEvm(p.unsigned.payload as Hex);
-    if (d.asset !== s.asset) throw new Error("asset");
-    return { to: d.to, amount: d.amount, fee: d.maxFee };
+    if (d.asset !== s.asset || d.kind !== s.kind) throw new Error("asset");
+    if (d.kind === "swap") return { kind: "swap", to: d.to, amount: d.amount, fee: d.maxFee, minOut: d.minOut, recipient: d.recipient, deadline: d.deadline };
+    return { kind: d.kind, to: d.to, amount: d.amount, fee: d.maxFee };
   }
   if (s.asset === "SOL") {
     const d = describeSol(decodeSolMessage(p.unsigned.payload));
     if (d.from !== s.from) throw new Error("from");
-    return { to: d.to, amount: d.lamports, fee: d.fee };
+    return { kind: "transfer", to: d.to, amount: d.lamports, fee: d.fee };
   }
   const d = describeBtc(p.unsigned.payload, p.ownBtc ?? []);
   if (d.txid !== p.unsigned.intentHash) throw new Error("txid");
-  return { to: d.to, amount: d.amount, fee: d.fee };
+  return { kind: "transfer", to: d.to, amount: d.amount, fee: d.fee };
 }
 
 function matches(p: PreparedSendView, d: Decoded): boolean {
-  return d.to.toLowerCase() === p.send.to.toLowerCase() && d.amount.toString() === p.send.amount;
+  const same = d.to.toLowerCase() === p.send.to.toLowerCase() && d.amount.toString() === p.send.amount;
+  if (d.kind !== "swap") return same;
+  // A swap must keep the reviewed minimum and pay out to this wallet.
+  return same && d.minOut?.toString() === p.send.swap?.minOut && d.recipient?.toLowerCase() === p.send.from.toLowerCase();
 }
 
-type Stage = { kind: "loading" } | { kind: "ready" } | { kind: "sending" } | { kind: "done"; send: SendView } | { kind: "blocked"; message: string };
+const AFTER: Record<Decoded["kind"], { button: string; again: string; againHref: string; cancel: string }> = {
+  transfer: { button: "Confirm and send", again: "Start a new send", againHref: "/wallet/send", cancel: "Cancel send" },
+  swap: { button: "Confirm and swap", again: "Start a new swap", againHref: "/wallet/swap", cancel: "Cancel swap" },
+  approve: { button: "Confirm approval", again: "Back to Swap", againHref: "/wallet/swap?from=usdc", cancel: "Cancel approval" },
+};
+
+type Stage = { kind: "loading" } | { kind: "ready" } | { kind: "sending" } | { kind: "done"; send: SendView } | { kind: "blocked"; message: string; sendKind?: SendView["kind"] };
 
 export function SendConfirm({ userId, sendId }: { userId: string; sendId: string }) {
   const { ctx, error: ctxError, reload } = useKeyContext(userId);
@@ -81,11 +100,11 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
       try {
         decoded = decode(view);
       } catch {
-        setStage({ kind: "blocked", message: "This transaction isn't one Beryva can show you clearly, so it won't be signed. Start the send again." });
+        setStage({ kind: "blocked", message: "This transaction isn't one Beryva can show you clearly, so it won't be signed. Start again.", sendKind: view.send.kind });
         return null;
       }
       if (!matches(view, decoded)) {
-        setStage({ kind: "blocked", message: "The transaction doesn't match the send you reviewed, so it won't be signed. Start the send again." });
+        setStage({ kind: "blocked", message: "The transaction doesn't match the send you reviewed, so it won't be signed. Start again.", sendKind: view.send.kind });
         return null;
       }
       const next = { view, decoded, at: Date.now() };
@@ -104,13 +123,14 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
 
   if (ctxError) return <p role="alert" className="text-sm text-danger">{ctxError}</p>;
   if (stage.kind === "blocked") {
+    const after = AFTER[stage.sendKind ?? "transfer"];
     return (
       <Card className="flex flex-col gap-3">
         <p role="alert" className="text-sm text-text">
           {stage.message}
         </p>
-        <a href="/wallet/send" className="inline-flex h-11 items-center self-start rounded border-hairline border-border-control px-4 text-sm font-medium text-text hover:bg-surface-raised">
-          Start a new send
+        <a href={after.againHref} className="inline-flex h-11 items-center self-start rounded border-hairline border-border-control px-4 text-sm font-medium text-text hover:bg-surface-raised">
+          {after.again}
         </a>
       </Card>
     );
@@ -125,6 +145,8 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
   const device = ctx.status.device;
   const canPasskey = ctx.status.passkeyCount > 0 && passkeysSupported();
   const lockedUntil = device?.lockedUntil ?? null;
+  const kind = prepared.decoded.kind;
+  const after = AFTER[kind];
 
   /** The lock check opened the wallet in the worker: register the change address if needed, sign, relay. */
   const finish = async (current: { view: PreparedSendView }) => {
@@ -134,13 +156,18 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
       asset: s.asset,
       payload: current.view.unsigned.payload,
       intentHash: current.view.unsigned.intentHash,
-      expect: { to: current.view.send.to, amount: current.view.send.amount },
+      expect:
+        current.view.send.kind === "transfer"
+          ? { to: current.view.send.to, amount: current.view.send.amount }
+          : { to: current.view.send.to, amount: current.view.send.amount, kind: current.view.send.kind, minOut: current.view.send.swap?.minOut },
     });
     if (res.send.status === "failed") {
       setStage({ kind: "done", send: res.send });
       return;
     }
-    window.location.assign(res.send.transferId ? `/wallet/tx/${res.send.transferId}?sent=1` : "/wallet/history");
+    // Phase I-6: after an approval, back to the swap (which follows it until it confirms).
+    if (res.send.kind === "approve") window.location.assign(`/wallet/swap?approval=${res.send.sendId}`);
+    else window.location.assign(res.send.transferId ? `/wallet/tx/${res.send.transferId}?sent=1` : "/wallet/history");
   };
 
   /** Solana's blockhash and gas prices go stale: rebuild before the lock check, and stop if what's paid changed. */
@@ -237,7 +264,7 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
         <p role="alert" className="text-sm text-text">
           {stage.send.failure ?? "The network refused it. Nothing left your wallet."}
         </p>
-        <a href="/wallet/send" className="inline-flex h-11 items-center self-start rounded bg-accent px-4 text-sm font-medium text-on-accent hover:bg-accent-hover">
+        <a href={after.againHref} className="inline-flex h-11 items-center self-start rounded bg-accent px-4 text-sm font-medium text-on-accent hover:bg-accent-hover">
           Try again
         </a>
       </Card>
@@ -248,6 +275,24 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-text">This is what your Beryva wallet will sign.</p>
+      {kind === "swap" ? (
+        <SwapRows decoded={prepared.decoded} send={s} feeText={feeText} />
+      ) : kind === "approve" ? (
+        <ReviewList>
+          <ReviewRow label="Allow" large>
+            {formatAmount(prepared.decoded.amount, meta.decimals, 9)} <span className="text-base text-text-muted">USDC</span>
+          </ReviewRow>
+          <ReviewRow label="To be used by">
+            <span className="flex flex-col gap-1">
+              <span>Beryva Swap</span>
+              <code className="break-all font-mono text-sm">{prepared.decoded.to}</code>
+            </span>
+          </ReviewRow>
+          <ReviewRow label="What it does">Lets Beryva Swap take exactly this much test USDC for your swap. Nothing moves now.</ReviewRow>
+          <ReviewRow label="Network">{s.network}</ReviewRow>
+          <ReviewRow label="Network fee">Up to {feeText}</ReviewRow>
+        </ReviewList>
+      ) : (
       <ReviewList>
         <ReviewRow label="To">
           <span className="flex flex-col gap-2">
@@ -273,8 +318,10 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
         </ReviewRow>
         <ReviewRow label="Estimated time">{s.estimatedTime}</ReviewRow>
       </ReviewList>
+      )}
       <Notice tone="warning" title="Check before you confirm">
-        {IRREVERSIBLE} This is a test network: nothing here has real money value.
+        {kind === "transfer" ? IRREVERSIBLE : kind === "swap" ? "Swaps can't be reversed." : "Approvals stay until they're used by a swap."} This is a test network: nothing here has
+        real money value.
       </Notice>
 
       <Card className="flex flex-col gap-3">
@@ -293,7 +340,7 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
             <div className="flex flex-wrap gap-2">
               {!lockedUntil && (
                 <Button type="submit" size="lg" loading={pending === "pin"} loadingText="Checking…" disabled={pending === "passkey"}>
-                  Confirm and send
+                  {after.button}
                 </Button>
               )}
               {canPasskey && (
@@ -330,14 +377,53 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
               void api
                 .delete(`/api/beryva/sends/${sendId}`)
                 .catch(() => undefined)
-                .finally(() => window.location.assign(s.chat?.chatId ? `/chat/${s.chat.chatId}` : s.chat?.groupId ? `/groups/${s.chat.groupId}` : "/wallet"));
+                .finally(() =>
+                  window.location.assign(
+                    kind !== "transfer" ? "/wallet/swap" : s.chat?.chatId ? `/chat/${s.chat.chatId}` : s.chat?.groupId ? `/groups/${s.chat.groupId}` : "/wallet"
+                  )
+                );
             }}
           >
-            Cancel send
+            {after.cancel}
           </Button>
         )}
       </Card>
       <NeverAskForKeys />
     </div>
+  );
+}
+
+/** Phase I-6: a swap as the key page reads it from the transaction. */
+function SwapRows({ decoded, send, feeText }: { decoded: Decoded; send: SendView; feeText: string }) {
+  const sw = send.swap;
+  const inMeta = walletAsset(send.asset)!;
+  const outAsset = sw?.to ?? (send.asset === "ETH" ? "USDC" : "ETH");
+  const outMeta = walletAsset(outAsset)!;
+  return (
+    <ReviewList>
+      <ReviewRow label="You swap" large>
+        {formatAmount(decoded.amount, inMeta.decimals, 9)} <span className="text-base text-text-muted">{inMeta.symbol}</span>
+      </ReviewRow>
+      <ReviewRow label="You get at least">
+        <span className="font-medium">
+          {formatAmount(decoded.minOut ?? 0n, outMeta.decimals, 9)} {outMeta.symbol}
+        </span>
+        {sw && <span className="block text-xs text-text-muted">About {sw.quotedOutFormatted} {outMeta.symbol} at the reviewed price</span>}
+      </ReviewRow>
+      <ReviewRow label="Paid out to">
+        <span className="flex flex-col gap-1">
+          <span>Your Beryva wallet</span>
+          <code className="break-all font-mono text-sm">{decoded.recipient}</code>
+        </span>
+      </ReviewRow>
+      <ReviewRow label="Beryva Swap">
+        <code className="break-all font-mono text-sm">{decoded.to}</code>
+      </ReviewRow>
+      <ReviewRow label="Network">{send.network}</ReviewRow>
+      <ReviewRow label="Network fee">Up to {feeText}</ReviewRow>
+      {decoded.deadline !== undefined && (
+        <ReviewRow label="Runs until">{new Date(decoded.deadline * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}, then it can&apos;t run</ReviewRow>
+      )}
+    </ReviewList>
   );
 }

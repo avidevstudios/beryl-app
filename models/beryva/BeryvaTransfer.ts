@@ -13,6 +13,11 @@ import { Schema, model, models, Types, type Document, type Model } from "mongoos
  * `counterpartyUserId`: the other person when they're on Beryl and either
  * picked through Beryl (username, chat) or findable by username, so their
  * name can be shown on the receipt.
+ *
+ * Phase I-6: a swap makes two rows, one per side (ETH out and USDC in, or
+ * the other way round), each with `kind: "swap"` and both amounts in
+ * `swap`. A swap's USDC approval makes one `kind: "approve"` row (nothing
+ * moves; `amount` is the allowance).
  */
 export type TransferStatus = "pending" | "confirmed" | "failed";
 
@@ -35,6 +40,9 @@ export interface IBeryvaTransfer extends Document {
   sendId?: Types.ObjectId | null;
   counterpartyUserId?: Types.ObjectId | null;
   source: "beryva" | "linked" | "chain";
+  /** Phase I-6. Missing on I-5 rows, which are transfers. */
+  kind?: "transfer" | "swap" | "approve";
+  swap?: { from: "ETH" | "USDC"; to: "ETH" | "USDC"; amountIn: string; amountOut: string; final: boolean } | null;
   /** When it happened: the block time once known, otherwise when it was seen. */
   at: Date;
   /** Arrival notifications are sent once. */
@@ -60,6 +68,14 @@ const beryvaTransferSchema = new Schema<IBeryvaTransfer>(
     sendId: { type: Schema.Types.ObjectId, ref: "BeryvaSend", default: null },
     counterpartyUserId: { type: Schema.Types.ObjectId, ref: "User", default: null },
     source: { type: String, enum: ["beryva", "linked", "chain"], required: true },
+    kind: { type: String, enum: ["transfer", "swap", "approve"], default: "transfer" },
+    swap: {
+      type: new Schema(
+        { from: String, to: String, amountIn: String, amountOut: String, final: { type: Boolean, default: false } },
+        { _id: false }
+      ),
+      default: null,
+    },
     at: { type: Date, required: true },
     notifiedAt: { type: Date, default: null },
   },

@@ -160,3 +160,17 @@ This replaces "EVM only, no Solana" (section 4). Linked outside wallets (I-3) st
 - Real test sends confirmed on all four networks (Sepolia ETH and USDC, Solana devnet, Bitcoin signet).
 - **Owner decision needed:** ETH sent to a Beryva wallet from outside Beryl isn't in the history (plain RPC can't list incoming ETH; it shows in the balance). Listing it needs an indexer service (for example Alchemy's transfers API or Etherscan's), which is the owner's call.
 - Swaps moved to I-6 (section 13), as planned.
+
+### I-6: prices, portfolio and Beryva Swap (built 2026-10-22)
+
+- Built:
+  - the Alchemy indexer (owner decision) so ETH and USDC from outside Beryl show in history with arrival notifications, which settles the I-5 "owner decision needed"
+  - a second provider for Bitcoin signet (mempool.space and Blockstream) and Solana devnet
+  - CoinGecko prices (owner decision) in USD and NGN, cached and capped to the free plan
+  - the portfolio on the wallet home and an asset page with a price chart
+  - **Beryva Swap**, Beryva's own constant-product AMM (factory, pool, router) on Sepolia, with Foundry unit, fuzz and invariant tests and Slither
+  - the Swap screen for ETH and USDC with the Beryva lock bound to each transaction (the USDC approval is its own step)
+  - linked wallets swapping in their own wallet
+- How it works: `docs/beryva.md`. Contracts, test results, static analysis and the audit list: `docs/contracts.md`.
+- **SOL and BTC swaps: coming later.** They live on other networks and need a cross-chain bridge, which is its own security question. They're shown as "Coming later".
+- **Pause point:** Beryva Swap on any real network needs an independent professional audit first (`docs/contracts.md`, "What the professional audit must check").

@@ -12,6 +12,8 @@ import {
 } from "viem";
 import { SEPOLIA_CHAIN_ID } from "@/lib/beryva/chains";
 import { walletAsset } from "@/lib/beryva/networks";
+import { swapContracts, type SwapAsset } from "@/lib/beryva/swap-config";
+import { describeSwapCall } from "@/lib/beryva/tx/swap";
 
 /**
  * Phase I-5: ETH and USDC sends on Sepolia as EIP-1559 (type 2)
@@ -57,18 +59,26 @@ export function evmIntentHash(unsigned: Hex): string {
   return keccak256(unsigned).slice(2);
 }
 
-export interface EvmDescription {
-  asset: "ETH" | "USDC";
-  to: string;
-  amount: bigint;
+interface EvmBase {
   /** The most the network fee can be: gas limit × max fee per gas. */
   maxFee: bigint;
   nonce: number;
 }
 
 /**
+ * Phase I-6: besides transfers, the two Beryva Swap steps. Every kind keeps
+ * `asset`, `to` and `amount`: for an approval, the spender (the router) and
+ * the allowance; for a swap, the router and the amount going in.
+ */
+export type EvmDescription =
+  | (EvmBase & { kind: "transfer"; asset: "ETH" | "USDC"; to: string; amount: bigint })
+  | (EvmBase & { kind: "approve"; asset: "USDC"; to: string; amount: bigint })
+  | (EvmBase & { kind: "swap"; asset: SwapAsset; to: string; amount: bigint; output: SwapAsset; minOut: bigint; recipient: string; deadline: number });
+
+/**
  * What an unsigned transaction does, read from its bytes. Throws when it's
- * anything other than a plain Sepolia ETH transfer or a USDC transfer().
+ * anything other than a plain Sepolia ETH transfer, a USDC transfer(), or
+ * (phase I-6) a Beryva Swap approval or swap.
  */
 export function describeEvm(unsigned: Hex): EvmDescription {
   const tx = parseTransaction(unsigned);
@@ -78,15 +88,42 @@ export function describeEvm(unsigned: Hex): EvmDescription {
   if (tx.accessList && tx.accessList.length > 0) throw new Error("Unexpected access list.");
   if (!tx.to || tx.gas === undefined || tx.maxFeePerGas === undefined || tx.nonce === undefined) throw new Error("Incomplete transaction.");
   const maxFee = tx.gas * tx.maxFeePerGas;
+  const base = { maxFee, nonce: tx.nonce };
+  const swap = swapContracts();
   if (getAddress(tx.to) === usdcAddress()) {
     if ((tx.value ?? 0n) !== 0n || !tx.data) throw new Error("Unexpected USDC call.");
     const call = decodeFunctionData({ abi: erc20Abi, data: tx.data });
+    if (call.functionName === "approve" && swap) {
+      const d = describeSwapCall({ to: tx.to, data: tx.data, value: 0n });
+      if (d.kind !== "approve") throw new Error("Unexpected USDC call.");
+      return { ...base, kind: "approve", asset: "USDC", to: d.spender, amount: d.amount };
+    }
     if (call.functionName !== "transfer") throw new Error("Only USDC transfers are allowed.");
     const [to, amount] = call.args as [string, bigint];
-    return { asset: "USDC", to: getAddress(to), amount, maxFee, nonce: tx.nonce };
+    return { ...base, kind: "transfer", asset: "USDC", to: getAddress(to), amount };
+  }
+  if (swap && getAddress(tx.to) === getAddress(swap.router)) {
+    const d = describeSwapCall({ to: tx.to, data: tx.data, value: tx.value ?? 0n });
+    if (d.kind !== "swap") throw new Error("Unexpected router call.");
+    return { ...base, kind: "swap", asset: d.from, to: getAddress(swap.router), amount: d.amountIn, output: d.to, minOut: d.minOut, recipient: d.recipient, deadline: d.deadline };
   }
   if (tx.data && tx.data !== "0x") throw new Error("ETH sends carry no data.");
-  return { asset: "ETH", to: getAddress(tx.to), amount: tx.value ?? 0n, maxFee, nonce: tx.nonce };
+  return { ...base, kind: "transfer", asset: "ETH", to: getAddress(tx.to), amount: tx.value ?? 0n };
+}
+
+/** Phase I-6: an unsigned EIP-1559 transaction for any call (a swap step), with the given gas and fees. */
+export function buildEvmCall(p: { call: { to: string; data: Hex; value: bigint }; nonce: number; gas: bigint; maxFeePerGas: bigint; maxPriorityFeePerGas: bigint }): TransactionSerializableEIP1559 {
+  return {
+    type: "eip1559",
+    chainId: SEPOLIA_CHAIN_ID,
+    nonce: p.nonce,
+    gas: p.gas,
+    maxFeePerGas: p.maxFeePerGas,
+    maxPriorityFeePerGas: p.maxPriorityFeePerGas,
+    to: getAddress(p.call.to),
+    value: p.call.value,
+    data: p.call.data,
+  };
 }
 
 /** Joins a signature (from the key worker) to the unsigned transaction. */

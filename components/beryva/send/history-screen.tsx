@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, History } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, History, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Notice } from "@/components/ui/notice";
@@ -34,6 +34,7 @@ export function HistoryScreen() {
   const history = useHistory({ asset: asset === "all" ? undefined : asset, direction: direction === "all" ? undefined : direction }, Boolean(status.data?.status.unlocked || !status.data?.status.hasWallet));
   const items = history.data?.pages.flatMap((p) => p.items) ?? [];
   const unavailable = history.data?.pages[0]?.unavailable ?? [];
+  const indexed = history.data?.pages[0]?.indexed ?? false;
 
   useEffect(() => {
     if (isLockedError(history.error) || (status.data?.status.hasWallet && !status.data.status.unlocked)) window.location.replace(unlockPath("/wallet/history"));
@@ -105,14 +106,52 @@ export function HistoryScreen() {
           Show older
         </Button>
       )}
-      <p className="text-sm text-text-muted">
-        Test ETH sent to you from outside Beryl shows in your balance, but not here: listing it needs an indexing service that Beryva doesn&apos;t use yet.
-      </p>
+      {!indexed && history.data && (
+        <p className="text-sm text-text-muted">
+          Test ETH sent to you from outside Beryl shows in your balance, but not here: listing it needs an indexing service that isn&apos;t set up on this server.
+        </p>
+      )}
     </div>
   );
 }
 
+/** Phase I-6: a swap (one line naming both coins) or its USDC approval. */
+function SwapRow({ transfer: t }: { transfer: TransferView }) {
+  const sw = t.swap;
+  const approve = t.kind === "approve";
+  const title = approve ? "USDC approval for Beryva Swap" : sw ? `Swapped ${sw.from} for ${sw.to}` : "Swap";
+  const amount = approve
+    ? `${t.amountFormatted} USDC allowed`
+    : sw && t.direction === "in"
+      ? `+${sw.final ? "" : "about "}${sw.amountOutFormatted} ${sw.to}`
+      : sw
+        ? `${sw.amountInFormatted} ${sw.from} for ${sw.final ? "" : "about "}${sw.amountOutFormatted} ${sw.to}`
+        : `${t.amountFormatted} ${t.symbol}`;
+  return (
+    <Link
+      href={`/wallet/tx/${t.transferId}`}
+      className="flex min-h-[72px] items-center gap-3 border-b-hairline border-border px-1 py-3 hover:bg-surface/60"
+      aria-label={`${title}: ${amount}, ${t.status}`}
+    >
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-surface-raised text-text" aria-hidden="true">
+        {approve ? <KeyRound className="h-5 w-5" /> : <ArrowLeftRight className="h-5 w-5" />}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="truncate text-base font-medium text-text">{title}</span>
+          <span className="shrink-0 text-right text-sm font-medium tabular-nums text-text">{amount}</span>
+        </span>
+        <span className="flex items-center justify-between gap-2">
+          <span className="truncate text-sm text-text-muted">{formatWhen(t.at)}</span>
+          <TxStatusBadge status={t.status} confirmations={t.status === "confirmed" ? undefined : t.confirmations} />
+        </span>
+      </span>
+    </Link>
+  );
+}
+
 export function TransferRow({ transfer: t }: { transfer: TransferView }) {
+  if (t.kind === "swap" || t.kind === "approve") return <SwapRow transfer={t} />;
   const who = t.counterparty?.name ?? shortAddress(t.direction === "in" ? t.from : t.to);
   return (
     <Link

@@ -35,6 +35,8 @@ export interface IBeryvaWallet extends Document {
   scan?: {
     /** Sepolia block the USDC log scan has reached. */
     usdcBlock?: number | null;
+    /** Phase I-6: Sepolia block the indexer (Alchemy) has read ETH and USDC transfers up to. */
+    evmIndexBlock?: number | null;
     /** Newest Solana signature already read. */
     solSignature?: string | null;
     /** Newest Bitcoin txid already read. */
@@ -67,7 +69,7 @@ const beryvaWalletSchema = new Schema<IBeryvaWallet>(
     btcChange: { type: String, default: null },
     scan: {
       type: new Schema(
-        { usdcBlock: Number, solSignature: String, btcTxid: String, startedAt: Date, lastScanAt: Date },
+        { usdcBlock: Number, evmIndexBlock: Number, solSignature: String, btcTxid: String, startedAt: Date, lastScanAt: Date },
         { _id: false }
       ),
       default: null,

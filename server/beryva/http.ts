@@ -126,6 +126,14 @@ const SEND_STATUS: Record<Exclude<SendReason, "rate_limited">, number> = {
   rent_recipient: 422,
   rent_sender: 422,
   too_small: 422,
+  // Phase I-6: swaps.
+  swap_unavailable: 503,
+  approval_needed: 409,
+  impact_too_high: 422,
+  price_moved: 409,
+  limit_per_swap: 422,
+  limit_daily_swap: 422,
+  no_liquidity: 503,
 };
 
 export function sendFailure(failure: SendFailure): Response {

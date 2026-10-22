@@ -16,8 +16,10 @@ import {
   signature as solSignature,
 } from "@solana/kit";
 import { sepolia } from "@/lib/beryva/chains";
+import { PAIR_ABI } from "@/lib/beryva/tx/swap";
 import { walletAsset } from "@/lib/beryva/networks";
-import { bitcoinEsploraUrl, sepoliaRpcUrl, solanaRpcUrl } from "@/server/beryva/config";
+import { bitcoinEsploraUrls, sepoliaRpcUrl, solanaRpcUrls } from "@/server/beryva/config";
+import { withFailover } from "@/server/beryva/failover";
 import { ChainUnavailableError } from "@/server/beryva/chain-reader";
 import { NetworkUnavailableError } from "@/server/beryva/multichain-reader";
 
@@ -29,6 +31,10 @@ import { NetworkUnavailableError } from "@/server/beryva/multichain-reader";
  * include an endpoint), and a network that refuses a transaction throws
  * BroadcastRejectedError with a reason the person can act on.
  * Tests swap in a fake with setSendChainsForTests.
+ *
+ * Phase I-6: Solana and Bitcoin calls fall back to the network's second
+ * provider when the first doesn't answer (server/beryva/failover.ts); a
+ * refusal is an answer and is never retried elsewhere.
  */
 export type RejectReason = "insufficient_funds" | "nonce" | "expired" | "fee_too_low" | "spent" | "rent" | "rejected";
 
@@ -54,12 +60,17 @@ export interface EvmChain {
   nativeBalance(address: string): Promise<bigint>;
   tokenBalance(token: string, owner: string): Promise<bigint>;
   broadcast(raw: Hex): Promise<string>;
-  receipt(hash: string): Promise<{ success: boolean; blockNumber: bigint; gasUsed: bigint; effectiveGasPrice: bigint } | null>;
+  /** Phase I-6: `logs` (for a swap's real payout); fakes may leave it out. */
+  receipt(hash: string): Promise<{ success: boolean; blockNumber: bigint; gasUsed: bigint; effectiveGasPrice: bigint; logs?: { address: string; topics: Hex[]; data: Hex }[] } | null>;
   transaction(hash: string): Promise<{ from: string; to: string | null; value: bigint; input: Hex; nonce: number; blockNumber: bigint | null } | null>;
   blockNumber(): Promise<bigint>;
   blockTime(blockNumber: bigint): Promise<Date>;
   /** USDC Transfer logs to or from `address` in [fromBlock, toBlock]. */
   usdcTransfers(address: string, fromBlock: bigint, toBlock: bigint): Promise<{ hash: string; from: string; to: string; amount: bigint; blockNumber: bigint }[]>;
+  /** Phase I-6: a Beryva Swap pool's reserves and its first token. */
+  pairReserves(pair: string): Promise<{ reserve0: bigint; reserve1: bigint; token0: string }>;
+  /** Phase I-6: how much of `token` `spender` may take from `owner`. */
+  allowance(token: string, owner: string, spender: string): Promise<bigint>;
 }
 
 export interface SolChain {
@@ -150,7 +161,13 @@ function evmChain(): EvmChain {
       guard(async () => {
         try {
           const r = await need().getTransactionReceipt({ hash: hash as Hex });
-          return { success: r.status === "success", blockNumber: r.blockNumber, gasUsed: r.gasUsed, effectiveGasPrice: r.effectiveGasPrice };
+          return {
+            success: r.status === "success",
+            blockNumber: r.blockNumber,
+            gasUsed: r.gasUsed,
+            effectiveGasPrice: r.effectiveGasPrice,
+            logs: r.logs.map((l) => ({ address: l.address, topics: l.topics as Hex[], data: l.data })),
+          };
         } catch (err) {
           if ((err as Error)?.name === "TransactionReceiptNotFoundError") return null;
           throw err;
@@ -167,6 +184,17 @@ function evmChain(): EvmChain {
         }
       }),
     blockNumber: () => guard(() => need().getBlockNumber()),
+    pairReserves: (pair) =>
+      guard(async () => {
+        const c = need();
+        const [[reserve0, reserve1], token0] = await Promise.all([
+          c.readContract({ address: pair as Address, abi: PAIR_ABI, functionName: "getReserves" }),
+          c.readContract({ address: pair as Address, abi: PAIR_ABI, functionName: "token0" }),
+        ]);
+        return { reserve0: BigInt(reserve0), reserve1: BigInt(reserve1), token0 };
+      }),
+    allowance: (token, owner, spender) =>
+      guard(() => need().readContract({ address: token as Address, abi: erc20Abi, functionName: "allowance", args: [owner as Address, spender as Address] })),
     blockTime: (n) => guard(async () => new Date(Number((await need().getBlock({ blockNumber: n })).timestamp) * 1000)),
     usdcTransfers: (a, fromBlock, toBlock) =>
       guard(async () => {
@@ -187,16 +215,29 @@ function evmChain(): EvmChain {
   };
 }
 
-async function solCall<T>(fn: (signal: AbortSignal) => Promise<T>): Promise<T> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+type SolRpc = ReturnType<typeof createSolanaRpc>;
+
+const isRefusal = (err: unknown) => err instanceof BroadcastRejectedError;
+
+async function solCall<T>(rpcs: SolRpc[], fn: (rpc: SolRpc, signal: AbortSignal) => Promise<T>): Promise<T> {
+  if (rpcs.length === 0) throw new NetworkUnavailableError("solana");
   try {
-    return await fn(controller.signal);
+    return await withFailover(
+      rpcs.map((_, i) => String(i)),
+      async (i) => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+        try {
+          return await fn(rpcs[Number(i)]!, controller.signal);
+        } finally {
+          clearTimeout(timer);
+        }
+      },
+      isRefusal
+    );
   } catch (err) {
     if (err instanceof BroadcastRejectedError) throw err;
     throw new NetworkUnavailableError("solana");
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -231,44 +272,41 @@ export function solRejection(err: unknown): RejectReason | "known" | null {
 }
 
 function solChain(): SolChain {
-  const url = solanaRpcUrl();
-  const rpc = url ? createSolanaRpc(url) : null;
-  const need = () => {
-    if (!rpc) throw new NetworkUnavailableError("solana");
-    return rpc;
-  };
+  const rpcs = solanaRpcUrls().map((u) => createSolanaRpc(u));
+  const call = <T>(fn: (rpc: SolRpc, signal: AbortSignal) => Promise<T>) => solCall(rpcs, fn);
   return {
     latestBlockhash: () =>
-      solCall(async (signal) => {
-        const { value } = await need().getLatestBlockhash({ commitment: "confirmed" }).send({ abortSignal: signal });
+      call(async (rpc, signal) => {
+        const { value } = await rpc.getLatestBlockhash({ commitment: "confirmed" }).send({ abortSignal: signal });
         return { blockhash: value.blockhash, lastValidBlockHeight: BigInt(value.lastValidBlockHeight) };
       }),
     recentPriorityFees: (accounts) =>
-      solCall(async (signal) => {
-        const rows = await need()
+      call(async (rpc, signal) => {
+        const rows = await rpc
           .getRecentPrioritizationFees(accounts.map((a) => solAddress(a)))
           .send({ abortSignal: signal });
         return rows.map((r) => BigInt(r.prioritizationFee));
       }),
-    rentExemptMinimum: () => solCall(async (signal) => BigInt(await need().getMinimumBalanceForRentExemption(0n).send({ abortSignal: signal }))),
-    balance: (a) => solCall(async (signal) => BigInt((await need().getBalance(solAddress(a), { commitment: "confirmed" }).send({ abortSignal: signal })).value)),
-    broadcast: async (wire) => {
-      const r = need();
-      try {
-        return await r
-          // No maxRetries: the RPC node keeps forwarding it to block leaders until its blockhash expires.
-          .sendTransaction(wire as never, { encoding: "base64", preflightCommitment: "confirmed" })
-          .send({ abortSignal: AbortSignal.timeout(TIMEOUT_MS) });
-      } catch (err) {
-        const reason = solRejection(err);
-        if (reason === "known") return "known";
-        if (reason) throw new BroadcastRejectedError(reason);
-        throw new NetworkUnavailableError("solana");
-      }
-    },
+    rentExemptMinimum: () => call(async (rpc, signal) => BigInt(await rpc.getMinimumBalanceForRentExemption(0n).send({ abortSignal: signal }))),
+    balance: (a) => call(async (rpc, signal) => BigInt((await rpc.getBalance(solAddress(a), { commitment: "confirmed" }).send({ abortSignal: signal })).value)),
+    broadcast: (wire) =>
+      call(async (rpc, signal) => {
+        try {
+          return await rpc
+            // No maxRetries: the RPC node keeps forwarding it to block leaders until its blockhash expires.
+            .sendTransaction(wire as never, { encoding: "base64", preflightCommitment: "confirmed" })
+            .send({ abortSignal: signal });
+        } catch (err) {
+          const reason = solRejection(err);
+          if (reason === "known") return "known";
+          if (reason) throw new BroadcastRejectedError(reason);
+          // Not an answer: the next endpoint gets it.
+          throw err;
+        }
+      }),
     status: (sig) =>
-      solCall(async (signal) => {
-        const { value } = await need()
+      call(async (rpc, signal) => {
+        const { value } = await rpc
           .getSignatureStatuses([solSignature(sig)], { searchTransactionHistory: true })
           .send({ abortSignal: signal });
         const s = value[0];
@@ -279,15 +317,15 @@ function solChain(): SolChain {
           failed: s.err !== null,
         };
       }),
-    blockHeight: () => solCall(async (signal) => BigInt(await need().getBlockHeight({ commitment: "confirmed" }).send({ abortSignal: signal }))),
+    blockHeight: () => call(async (rpc, signal) => BigInt(await rpc.getBlockHeight({ commitment: "confirmed" }).send({ abortSignal: signal }))),
     signatures: (a, limit) =>
-      solCall(async (signal) => {
-        const rows = await need().getSignaturesForAddress(solAddress(a), { limit, commitment: "confirmed" }).send({ abortSignal: signal });
+      call(async (rpc, signal) => {
+        const rows = await rpc.getSignaturesForAddress(solAddress(a), { limit, commitment: "confirmed" }).send({ abortSignal: signal });
         return rows.map((r) => ({ signature: r.signature, blockTime: r.blockTime === null ? null : Number(r.blockTime), failed: r.err !== null }));
       }),
     transfers: (sig) =>
-      solCall(async (signal) => {
-        const tx = await need()
+      call(async (rpc, signal) => {
+        const tx = await rpc
           .getTransaction(solSignature(sig), { encoding: "jsonParsed", maxSupportedTransactionVersion: 0, commitment: "confirmed" })
           .send({ abortSignal: signal });
         if (!tx) return null;
@@ -312,10 +350,19 @@ function solChain(): SolChain {
 }
 
 async function esplora<T>(path: string, init?: RequestInit & { text?: boolean }): Promise<T> {
+  try {
+    return await withFailover(bitcoinEsploraUrls(), (url) => esploraAt<T>(url, path, init), isRefusal);
+  } catch (err) {
+    if (err instanceof BroadcastRejectedError) throw err;
+    throw new NetworkUnavailableError("bitcoin");
+  }
+}
+
+async function esploraAt<T>(base: string, path: string, init?: RequestInit & { text?: boolean }): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const res = await fetch(`${bitcoinEsploraUrl()}${path}`, { ...init, signal: controller.signal, cache: "no-store" });
+    const res = await fetch(`${base}${path}`, { ...init, signal: controller.signal, cache: "no-store" });
     if (res.status === 404) return null as T;
     if (!res.ok) {
       const body = (await res.text()).toLowerCase();

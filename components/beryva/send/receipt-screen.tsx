@@ -23,8 +23,15 @@ import type { TransferView } from "@/types/beryva";
 export function receiptText(t: TransferView): string {
   const verb = t.direction === "in" ? "Received" : "Sent";
   const status = t.status === "confirmed" ? "Confirmed" : t.status === "failed" ? "Failed" : "Pending";
+  // Phase I-6: swaps and approvals say what they were.
+  const what =
+    t.kind === "swap" && t.swap
+      ? `Swapped ${t.swap.amountInFormatted} ${t.swap.from} for ${t.swap.final ? "" : "about "}${t.swap.amountOutFormatted} ${t.swap.to} on Beryva Swap, ${t.network}.`
+      : t.kind === "approve"
+        ? `Allowed Beryva Swap to use ${t.amountFormatted} USDC on ${t.network}.`
+        : `${verb} ${t.amountFormatted} ${t.symbol} on ${t.network}.`;
   return [
-    `Beryva receipt: ${verb} ${t.amountFormatted} ${t.symbol} on ${t.network}.`,
+    `Beryva receipt: ${what}`,
     `From: ${t.from}`,
     `To: ${t.to}`,
     t.feeFormatted ? `Network fee: ${t.feeFormatted} ${t.feeSymbol}` : null,
@@ -97,10 +104,20 @@ export function ReceiptScreen({ transferId, justSent }: { transferId: string; ju
             <div className="flex items-center gap-3">
               <DirectionIcon direction={t.direction} />
               <div className="flex min-w-0 flex-col">
-                <h1 className="font-display text-xl font-semibold text-text">{justSent && t.direction === "out" ? "Sent" : t.direction === "in" ? "Received" : "Sent"}</h1>
-                <p className="font-display text-2xl font-medium tabular-nums text-text">
-                  {t.amountFormatted} <span className="text-base text-text-muted">{t.symbol}</span>
-                </p>
+                <h1 className="font-display text-xl font-semibold text-text">
+                  {t.kind === "swap" ? "Swap" : t.kind === "approve" ? "USDC approval" : justSent && t.direction === "out" ? "Sent" : t.direction === "in" ? "Received" : "Sent"}
+                </h1>
+                {t.kind === "swap" && t.swap ? (
+                  <p className="font-display text-2xl font-medium tabular-nums text-text">
+                    {t.swap.amountInFormatted} <span className="text-base text-text-muted">{t.swap.from}</span> for {t.swap.final ? "" : "about "}
+                    {t.swap.amountOutFormatted} <span className="text-base text-text-muted">{t.swap.to}</span>
+                  </p>
+                ) : (
+                  <p className="font-display text-2xl font-medium tabular-nums text-text">
+                    {t.amountFormatted} <span className="text-base text-text-muted">{t.symbol}</span>
+                    {t.kind === "approve" && <span className="text-base text-text-muted"> allowed for Beryva Swap</span>}
+                  </p>
+                )}
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -109,10 +126,13 @@ export function ReceiptScreen({ transferId, justSent }: { transferId: string; ju
             <p role="status" aria-live="polite" className="text-sm text-text">
               {statusLine(t)}
             </p>
+            {t.kind === "swap" && t.swap && !t.swap.final && t.status !== "failed" && (
+              <p className="text-sm text-text-muted">The amount received is the quote until the network confirms what the pool paid.</p>
+            )}
           </Card>
 
           <ReviewList>
-            <ReviewRow label="Asset">{t.assetName}</ReviewRow>
+            {t.kind === "transfer" && <ReviewRow label="Asset">{t.assetName}</ReviewRow>}
             <ReviewRow label="Network">{t.network}</ReviewRow>
             <ReviewRow label="From">
               <span className="flex flex-col gap-2">
@@ -142,8 +162,11 @@ export function ReceiptScreen({ transferId, justSent }: { transferId: string; ju
             <Button variant="secondary" onClick={() => void share()}>
               <Share2 className="h-5 w-5" aria-hidden="true" /> Share receipt
             </Button>
-            <a href="/wallet/send" className="inline-flex h-11 items-center rounded px-3 text-sm font-medium text-accent-text hover:underline">
-              New send
+            <a
+              href={t.kind === "transfer" ? "/wallet/send" : "/wallet/swap"}
+              className="inline-flex h-11 items-center rounded px-3 text-sm font-medium text-accent-text hover:underline"
+            >
+              {t.kind === "transfer" ? "New send" : "New swap"}
             </a>
           </div>
           <p className="text-sm text-text-muted">The receipt shows addresses. Share it only with people who should see them.</p>

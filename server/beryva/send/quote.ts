@@ -79,7 +79,7 @@ export async function quoteSend(input: QuoteInput): Promise<Quote | QuoteFailure
 }
 
 /** The next nonce: the network's pending count, or past our own sends the network hasn't shown yet. */
-async function nextNonce(userId: Types.ObjectId, from: string, excludeSendId?: Types.ObjectId): Promise<number> {
+export async function nextNonce(userId: Types.ObjectId, from: string, excludeSendId?: Types.ObjectId): Promise<number> {
   await connectToDatabase();
   const chainNonce = await sendChains().evm.pendingNonce(from);
   const ours = await BeryvaSend.findOne({

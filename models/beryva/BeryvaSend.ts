@@ -16,7 +16,30 @@ import { Schema, model, models, Types, type Document, type Model } from "mongoos
  *
  * Linked outside wallets (`source: "linked"`) sign and broadcast in the
  * person's own wallet; Beryl only records the hash and checks it on chain.
+ *
+ * Phase I-6: `kind` "swap" (a Beryva Swap, `toAddress` is the router) and
+ * "approve" (letting the router take exactly a swap's USDC, `toAddress` is
+ * the router) go through the same review, lock check, relay and status
+ * steps as a send. `swap` holds the reviewed quote; `call` the exact call a
+ * linked wallet must send.
  */
+export type SendKind = "transfer" | "swap" | "approve";
+
+export interface SendSwapDetails {
+  from: "ETH" | "USDC";
+  to: "ETH" | "USDC";
+  /** Base units of `from` / `to`, decimal strings. */
+  amountIn: string;
+  quotedOut: string;
+  minOut: string;
+  slippageBps: number;
+  priceImpactBps: number;
+  /** The pool's reserves the quote used (in, out). */
+  reserveIn: string;
+  reserveOut: string;
+  /** What the pool actually paid out (from the receipt), once confirmed. */
+  actualOut?: string | null;
+}
 export type SendStatus = "draft" | "broadcasting" | "pending" | "confirmed" | "failed" | "cancelled";
 export type SendAsset = "ETH" | "USDC" | "SOL" | "BTC";
 
@@ -24,6 +47,10 @@ export interface IBeryvaSend extends Document {
   _id: Types.ObjectId;
   userId: Types.ObjectId;
   idempotencyKey: string;
+  /** Phase I-6. Missing on I-5 rows, which are transfers. */
+  kind?: SendKind;
+  swap?: SendSwapDetails | null;
+  call?: { to: string; data: string; value: string } | null;
   source: "beryva" | "linked";
   linkedWalletId?: Types.ObjectId | null;
   asset: SendAsset;
@@ -74,6 +101,26 @@ const beryvaSendSchema = new Schema<IBeryvaSend>(
   {
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     idempotencyKey: { type: String, required: true, maxlength: 64 },
+    kind: { type: String, enum: ["transfer", "swap", "approve"], default: "transfer" },
+    swap: {
+      type: new Schema(
+        {
+          from: { type: String, enum: ["ETH", "USDC"], required: true },
+          to: { type: String, enum: ["ETH", "USDC"], required: true },
+          amountIn: { type: String, required: true },
+          quotedOut: { type: String, required: true },
+          minOut: { type: String, required: true },
+          slippageBps: { type: Number, required: true },
+          priceImpactBps: { type: Number, required: true },
+          reserveIn: { type: String, required: true },
+          reserveOut: { type: String, required: true },
+          actualOut: { type: String, default: null },
+        },
+        { _id: false }
+      ),
+      default: null,
+    },
+    call: { type: new Schema({ to: String, data: String, value: String }, { _id: false }), default: null },
     source: { type: String, enum: ["beryva", "linked"], required: true },
     linkedWalletId: { type: Schema.Types.ObjectId, ref: "LinkedWallet", default: null },
     asset: { type: String, enum: ["ETH", "USDC", "SOL", "BTC"], required: true },

@@ -1,6 +1,6 @@
-# Beryva (money area): phases I-3, I-4 and I-5
+# Beryva (money area): phases I-3 to I-6
 
-Test networks only: Ethereum Sepolia (ETH, test USDC), Solana devnet (SOL) and Bitcoin signet (BTC). I-3 brought wallet linking (no keys, no sending), I-4 the in-app wallet and the Beryva lock, I-5 sending, receiving, history and crypto in chat (at the end of this file).
+Test networks only: Ethereum Sepolia (ETH, test USDC), Solana devnet (SOL) and Bitcoin signet (BTC). I-3 brought wallet linking (no keys, no sending), I-4 the in-app wallet and the Beryva lock, I-5 sending, receiving, history and crypto in chat, I-6 prices, the portfolio and Beryva Swap (at the end of this file).
 
 ## What a person sees
 
@@ -127,7 +127,7 @@ A stolen Beryl session can't send: every send needs the Beryva lock, bound to th
 
 Read from the networks on the server, with the same endpoints as balances; no indexer service. SOL: the address's recent signatures. BTC: the receive and change addresses' transactions on Esplora. USDC: `Transfer` logs, read forward from a stored block in chunks. Sends made through Beryl are in history from the send itself, for both sides when the recipient is a Beryva wallet. Opening history reads the networks at most every 30 seconds; a network that doesn't answer is named and everything already known is still listed. Transfers found on the first read of a wallet are listed but not notified.
 
-**Not covered without an indexer:** ETH sent to a Beryva wallet from outside Beryl. Plain RPC can't list incoming ETH transfers, so it shows in the balance only. Adding an indexer is the owner's decision.
+**Not covered without an indexer:** ETH sent to a Beryva wallet from outside Beryl. Plain RPC can't list incoming ETH transfers, so it shows in the balance only. Phase I-6 adds the indexer (Alchemy) when `ALCHEMY_API_KEY` is set.
 
 ### Linked outside wallets
 
@@ -143,3 +143,75 @@ On a device whose passkey has no PRF, the person can turn on "Confirm sends with
 - **Changed:** `BeryvaAccount.sendByUsername`; `BeryvaDevice.gateOprfKey`; `BeryvaWallet.btcChange` and `scan` (where each network's history read has reached); `WalletAuditLog` send actions and fields; messages get type `payment` with a `payment` pointer (and chats' and groups' last-message type); notification type `beryva_payment`.
 - **Routes** (all behind `BERYVA_ENABLED`, sign-in and rate limits): `POST /api/beryva/sends`, `GET|DELETE /api/beryva/sends/[id]`, `POST …/prepare`, `POST …/submit`, `POST …/external`, `GET /api/beryva/sends/limits`, `GET /api/beryva/sends/chat-members`, `GET /api/beryva/recipients`, `GET /api/beryva/history`, `GET /api/beryva/history/[transferId]`, `GET /api/beryva/payments/[paymentId]`, `POST /api/beryva/payments/invite`, `GET|PATCH /api/beryva/account/settings`, `POST /api/beryva/keys/gate`, `POST /api/beryva/keys/btc-change`.
 - **No new env vars and no new dependencies** (viem, `@solana/kit`, `@scure/btc-signer` and the `@noble` and `@scure` libraries were already there).
+
+## Phase I-6: prices, the portfolio and Beryva Swap
+
+### Part 0: follow-ups from I-5
+
+- **Incoming ETH and USDC (indexer).** Owner decision (2026-10-22): Alchemy's `alchemy_getAssetTransfers` (`server/beryva/indexer/alchemy.ts`). With `ALCHEMY_API_KEY` set, the history read lists ETH (plain and internal transfers, such as a swap's ETH payout) and USDC sent to or from the Beryva wallet anywhere, and arrivals are notified. This replaces the USDC log read. Amounts come from the exact hex value, never Alchemy's rounded number. Several transfers of one asset in one transaction become one row. A row made by a send or swap through Beryl is never changed by the indexer, because its tracker owns it. The read goes forward from a stored block (`BeryvaWallet.scan.evmIndexBlock`), 3 pages of 100 per direction per read. The same key gives a Sepolia RPC when `BERYVA_SEPOLIA_RPC_URL` is empty. Without the key, nothing changes from I-5, and history says outside ETH isn't listed.
+- **A second provider** (`server/beryva/failover.ts`). Bitcoin signet: mempool.space, then Blockstream's Esplora (`https://blockstream.info/signet/api`), or the other way round when the first one set is Blockstream. Solana devnet: `BERYVA_SOLANA_RPC_URL`, then `BERYVA_SOLANA_RPC_FALLBACK_URL` (in development, the public devnet endpoint). A provider that doesn't answer goes to the back of the line for a minute. A real answer (a refused transaction, a 404) is never retried elsewhere. Balances, sends, status checks and history all use it.
+
+### Prices and the portfolio
+
+- **Source:** CoinGecko's Demo API (owner decision): `/simple/price` (USD, NGN and the 24-hour change of all four coins in one call) and `/coins/{id}/market_chart` (USD). Server-only; the browser never calls it. Free plan: 10,000 calls a month, 30 a minute.
+- **Caching** (`lib/beryva/price-config.ts`), in the database (`BeryvaPriceCache`) for every server instance:
+  - spot prices: 10 minutes
+  - charts: 24H 1 hour, 7D 6 hours, 1M 12 hours, 1Y 24 hours
+  - on top, at most 12 calls an hour for the whole server, which keeps a month under about 9,000
+  - over the cap, or when CoinGecko doesn't answer, the last prices are shown with their time
+  - with no prices at all, the screens say so and balances still show
+- **Values:** the real coin's price times the test balance, worked out in integers (the price to 6 decimals, rounded down), **for display only**. Every screen with a value says "Test coins have no real value. Values use the real coin's price, for display only." NGN comes straight from CoinGecko, named on screen as "Indicative rate from CoinGecko: 1 USD ≈ ₦…". NGN charts are the USD chart at today's rate, and say so.
+- **Wallet home:** the portfolio value in NGN or USD (a toggle remembered on this device), its 24-hour change (with its sign, so never by colour alone), and each asset's value and change. An asset whose balance couldn't be read is named as "Not counted".
+- **Asset page** (`/wallet/asset/[asset]`):
+  - the real coin's price and its 24-hour change
+  - a price chart (24H, 7D, 1M, 1Y): plain SVG, readable in both themes, keyboard and touch readout, a "Show as a table" view
+  - your balance and its display value
+  - Send, Receive and Swap (SOL and BTC: "coming later")
+  - that asset's history
+- **Routes:** `GET /api/beryva/prices`, `GET /api/beryva/prices/[asset]/chart?range=24h|7d|1m|1y` (signed in; 60 a minute per user).
+
+### Beryva Swap
+
+Beryva's own pool on Sepolia (contracts, tests and audit list: `docs/contracts.md`). ETH and test USDC; SOL and BTC need bridges between networks and show as "Coming later".
+
+- **Swap screen** (`/wallet/swap`), steps in order:
+  1. Swap from the Beryva wallet or a linked wallet.
+  2. Pick ETH or USDC and the amount.
+  3. Read the live quote from the pool (refreshed every 15 seconds): about how much comes out, the minimum after slippage (0.5% unless changed, 0.1% to 5%), the pool price, the price impact (a warning from 1%, a strong one from 5%, refused above 30%), the pool fee (0.3%) and the network fee. Limits are shown up front: 1 ETH or 1,000 USDC per swap, 3 ETH or 3,000 USDC a day, counted apart from sends (`lib/beryva/swap-config.ts`).
+- **USDC approval:** before a USDC to ETH swap, the screen says it's step 1 of 2. It allows Beryva Swap to use exactly the swap's amount (never unlimited), as its own transaction with its own small fee, confirmed with the Beryva lock on the same confirm key page. The swap screen then follows it until it confirms.
+- **Review, then the confirm key page:** what goes in, about what comes out, the minimum, slippage, price impact, the network fee and the router's address. The key page reads the transaction itself and shows the minimum, that it pays out to this wallet, and its deadline. The Beryva lock covers that exact transaction. The key worker refuses to sign unless it's Beryva Swap's router on the right path, with the reviewed amount and minimum, a near deadline, and the output going to this wallet.
+- **A fresh transaction keeps the reviewed minimum.** If the price moved past it, the network refuses to estimate it and the person gets a new quote, not a transaction that would revert and still cost a fee. A swap that reverts anyway (the price moved after signing, or the deadline passed) fails with "only the network fee was paid".
+- **Status, receipt and history:** like I-5, in the same history. A swap is one line ("Swapped ETH for USDC"), and each side shows under its own asset. The amount received is the quote until the receipt's pool `Swap` event gives the real payout. The approval has its own line. Notifications: swap on its way, confirmed (with the real amount), failed. A swap's own payout isn't announced as an arrival.
+- **Linked wallets** (MetaMask, WalletConnect) swap too. Beryl gives the exact call (and approval) to send, the wallet signs it, and Beryl checks on chain that the wallet sent exactly that call.
+- **Audit log:** every step as `swap_created`, `swap_approved`, `swap_broadcast`, `swap_rejected`, `swap_confirmed`, `swap_failed` or `swap_external`, with the swap in `detail` ("swap 0.1 ETH for at least 294.52 USDC", "allow Beryva Swap to use 250 USDC").
+- **Routes** (behind `BERYVA_ENABLED`, sign-in, the unlocked wallet and per-user rate limits):
+  - `GET /api/beryva/swap/quote` (120 a minute)
+  - `POST /api/beryva/swap/approvals` (20 per 10 minutes)
+  - `POST /api/beryva/swaps` (30 per 10 minutes)
+  - then the I-5 routes: `/api/beryva/sends/[id]`, `.../prepare`, `.../submit`, `.../external`
+- **Data:**
+  - `BeryvaSend.kind` ("transfer", "swap", "approve"), `swap` (the reviewed quote and the real payout) and `call` (a linked wallet's exact call)
+  - `BeryvaTransfer.kind` and `swap`
+  - `BeryvaWallet.scan.evmIndexBlock`
+  - new `BeryvaPriceCache`
+  - notification events `swap_sent`, `swap_confirmed`, `swap_failed`
+  - audit actions `swap_*`
+
+### Env vars added in I-6 (all server-only)
+
+| Name | What it is | What to do |
+|---|---|---|
+| `ALCHEMY_API_KEY` | The indexer, and a Sepolia RPC when `BERYVA_SEPOLIA_RPC_URL` is empty. A secret. | Create an app on Ethereum Sepolia at https://dashboard.alchemy.com and copy its API key. |
+| `COINGECKO_API_KEY` | Prices and charts (Demo plan). A secret. | Create a free Demo key at https://www.coingecko.com/en/api. Required in production; development without it uses the keyless public API. |
+| `BERYVA_SOLANA_RPC_FALLBACK_URL` | A second Solana devnet RPC. | Optional (development falls back to the public endpoint). |
+| `BERYVA_BITCOIN_ESPLORA_FALLBACK_URL` | A second signet Esplora. | Optional (Blockstream by default). |
+| `BERYVA_DEPLOYER_PRIVATE_KEY` | The throwaway Sepolia key that deploys Beryva Swap. Not used by the running app. | Already generated in `.env.local`. Fund its address (`docs/contracts.md`). Never a mainnet key. |
+| `ETHERSCAN_API_KEY` | Only to verify the contracts on Sepolia Etherscan. | Optional: Sourcify verification needs no key. |
+
+### CSP
+
+No change. Prices, the indexer and the pool are read on the server, and the chart is drawn in the page, so the browser talks to no new origin.
+
+### New dependencies
+
+None in `package.json`. The Solidity workspace (`contracts/`) uses Foundry, OpenZeppelin Contracts v5.7.0 and forge-std v1.17.0 (installed, not committed), and Slither for static analysis (outside the repo), all approved by the owner on 2026-10-22.

@@ -1,12 +1,17 @@
 "use client";
 
-import { ArrowDownToLine, ArrowUpRight, History, Lock, ShieldCheck } from "lucide-react";
+import { ArrowDownToLine, ArrowLeftRight, ArrowUpRight, ChevronRight, History, Lock, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLockNow, useWalletAssets, unlockPath } from "@/hooks/beryva/use-keys";
 import { ApiError } from "@/lib/api-client";
-import type { WalletAssetView } from "@/types/beryva";
+import { ChangeLine } from "@/components/beryva/prices/portfolio";
+import { priceOf } from "@/hooks/beryva/use-prices";
+import { formatMoney, holdingValue, valueDayAgo } from "@/lib/beryva/portfolio";
+import { walletAsset } from "@/lib/beryva/networks";
+import type { Currency } from "@/lib/beryva/price-config";
+import type { PricesView, WalletAssetView } from "@/types/beryva";
 
 /**
  * Phase I-4: the Beryva in-app wallet on the Wallet screen: the four
@@ -14,8 +19,11 @@ import type { WalletAssetView } from "@/types/beryva";
  * server) and a Receive link.
  *
  * Phase I-5: Send on each asset, History, and the latest activity.
+ *
+ * Phase I-6: each asset's value and 24-hour change (test coins valued at
+ * the real coin's price, for display only), its asset page, and Swap.
  */
-export function InAppWallet({ assets }: { assets: ReturnType<typeof useWalletAssets> }) {
+export function InAppWallet({ assets, prices, currency }: { assets: ReturnType<typeof useWalletAssets>; prices?: PricesView; currency: Currency }) {
   const lock = useLockNow();
   const list = assets.data?.assets ?? [];
   const error = assets.error ? (assets.error instanceof ApiError ? assets.error.message : "Couldn't load balances. Try again.") : null;
@@ -27,6 +35,9 @@ export function InAppWallet({ assets }: { assets: ReturnType<typeof useWalletAss
           Your Beryva wallet
         </h2>
         <span className="flex-1" />
+        <a href="/wallet/swap" className="inline-flex min-h-tap items-center gap-1.5 rounded px-2 text-sm font-medium text-accent-text hover:underline">
+          <ArrowLeftRight className="h-4 w-4" aria-hidden="true" /> Swap
+        </a>
         <a href="/wallet/history" className="inline-flex min-h-tap items-center gap-1.5 rounded px-2 text-sm font-medium text-accent-text hover:underline">
           <History className="h-4 w-4" aria-hidden="true" /> History
         </a>
@@ -60,7 +71,7 @@ export function InAppWallet({ assets }: { assets: ReturnType<typeof useWalletAss
             ))
           : list.map((a) => (
               <li key={a.key}>
-                <AssetCard asset={a} />
+                <AssetCard asset={a} prices={prices} currency={currency} />
               </li>
             ))}
       </ul>
@@ -68,17 +79,32 @@ export function InAppWallet({ assets }: { assets: ReturnType<typeof useWalletAss
   );
 }
 
-function AssetCard({ asset }: { asset: WalletAssetView }) {
+function AssetCard({ asset, prices, currency }: { asset: WalletAssetView; prices?: PricesView; currency: Currency }) {
+  const p = priceOf(prices, asset.key, currency);
+  const value = p && asset.ok && asset.amount !== null ? holdingValue(BigInt(asset.amount), walletAsset(asset.key)!.decimals, p.price) : null;
+  const change = value !== null && p?.change24h != null && p.change24h > -100 ? value - valueDayAgo(value, p.change24h) : null;
   return (
     <Card as="article" aria-label={`${asset.name} on ${asset.network}`} className="flex h-full flex-col gap-2">
-      <div className="flex flex-col">
-        <h3 className="font-medium text-text">{asset.name}</h3>
-        <span className="text-xs text-text-muted">{asset.network}</span>
-      </div>
+      <a href={`/wallet/asset/${asset.key.toLowerCase()}`} className="group -m-1 flex min-h-tap items-start gap-2 rounded p-1 hover:bg-surface-raised">
+        <span className="flex min-w-0 flex-1 flex-col">
+          <h3 className="font-medium text-text group-hover:underline">{asset.name}</h3>
+          <span className="text-xs text-text-muted">{asset.network}</span>
+        </span>
+        <ChevronRight className="h-5 w-5 shrink-0 text-text-muted" aria-hidden="true" />
+        <span className="sr-only">Open {asset.symbol}: price chart and history</span>
+      </a>
       {asset.ok ? (
-        <p className="font-display text-xl font-semibold tabular-nums text-text" title={asset.amount ? `${asset.amount} base units` : undefined}>
-          {asset.formatted ?? "…"} <span className="text-sm font-normal text-text-muted">{asset.symbol}</span>
-        </p>
+        <div className="flex flex-col gap-0.5">
+          <p className="font-display text-xl font-semibold tabular-nums text-text" title={asset.amount ? `${asset.amount} base units` : undefined}>
+            {asset.formatted ?? "…"} <span className="text-sm font-normal text-text-muted">{asset.symbol}</span>
+          </p>
+          {value !== null && (
+            <p className="text-sm tabular-nums text-text">
+              {formatMoney(value, currency)} <span className="text-text-muted">(test, no real value)</span>
+            </p>
+          )}
+          {value !== null && <ChangeLine change={change} percent={p?.change24h ?? null} currency={currency} className="text-xs" />}
+        </div>
       ) : (
         <p role="alert" className="text-sm text-danger">
           {asset.error}

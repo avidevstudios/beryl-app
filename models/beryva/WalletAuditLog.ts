@@ -38,6 +38,14 @@ export const WALLET_AUDIT_ACTIONS = [
   "gate_enabled",
   "btc_change_registered",
   "send_by_username_changed",
+  // Phase I-6: every Beryva Swap step (the swap and its USDC approval), with the quote in `detail`.
+  "swap_created",
+  "swap_approved",
+  "swap_broadcast",
+  "swap_rejected",
+  "swap_confirmed",
+  "swap_failed",
+  "swap_external",
 ] as const;
 export type WalletAuditAction = (typeof WALLET_AUDIT_ACTIONS)[number];
 

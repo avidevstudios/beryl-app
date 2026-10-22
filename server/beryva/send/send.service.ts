@@ -24,6 +24,7 @@ import { checkSignedSol, decodeSolMessage } from "@/lib/beryva/tx/sol";
 import { checkSignedBtc } from "@/lib/beryva/tx/btc";
 import { addressForAsset, walletAsset, type WalletAssetKey } from "@/lib/beryva/networks";
 import { APPROVAL_TTL_SECONDS, DAILY_WINDOW_HOURS, DRAFT_TTL_MINUTES, PREPARE_FRESH_SECONDS, SEND_LIMITS, type BtcSpeed } from "@/lib/beryva/send-config";
+import { rebuildSwapStep, swapLimitMessage, swapLimitsFor, swappedToday } from "@/server/beryva/swap/swap.service";
 
 /**
  * Phase I-5: sending from the Beryva wallet (and from linked outside
@@ -69,6 +70,14 @@ export type SendReason =
   | "wrong_signer"
   | "malformed"
   | "chain_unavailable"
+  // Phase I-6: swaps.
+  | "swap_unavailable"
+  | "approval_needed"
+  | "impact_too_high"
+  | "price_moved"
+  | "limit_per_swap"
+  | "limit_daily_swap"
+  | "no_liquidity"
   | QuoteFailureReason;
 
 export type SendFailure = { ok: false; reason: SendReason; message: string; resetAt?: Date; recipient?: PersonView | null };
@@ -91,6 +100,11 @@ const MESSAGES: Partial<Record<SendReason, string>> = {
   wrong_signer: "That wasn't signed by your Beryva wallet. Nothing was sent.",
   malformed: "That signed transaction isn't valid. Nothing was sent.",
   chain_unavailable: "Couldn't reach the network. Check your connection and try again in a minute.",
+  swap_unavailable: "Beryva Swap isn't set up on this server yet.",
+  approval_needed: "Allow Beryva Swap to use this USDC first. It's a separate step with its own network fee.",
+  impact_too_high: "This swap would move the pool's price too much. Swap a smaller amount.",
+  price_moved: "The pool's price moved past your slippage setting, so this swap would fail. Get a new quote and try again.",
+  no_liquidity: "The swap pool is empty right now, so nothing can be swapped.",
 };
 
 const failSend = (reason: SendReason, message?: string, extra: Partial<SendFailure> = {}): SendFailure => ({
@@ -114,6 +128,8 @@ export async function sentToday(userId: Types.ObjectId, asset: WalletAssetKey, e
   const rows = await BeryvaSend.find({
     userId,
     asset,
+    // Phase I-6: swaps have their own limits, and an approval moves nothing.
+    kind: { $nin: ["swap", "approve"] },
     status: { $in: ["broadcasting", "pending", "confirmed"] },
     broadcastAt: { $gte: since },
     ...(excludeId ? { _id: { $ne: excludeId } } : {}),
@@ -350,6 +366,24 @@ export async function prepareSend(actor: KeyActor, sendId: string): Promise<{ ok
   if (!wallet) return failSend("no_wallet");
 
   const stale = !send.unsigned || send.asset === "SOL" || Date.now() - send.unsigned.preparedAt.getTime() > PREPARE_FRESH_SECONDS * 1000;
+  // Phase I-6: a swap or its approval gets fresh fees, nonce and deadline; its amounts stay as reviewed.
+  if (stale && (send.kind === "swap" || send.kind === "approve")) {
+    let rebuilt;
+    try {
+      rebuilt = await rebuildSwapStep(send);
+    } catch (err) {
+      if (err instanceof ChainUnavailableError) return failSend("chain_unavailable", err.message);
+      throw err;
+    }
+    if (!rebuilt.ok) return rebuilt;
+    const updated = await BeryvaSend.findOneAndUpdate(
+      { _id: send._id, status: "draft" },
+      { $set: { "fee.estimated": rebuilt.fee.estimated, "fee.max": rebuilt.fee.max, unsigned: rebuilt.unsigned } },
+      { new: true }
+    );
+    if (!updated) return failSend("not_draft");
+    return { ok: true, prepared: await preparedView(updated, wallet.addresses.btc, wallet.btcChange ?? null) };
+  }
   if (stale) {
     let quote;
     try {
@@ -486,11 +520,22 @@ export async function submitSend(actor: KeyActor, sendId: string, signed: string
   }
 
   // The daily limit, checked again now that this send counts (two sends at once can't both slip under it).
-  const used = await sentToday(claimed.userId, claimed.asset, claimed._id);
-  if (used + BigInt(claimed.amount) > limitsFor(claimed.asset).daily) {
-    await BeryvaSend.updateOne({ _id: claimed._id }, { $set: { status: "failed", failureReason: "limit_daily" } });
-    await auditSend({ userId: actor.userId, action: "send_failed", context: actor.context, send: claimed, detail: "limit_daily" });
-    return failSend("limit_daily", limitMessage(claimed.asset, "daily", used));
+  // Phase I-6: a swap against the swap limit; an approval moves nothing.
+  if (claimed.kind === "swap") {
+    const from = claimed.asset as "ETH" | "USDC";
+    const swapped = await swappedToday(claimed.userId, from, claimed._id);
+    if (swapped + BigInt(claimed.amount) > swapLimitsFor(from).daily) {
+      await BeryvaSend.updateOne({ _id: claimed._id }, { $set: { status: "failed", failureReason: "limit_daily" } });
+      await auditSend({ userId: actor.userId, action: "send_failed", context: actor.context, send: claimed, detail: "limit_daily" });
+      return failSend("limit_daily_swap", swapLimitMessage(from, "daily", swapped));
+    }
+  } else if (claimed.kind !== "approve") {
+    const used = await sentToday(claimed.userId, claimed.asset, claimed._id);
+    if (used + BigInt(claimed.amount) > limitsFor(claimed.asset).daily) {
+      await BeryvaSend.updateOne({ _id: claimed._id }, { $set: { status: "failed", failureReason: "limit_daily" } });
+      await auditSend({ userId: actor.userId, action: "send_failed", context: actor.context, send: claimed, detail: "limit_daily" });
+      return failSend("limit_daily", limitMessage(claimed.asset, "daily", used));
+    }
   }
 
   let final: IBeryvaSend = claimed;
@@ -529,6 +574,7 @@ export async function recordSendTransfers(send: IBeryvaSend): Promise<void> {
   await connectToDatabase();
   const at = send.broadcastAt ?? new Date();
   const status = send.status === "confirmed" ? "confirmed" : send.status === "failed" ? "failed" : "pending";
+  if (send.kind === "swap" || send.kind === "approve") return recordSwapTransfers(send, at, status);
   const base = { network: send.network, asset: send.asset, hash: send.hash, fromAddress: send.fromAddress, toAddress: send.toAddress, amount: send.amount, sendId: send._id };
   const owner = await beryvaOwnerOf(send.asset, send.toAddress);
   const counterparty = send.recipient.userId ?? (owner?.showName ? owner.userId : null);
@@ -550,6 +596,46 @@ export async function recordSendTransfers(send: IBeryvaSend): Promise<void> {
       { upsert: true }
     );
   }
+}
+
+/**
+ * Phase I-6: a swap's history rows, one per side (what went out, what came
+ * in: the quote until the receipt says what the pool paid), or an
+ * approval's single row (nothing moves; the amount is the allowance).
+ */
+async function recordSwapTransfers(send: IBeryvaSend, at: Date, status: "pending" | "confirmed" | "failed"): Promise<void> {
+  const base = { userId: send.userId, network: send.network, hash: send.hash!, sendId: send._id, source: send.source, at, counterpartyUserId: null };
+  if (send.kind === "approve") {
+    await BeryvaTransfer.updateOne(
+      { userId: send.userId, network: send.network, hash: send.hash!, asset: "USDC", direction: "out" },
+      {
+        $setOnInsert: { ...base, asset: "USDC", direction: "out", fromAddress: send.fromAddress, toAddress: send.toAddress, amount: send.amount, kind: "approve" },
+        $set: { status, fee: send.fee.estimated, confirmations: send.confirmations },
+      },
+      { upsert: true }
+    );
+    return;
+  }
+  const s = send.swap!;
+  const amountOut = s.actualOut ?? s.quotedOut;
+  const swap = { from: s.from, to: s.to, amountIn: s.amountIn, amountOut, final: Boolean(s.actualOut) };
+  await BeryvaTransfer.updateOne(
+    { userId: send.userId, network: send.network, hash: send.hash!, asset: s.from, direction: "out" },
+    {
+      $setOnInsert: { ...base, asset: s.from, direction: "out", fromAddress: send.fromAddress, toAddress: send.toAddress, amount: s.amountIn, kind: "swap" },
+      $set: { status, fee: send.fee.estimated, confirmations: send.confirmations, swap },
+    },
+    { upsert: true }
+  );
+  // The swap's own payout is never announced as an arrival.
+  await BeryvaTransfer.updateOne(
+    { userId: send.userId, network: send.network, hash: send.hash!, asset: s.to, direction: "in" },
+    {
+      $setOnInsert: { ...base, asset: s.to, direction: "in", fromAddress: send.toAddress, toAddress: send.fromAddress, kind: "swap", notifiedAt: new Date() },
+      $set: { status, confirmations: send.confirmations, amount: amountOut, swap },
+    },
+    { upsert: true }
+  );
 }
 
 // ---------------------------------------------------------------------------

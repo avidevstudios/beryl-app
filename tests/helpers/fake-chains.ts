@@ -23,10 +23,17 @@ export class FakeNetworks {
   /** A plain ETH transfer's estimate (Sepolia charges more for a new account or an address with code). */
   ethGas = 21_000n;
   evmBroadcasts: string[] = [];
-  evmReceipts = new Map<string, { success: boolean; blockNumber: bigint; gasUsed: bigint; effectiveGasPrice: bigint }>();
+  evmReceipts = new Map<string, { success: boolean; blockNumber: bigint; gasUsed: bigint; effectiveGasPrice: bigint; logs?: { address: string; topics: Hex[]; data: Hex }[] }>();
   evmTxs = new Map<string, { from: string; to: string | null; value: bigint; input: Hex; nonce: number; blockNumber: bigint | null }>();
   evmTip = 1_000n;
   usdcLogs: { hash: string; from: string; to: string; amount: bigint; blockNumber: bigint }[] = [];
+  // Phase I-6: Beryva Swap (the router's address is set by the test; calls to it use swapGas).
+  router: string | null = null;
+  pool = { reserve0: 0n, reserve1: 0n, token0: "" };
+  allowances = new Map<string, bigint>();
+  swapGas = 120_000n;
+  /** The network refuses to estimate a swap (it would revert). */
+  swapReverts = false;
   // Solana devnet
   sol = new Map<string, bigint>();
   solPriority: bigint[] = [];
@@ -71,7 +78,14 @@ export class FakeNetworks {
         pendingNonce: async (a) => (this.evmUp(), this.nonce.get(lc(a)) ?? 0),
         latestNonce: async (a) => (this.evmUp(), this.nonce.get(lc(a)) ?? 0),
         fees: async () => (this.evmUp(), this.fees),
-        estimateGas: async (p) => (this.evmUp(), p.data ? this.usdcGas : this.ethGas),
+        estimateGas: async (p) => {
+          this.evmUp();
+          if (this.router && lc(p.to) === lc(this.router)) {
+            if (this.swapReverts) throw new Error("execution reverted");
+            return this.swapGas;
+          }
+          return p.data ? this.usdcGas : this.ethGas;
+        },
         nativeBalance: async (a) => (this.evmUp(), this.eth.get(lc(a)) ?? 0n),
         tokenBalance: async (_t, o) => (this.evmUp(), this.usdc.get(lc(o)) ?? 0n),
         broadcast: async (raw) => {
@@ -84,6 +98,8 @@ export class FakeNetworks {
         transaction: async (h) => (this.evmUp(), this.evmTxs.get(h) ?? (this.evmBroadcasts.some((r) => keccak256(r as Hex) === h) ? { from: "", to: null, value: 0n, input: "0x", nonce: 0, blockNumber: null } : null)),
         blockNumber: async () => (this.evmUp(), this.evmTip),
         blockTime: async () => (this.evmUp(), new Date()),
+        pairReserves: async () => (this.evmUp(), this.pool),
+        allowance: async (t, o, sp) => (this.evmUp(), this.allowances.get(`${lc(t)}|${lc(o)}|${lc(sp)}`) ?? 0n),
         usdcTransfers: async (a, from, to) => (this.evmUp(), this.usdcLogs.filter((l) => (lc(l.to) === lc(a) || lc(l.from) === lc(a)) && l.blockNumber >= from && l.blockNumber <= to)),
       },
       sol: {

@@ -141,6 +141,14 @@ export async function sendFromWallet(
   return hash;
 }
 
+/** Phase I-6: the wallet sends exactly this call (a Beryva Swap step Beryl reviewed). Returns the transaction hash. */
+export async function sendCallFromWallet(provider: Eip1193Provider, p: { from: string; call: { to: string; data: string; value: string } }): Promise<string> {
+  const tx = { from: getAddress(p.from), to: getAddress(p.call.to), value: toHex(BigInt(p.call.value)), data: p.call.data };
+  const hash = await provider.request({ method: "eth_sendTransaction", params: [tx] });
+  if (typeof hash !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(hash)) throw new WalletConnectionError("Your wallet didn't return a transaction. Check it before trying again.");
+  return hash;
+}
+
 /** A short, specific message for anything a wallet throws (never the raw error text). */
 export function walletErrorMessage(err: unknown, action: "linked" | "sent" = "linked"): string {
   if (err instanceof WalletConnectionError) return err.message;

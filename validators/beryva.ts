@@ -196,3 +196,30 @@ export const startOverSchema = z.object({ code: z.string().regex(/^\d{6}$/, "Ent
 
 export const keyDeviceParamsSchema = z.object({ deviceId });
 export const passkeyParamsSchema = z.object({ passkeyId: objectId });
+
+// Phase I-6: prices and charts.
+export const chartParamsSchema = z.object({ asset: z.string().transform((v) => v.toUpperCase()).pipe(assetKey) });
+export const chartQuerySchema = z.object({ range: z.enum(["24h", "7d", "1m", "1y"]) }).strict();
+
+// Phase I-6: Beryva Swap (ETH and test USDC).
+const swapAsset = z.enum(["ETH", "USDC"]);
+const swapAmount = z.string().trim().regex(/^\d{1,30}(\.\d{1,18})?$/, "Enter an amount like 0.05.");
+const idempotencyKey = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/, "That request isn't valid.");
+export const swapQuoteSchema = z
+  .object({
+    from: swapAsset,
+    amount: swapAmount,
+    slippageBps: z.coerce.number().int().min(1).max(10_000).optional(),
+    linkedWalletId: objectId.optional(),
+  })
+  .strict();
+export const swapDraftSchema = z
+  .object({
+    idempotencyKey,
+    from: swapAsset,
+    amount: swapAmount,
+    slippageBps: z.number().int().min(1).max(10_000).optional(),
+    linkedWalletId: objectId.optional(),
+  })
+  .strict();
+export const swapApprovalSchema = z.object({ idempotencyKey, amount: swapAmount, linkedWalletId: objectId.optional() }).strict();

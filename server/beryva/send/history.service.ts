@@ -6,6 +6,7 @@ import { checkGrant, fail, getWallet, oid, type KeyActor, type LockFailure } fro
 import { sendLimited } from "@/server/beryva/send/rate";
 import { refreshSend, refreshUserSends } from "@/server/beryva/send/tracker";
 import { scanWallet, type ScanNetwork } from "@/server/beryva/send/scan";
+import { evmIndexer } from "@/server/beryva/indexer/alchemy";
 import { isBlockedEitherWay } from "@/server/beryva/send/recipients";
 import { failureText, fmtAsset, personViews, type PersonView } from "@/server/beryva/send/views";
 import { decodeCursor, encodeCursor } from "@/server/lib/cursor-pagination";
@@ -44,6 +45,9 @@ export interface TransferView {
   at: string;
   sendId: string | null;
   source: "beryva" | "linked" | "chain";
+  /** Phase I-6: a Beryva Swap side or its approval, with both amounts of the swap. */
+  kind: "transfer" | "swap" | "approve";
+  swap: { from: string; to: string; amountInFormatted: string; amountOutFormatted: string; final: boolean } | null;
 }
 
 export type HistoryFilter = { asset?: WalletAssetKey; direction?: "in" | "out"; cursor?: string; limit?: number };
@@ -83,6 +87,17 @@ async function toViews(viewer: Types.ObjectId, rows: IBeryvaTransfer[]): Promise
       at: r.at.toISOString(),
       sendId: r.sendId ? r.sendId.toString() : null,
       source: r.source,
+      kind: r.kind ?? "transfer",
+      swap:
+        r.swap && (r.swap.from === "ETH" || r.swap.from === "USDC") && (r.swap.to === "ETH" || r.swap.to === "USDC")
+          ? {
+              from: r.swap.from,
+              to: r.swap.to,
+              amountInFormatted: fmtAsset(r.swap.from, r.swap.amountIn, 8),
+              amountOutFormatted: fmtAsset(r.swap.to, r.swap.amountOut, 6),
+              final: r.swap.final,
+            }
+          : null,
     };
   });
 }
@@ -96,7 +111,7 @@ async function unlocked(actor: KeyActor): Promise<LockFailure | null> {
 export async function listHistory(
   actor: KeyActor,
   filter: HistoryFilter
-): Promise<{ ok: true; items: TransferView[]; nextCursor: string | null; unavailable: ScanNetwork[] } | LockFailure> {
+): Promise<{ ok: true; items: TransferView[]; nextCursor: string | null; unavailable: ScanNetwork[]; indexed: boolean } | LockFailure> {
   const denied = await sendLimited("history", actor.userId);
   if (denied) return denied;
   const locked = await unlocked(actor);
@@ -115,6 +130,8 @@ export async function listHistory(
   const query: FilterQuery<IBeryvaTransfer> = { userId: me };
   if (filter.asset) query.asset = filter.asset;
   if (filter.direction) query.direction = filter.direction;
+  // Phase I-6: unfiltered, a swap is one line (its "out" side names both coins).
+  if (!filter.asset && !filter.direction) query.$nor = [{ kind: "swap", direction: "in" }];
   const cursor = filter.cursor ? decodeCursor(filter.cursor) : null;
   if (cursor) query.$or = [{ at: { $lt: cursor.createdAt } }, { at: cursor.createdAt, _id: { $lt: cursor.id } }];
   const rows = await BeryvaTransfer.find(query)
@@ -127,6 +144,8 @@ export async function listHistory(
     items: await toViews(me, page),
     nextCursor: rows.length > limit && last ? encodeCursor(last.at, last._id) : null,
     unavailable,
+    // Phase I-6: with the indexer, ETH from outside Beryl is listed too.
+    indexed: evmIndexer() !== null,
   };
 }
 
@@ -155,6 +174,8 @@ export async function getTransfer(actor: KeyActor, transferId: string): Promise<
 export async function latestTransfers(actor: KeyActor, limit = 5): Promise<TransferView[]> {
   await connectToDatabase();
   const me = oid(actor.userId);
-  const rows = await BeryvaTransfer.find({ userId: me }).sort({ at: -1, _id: -1 }).limit(limit);
+  const rows = await BeryvaTransfer.find({ userId: me, $nor: [{ kind: "swap", direction: "in" }] })
+    .sort({ at: -1, _id: -1 })
+    .limit(limit);
   return toViews(me, rows);
 }

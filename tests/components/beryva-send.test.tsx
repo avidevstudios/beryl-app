@@ -56,6 +56,9 @@ function keyStatus(over: Partial<KeyStatusView> = {}): KeyStatusView {
 function sendView(over: Partial<SendView> = {}): SendView {
   return {
     sendId: "a".repeat(24),
+    kind: "transfer",
+    swap: null,
+    call: null,
     status: "draft",
     source: "beryva",
     linkedWalletId: null,
@@ -89,6 +92,8 @@ function sendView(over: Partial<SendView> = {}): SendView {
 
 const transfer = (over: Partial<TransferView> = {}): TransferView => ({
   transferId: "c".repeat(24),
+  kind: "transfer",
+  swap: null,
   asset: "SOL",
   symbol: "SOL",
   assetName: "Devnet SOL",

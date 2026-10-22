@@ -13,6 +13,8 @@ import { LinkWalletSheet } from "@/components/beryva/link-wallet-sheet";
 import { useLinkedWallets, useWalletBalances } from "@/hooks/beryva/use-beryva";
 import { useAutoLock, useWalletAssets } from "@/hooks/beryva/use-keys";
 import { CreateWalletCard, InAppWallet } from "@/components/beryva/in-app-wallet";
+import { PortfolioCard } from "@/components/beryva/prices/portfolio";
+import { useCurrency, usePrices } from "@/hooks/beryva/use-prices";
 import { LatestActivity } from "@/components/beryva/send/latest-activity";
 import { LockBadge } from "@/components/beryva/keys/parts";
 import { WALLET_ASSETS } from "@/lib/beryva/networks";
@@ -33,10 +35,15 @@ import { cn } from "@/lib/utils";
  *
  * Phase I-5: sending (each asset's Send, and Send from a linked wallet's
  * menu), history and the latest activity.
+ *
+ * Phase I-6: the portfolio value (NGN or USD) with its 24-hour change,
+ * each asset's value, and Swap.
  */
 export function WalletHome({ walletConnectProjectId, keyStatus }: { walletConnectProjectId: string | null; keyStatus: KeyStatusView }) {
   const hasWallet = keyStatus.hasWallet;
   const assets = useWalletAssets(hasWallet && keyStatus.unlocked);
+  const prices = usePrices(hasWallet && keyStatus.unlocked);
+  const [currency, setCurrency] = useCurrency();
   useAutoLock(hasWallet ? keyStatus.unlock : null);
   const wallets = useLinkedWallets();
   const list = wallets.data?.wallets ?? [];
@@ -48,7 +55,10 @@ export function WalletHome({ walletConnectProjectId, keyStatus }: { walletConnec
   const refresh = () => {
     void wallets.refetch();
     if (list.length > 0) void balances.refetch();
-    if (hasWallet) void assets.refetch();
+    if (hasWallet) {
+      void assets.refetch();
+      void prices.refetch();
+    }
   };
   const pull = usePullToRefresh(refresh, !linking);
   const refreshing = balances.isFetching || wallets.isFetching || assets.isFetching;
@@ -76,7 +86,18 @@ export function WalletHome({ walletConnectProjectId, keyStatus }: { walletConnec
 
       <TestnetNotice />
 
-      {hasWallet ? <InAppWallet assets={assets} /> : <CreateWalletCard startOverReady={Boolean(keyStatus.startOver?.ready)} />}
+      {hasWallet && (
+        <PortfolioCard
+          assets={assets.data?.assets ?? []}
+          prices={prices.data?.prices}
+          pricesError={prices.error}
+          loading={prices.isLoading || assets.isLoading}
+          currency={currency}
+          onCurrency={setCurrency}
+        />
+      )}
+
+      {hasWallet ? <InAppWallet assets={assets} prices={prices.data?.prices} currency={currency} /> : <CreateWalletCard startOverReady={Boolean(keyStatus.startOver?.ready)} />}
 
       {/* Phase I-5 */}
       {(hasWallet || list.length > 0) && <LatestActivity enabled={!hasWallet || keyStatus.unlocked} />}
