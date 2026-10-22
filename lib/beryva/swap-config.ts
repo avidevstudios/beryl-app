@@ -22,7 +22,15 @@ export interface SwapContracts {
   deployBlock: number;
 }
 
-const DEPLOYED: SwapContracts | null = null;
+/** Deployed 2026-10-22, sources verified on Sourcify (docs/contracts.md). */
+const DEPLOYED: SwapContracts | null = {
+  chainId: SEPOLIA_CHAIN_ID,
+  factory: "0xDf38C32C3d72a11782d240d9BC362C8091D20ED7",
+  router: "0x00BAE4bf12c1261176B7a90C74E0C0DB5A97D0C2",
+  pair: "0x4B05eaBF44b802122952F476CfF98D2c056B8F1C",
+  weth: "0x7b79995e5f793A07Bc00c21412e50Ecae098E7f9",
+  deployBlock: 11970636,
+};
 
 let testContracts: SwapContracts | null | undefined;
 
@@ -62,9 +70,15 @@ export const SWAP_LIMITS: Record<SwapAsset, { perSwap: string; daily: string }> 
   USDC: { perSwap: "1000", daily: "3000" },
 };
 
-/** Gas the review shows for a swap before the network can estimate it (USDC needs its approval first). */
-export const SWAP_GAS_ESTIMATE = 160_000n;
-export const APPROVE_GAS_ESTIMATE = 60_000n;
+/**
+ * Gas the review shows for a swap before the network can estimate it (USDC needs its approval first).
+ * Measured on Sepolia on 2026-10-22: a first approval to the router estimates 140,005 and a swap
+ * paying a wallet that has never held USDC 275,385 (creating state costs more than it used to).
+ * The approval figure can become the signed gas limit when the network can't estimate, so it
+ * must cover a real approval.
+ */
+export const SWAP_GAS_ESTIMATE = 280_000n;
+export const APPROVE_GAS_ESTIMATE = 160_000n;
 
 /** Per-user limits of the swap routes. */
 export const SWAP_RATE_LIMITS = {

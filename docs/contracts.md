@@ -90,27 +90,55 @@ After the fixes: 11 results, all in the accepted rows above.
 
 ## Deployment (Sepolia)
 
-Status: **not deployed yet.** The throwaway deployer wallet `0x84857708F2a373afd841c7507db739030bE80b13` (its key is in `.env.local` as `BERYVA_DEPLOYER_PRIVATE_KEY`, never committed) needs Sepolia ETH and test USDC first. Once it's funded, from `contracts/`:
+Status: **deployed on 2026-10-22** from the throwaway deployer wallet `0x84857708F2a373afd841c7507db739030bE80b13` (its key is in `.env.local` as `BERYVA_DEPLOYER_PRIVATE_KEY`, never committed). The addresses are in `lib/beryva/swap-config.ts` (`DEPLOYED`).
+
+| Contract | Address | Verified |
+|---|---|---|
+| BeryvaFactory | [`0xDf38C32C3d72a11782d240d9BC362C8091D20ED7`](https://sepolia.etherscan.io/address/0xDf38C32C3d72a11782d240d9BC362C8091D20ED7) | [Sourcify, exact match](https://repo.sourcify.dev/11155111/0xDf38C32C3d72a11782d240d9BC362C8091D20ED7) |
+| BeryvaRouter | [`0x00BAE4bf12c1261176B7a90C74E0C0DB5A97D0C2`](https://sepolia.etherscan.io/address/0x00BAE4bf12c1261176B7a90C74E0C0DB5A97D0C2) | [Sourcify, exact match](https://repo.sourcify.dev/11155111/0x00BAE4bf12c1261176B7a90C74E0C0DB5A97D0C2) |
+| ETH/USDC pool (BeryvaPair) | [`0x4B05eaBF44b802122952F476CfF98D2c056B8F1C`](https://sepolia.etherscan.io/address/0x4B05eaBF44b802122952F476CfF98D2c056B8F1C) | [Sourcify, exact match](https://repo.sourcify.dev/11155111/0x4B05eaBF44b802122952F476CfF98D2c056B8F1C) |
+| WETH9 (existing) | `0x7b79995e5f793A07Bc00c21412e50Ecae098E7f9` | yes (Uniswap's Sepolia WETH) |
+| Test USDC (Circle, existing) | `0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238` | yes |
+
+Deploy block: 11970636. Sepolia Etherscan verification is still to do (it needs a real `ETHERSCAN_API_KEY`).
+
+**Seed.** 15 test USDC and 0.00625 Sepolia ETH, an opening price of $2,400 per ETH (CoinGecko showed $2,397.65). The deployer holds the LP tokens (306,186,216,847 `BRV-LP`); 1,000 are locked at `0x…dEaD`.
+
+**Transactions.**
+
+| Step | Hash | Gas used |
+|---|---|---|
+| Factory | [`0x54478a45…7019f6a`](https://sepolia.etherscan.io/tx/0x54478a450b301f34c28a0ca318f50a3d5f1f0a9fbf636ac9d16bde8497019f6a) | 13,068,914 |
+| Router | [`0x25ca516b…b674eb0`](https://sepolia.etherscan.io/tx/0x25ca516b72f785291839e7545ff662d0d0a5bf4e9ec59509a366bfa41b674eb0) | 13,232,803 |
+| Approve 15 USDC (exact) | [`0x44c767f5…649d4fd`](https://sepolia.etherscan.io/tx/0x44c767f57d109025aba490cf25bdb2b4a17bfc1f70223c6ad600d124e649d4fd) | |
+| Seed (`addLiquidityETH`, creates the pool) | [`0x290ff51a…a2387b1`](https://sepolia.etherscan.io/tx/0x290ff51a8c4fc452d1cda9766ac727446443593a7c43b6ee94dfe38b6a2387b1) | 11,713,215 |
+
+**Live swaps** (the steps of `LiveSwap.s.sol`, 0.5% slippage from the router's own quote):
+
+| Step | Hash | Result |
+|---|---|---|
+| 0.0001 ETH to USDC | [`0x2d83090a…250c859dc`](https://sepolia.etherscan.io/tx/0x2d83090ae7ae70ea5188dd48f53ba36ae67faee559528eb0f8606a5250c859dc) | 0.235522 USDC, exactly the quote (minimum 0.234344). Gas 140,887. |
+| Approve 0.235522 USDC (exact) | [`0x844eadeb…c156524e2`](https://sepolia.etherscan.io/tx/0x844eadeb505097a9d5fd39713d079647f2f27da59328217f52dbdb9c156524e2) | Gas 137,745. |
+| 0.235522 USDC to ETH | [`0x7ce1429a…4d84887e64c1`](https://sepolia.etherscan.io/tx/0x7ce1429a629da15e83b57cc4c7cf10bef99d69b8da6ea9954a716d84887e64c1) | 0.000099409883036227 ETH, exactly the quote. The allowance went back to 0. Gas 152,184. |
+
+The round trip left 0.00000059 ETH in the pool (the 0.3% fee both ways and the price impact), as expected.
+
+**Sepolia's gas costs changed, and `forge script` no longer sets enough gas for deployments.** Creating a contract on Sepolia now costs about 7 times what forge 1.8.1's local simulation computes (the factory: 13.07M on the network against 1.85M in forge). `forge script --broadcast` sets each gas limit from that simulation, so the first try's factory transaction ([`0x4b8e4970…fa341a22`](https://sepolia.etherscan.io/tx/0x4b8e4970111a14b0307938e42c3800a1f55dc1e2e84b7c6280497576fa341a22)) ran out of gas and reverted (about 0.0001 ETH lost, nothing deployed). The deployment then sent `Deploy.s.sol`'s four steps one by one with `cast send`, which takes the network's own estimate. Writing a new storage slot costs more too: a first USDC approval to the router estimates 140,005 gas and a swap paying a wallet that has never held USDC 275,385. So `APPROVE_GAS_ESTIMATE` (the gas limit used when the network can't estimate an approval) went from 60,000 to 160,000, and `SWAP_GAS_ESTIMATE` (the review's figure) from 160,000 to 280,000. Every contract still fits under the 16.7M per-transaction cap. `LiveSwap.s.sol` may hit the same limit problem, so the live swaps were sent with `cast send` as well.
+
+To deploy again (for example new contracts after a fix), from `contracts/`, with `ETH_RPC_URL` set to a Sepolia RPC and the key loaded from `.env.local` without printing it:
 
 ```sh
-set -a; source <(grep -E '^(BERYVA_DEPLOYER_PRIVATE_KEY|BERYVA_SEPOLIA_RPC_URL)=' ../.env.local); set +a
-export BERYVA_SEPOLIA_RPC_URL=${BERYVA_SEPOLIA_RPC_URL:-https://ethereum-sepolia-rpc.publicnode.com}
-SEED_ETH_WEI=20000000000000000 SEED_USDC=15000000 forge script script/Deploy.s.sol --rpc-url sepolia --broadcast
+cast send --private-key "$BERYVA_DEPLOYER_PRIVATE_KEY" --create $(forge inspect src/BeryvaFactory.sol:BeryvaFactory bytecode)
+cast send --private-key "$BERYVA_DEPLOYER_PRIVATE_KEY" --create $(forge inspect src/BeryvaRouter.sol:BeryvaRouter bytecode)$(cast abi-encode "constructor(address,address)" <factory> 0x7b79995e5f793A07Bc00c21412e50Ecae098E7f9 | cut -c3-)
+cast send --private-key "$BERYVA_DEPLOYER_PRIVATE_KEY" 0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238 'approve(address,uint256)' <router> <SEED_USDC>
+cast send --private-key "$BERYVA_DEPLOYER_PRIVATE_KEY" <router> 'addLiquidityETH(address,uint256,uint256,uint256,address,uint256)' 0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238 <SEED_USDC> <SEED_USDC> <SEED_ETH_WEI> <deployer> <deadline> --value <SEED_ETH_WEI>
 ```
 
-The seed sets the opening price (`SEED_USDC / SEED_ETH`); pick it from the current ETH price. Then record the factory, router, pair and deploy block in `lib/beryva/swap-config.ts` (`DEPLOYED`) and in the table below. Verify the contracts on Sourcify, which needs no key:
+`forge script script/Deploy.s.sol --rpc-url sepolia` without `--broadcast` still checks the steps first. Verify on Sourcify, which needs no key (the pool's constructor takes its sorted tokens, USDC then WETH):
 
 `forge verify-contract <address> src/BeryvaRouter.sol:BeryvaRouter --chain sepolia --verifier sourcify --constructor-args $(cast abi-encode "constructor(address,address)" <factory> 0x7b79995e5f793A07Bc00c21412e50Ecae098E7f9)`
 
 Sepolia Etherscan needs `ETHERSCAN_API_KEY` and `--verifier etherscan`.
-
-| Contract | Address | Verified |
-|---|---|---|
-| BeryvaFactory | (after deployment) | |
-| BeryvaRouter | (after deployment) | |
-| ETH/USDC pool (BeryvaPair) | (after deployment) | |
-| WETH9 (existing) | `0x7b79995e5f793A07Bc00c21412e50Ecae098E7f9` | yes (Uniswap's Sepolia WETH) |
-| Test USDC (Circle, existing) | `0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238` | yes |
 
 ## What the professional audit must check before any mainnet use
 

@@ -172,5 +172,6 @@ This replaces "EVM only, no Solana" (section 4). Linked outside wallets (I-3) st
   - the Swap screen for ETH and USDC with the Beryva lock bound to each transaction (the USDC approval is its own step)
   - linked wallets swapping in their own wallet
 - How it works: `docs/beryva.md`. Contracts, test results, static analysis and the audit list: `docs/contracts.md`.
+- **Deployed on Sepolia (2026-10-22):** factory, router and the ETH/USDC pool, seeded and verified on Sourcify, with a real swap both ways. Addresses and hashes: `docs/contracts.md`. Sepolia Etherscan verification and the live Alchemy and CoinGecko checks wait on real API keys.
 - **SOL and BTC swaps: coming later.** They live on other networks and need a cross-chain bridge, which is its own security question. They're shown as "Coming later".
 - **Pause point:** Beryva Swap on any real network needs an independent professional audit first (`docs/contracts.md`, "What the professional audit must check").
