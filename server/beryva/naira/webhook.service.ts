@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { Types } from "mongoose";
 import { connectToDatabase } from "@/lib/mongodb";
 import { NairaWebhookEvent } from "@/models/beryva/naira/NairaWebhookEvent";
 import { NairaOperation } from "@/models/beryva/naira/NairaOperation";
@@ -57,7 +58,12 @@ export async function ingestWebhook(provider: AccountsProvider, rawBody: string,
     { new: true }
   );
   if (!claimed) return { status: 200, result: "duplicate" };
+  return processClaimed(provider, row._id, event);
+}
 
+type ParsedEvent = NonNullable<ReturnType<AccountsProvider["parseWebhook"]>>;
+
+async function processClaimed(provider: AccountsProvider, rowId: Types.ObjectId, event: ParsedEvent): Promise<IngestResult> {
   try {
     let result = "ignored";
     if (event.type === "deposit") result = await creditDeposit(provider, event.deposit, { verify: true });
@@ -70,11 +76,34 @@ export async function ingestWebhook(provider: AccountsProvider, rawBody: string,
         result = settled.status;
       }
     }
-    await NairaWebhookEvent.updateOne({ _id: row._id }, { $set: { processedAt: new Date(), result } });
+    await NairaWebhookEvent.updateOne({ _id: rowId }, { $set: { processedAt: new Date(), result, error: null } });
     return { status: 200, result };
   } catch (err) {
-    await NairaWebhookEvent.updateOne({ _id: row._id }, { $set: { processingAt: null, result: "error", error: (err instanceof Error ? err.message : String(err)).slice(0, 300) } });
+    await NairaWebhookEvent.updateOne({ _id: rowId }, { $set: { processingAt: null, result: "error", error: (err instanceof Error ? err.message : String(err)).slice(0, 300) } });
     // A 5xx makes the provider try again.
     return { status: 500, result: "error" };
   }
+}
+
+/**
+ * Phase A-1: an admin replays a stored event that never finished (its
+ * processing failed, or it's stuck). Only events whose signature verified
+ * when they arrived, from the provider now in use, and not yet processed:
+ * the same claim and the ledger's idempotency keys mean a replay can never
+ * move money twice.
+ */
+export async function replayWebhookEvent(provider: AccountsProvider, eventId: Types.ObjectId): Promise<IngestResult | { status: 409; result: "not_replayable" }> {
+  await connectToDatabase();
+  const row = await NairaWebhookEvent.findById(eventId);
+  if (!row || !row.signatureValid || row.processedAt || row.provider !== provider.info.name) return { status: 409, result: "not_replayable" };
+  const event = provider.parseWebhook(row.rawBody);
+  if (!event) return { status: 409, result: "not_replayable" };
+  const now = new Date();
+  const claimed = await NairaWebhookEvent.findOneAndUpdate(
+    { _id: row._id, processedAt: null, $or: [{ processingAt: null }, { processingAt: { $lte: new Date(now.getTime() - STALE_CLAIM_MS) } }] },
+    { $set: { processingAt: now } },
+    { new: true }
+  );
+  if (!claimed) return { status: 409, result: "not_replayable" };
+  return processClaimed(provider, row._id, event);
 }

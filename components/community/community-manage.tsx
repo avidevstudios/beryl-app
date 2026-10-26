@@ -36,6 +36,7 @@ import {
   useCommunityReports,
   useDeleteCommunity,
   useDismissReports,
+  useEscalateReports,
   useJoinRequests,
   useRemoveCommunityPost,
   useRemoveMember,
@@ -211,6 +212,7 @@ function Requests({ community }: { community: CommunityItem }) {
 function Reports({ community }: { community: CommunityItem }) {
   const reports = useCommunityReports(community.communityId);
   const dismiss = useDismissReports(community.communityId);
+  const escalate = useEscalateReports(community.communityId);
   const remove = useRemoveCommunityPost();
   const { toast } = useToast();
   const [removing, setRemoving] = useState<string | null>(null);
@@ -271,6 +273,30 @@ function Reports({ community }: { community: CommunityItem }) {
             >
               Keep post
             </Button>
+            {r.escalated ? (
+              <span className="self-center text-sm text-text-muted">
+                Sent to Beryl
+              </span>
+            ) : (
+              <Button
+                size="sm"
+                variant="ghost"
+                loading={escalate.isPending && escalate.variables === r.post.postId}
+                loadingText="Sending…"
+                onClick={() =>
+                  escalate.mutate(r.post.postId, {
+                    onSuccess: () =>
+                      toast({
+                        title: "Sent to Beryl's moderators",
+                        description: "They'll review it. The post stays until then.",
+                        tone: "success",
+                      }),
+                  })
+                }
+              >
+                Send to Beryl
+              </Button>
+            )}
           </div>
         </li>
       ))}

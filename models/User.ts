@@ -22,6 +22,8 @@ export interface IUser extends Document {
   notificationPrefs?: Partial<Record<"follows" | "groups" | "reactions" | "calls" | "channel" | "communities", boolean>>;
   lastSeenAt?: Date;
   isOnline: boolean;
+  /** Phase A-1: suspended (until a date) or banned from the admin console. Sign-in refuses it; its sessions were ended. */
+  restriction?: { kind: "suspended" | "banned"; until?: Date | null; at: Date } | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -64,6 +66,10 @@ const userSchema = new Schema<IUser>(
     },
     lastSeenAt: { type: Date },
     isOnline: { type: Boolean, default: false },
+    restriction: {
+      type: new Schema({ kind: { type: String, enum: ["suspended", "banned"], required: true }, until: { type: Date, default: null }, at: { type: Date, required: true } }, { _id: false }),
+      default: null,
+    },
   },
   { timestamps: true }
 );

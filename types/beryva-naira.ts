@@ -22,6 +22,8 @@ export interface NairaKycView {
   phoneVerified: boolean;
   tier2: { method: "bvn" | "nin"; last4: string; legalName: string; verifiedAt: string } | null;
   tier3: { city: string; state: string; verifiedAt: string } | null;
+  /** Phase A-1: a proof of address waiting for an admin, or the last one turned down. */
+  tier3Review: { status: "pending" | "rejected"; submittedAt: string; city: string; state: string; rejectedMessage: string | null } | null;
   limits: Record<NairaTier, NairaTierLimits>;
   provider: NairaProviderInfo;
 }

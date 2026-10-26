@@ -13,7 +13,8 @@ import { notifyNaira } from "@/server/beryva/naira/notify";
 import { toNairaViews, type NairaOpView } from "@/server/beryva/naira/views";
 import { treasuryReady } from "@/server/beryva/naira/treasury";
 import type { KeyActor } from "@/server/beryva/lock/lock.service";
-import { NAIRA_MIN_TIER, RECONCILE_LOOKBACK_HOURS, TIER_LIMITS, type TierLimits } from "@/lib/beryva/naira/config";
+import { NAIRA_MIN_TIER, RECONCILE_LOOKBACK_HOURS, type TierLimits } from "@/lib/beryva/naira/config";
+import { limitsFor } from "@/server/beryva/controls";
 
 /**
  * Phase I-7: the person's naira account: its number at the accounts
@@ -80,7 +81,7 @@ export async function nairaSummary(actor: KeyActor): Promise<{ ok: true; summary
       balance,
       account: account ? accountView(account) : null,
       kyc,
-      limits: TIER_LIMITS[status.tier],
+      limits: await limitsFor(actor.userId, status.tier),
       usedToday: { out: used.out, trade: used.trade },
       modes: nairaModes(),
       payoutsReady: provider.payoutsReady(),

@@ -377,7 +377,9 @@ export type AppNotificationType =
   | "beryva_wallet_linked"
   | "beryva_wallet_unlinked"
   | "beryva_security"
-  | "beryva_payment";
+  | "beryva_payment"
+  // Phase A-1
+  | "beryl_notice";
 
 export interface AppNotification {
   notificationId: string;
@@ -722,6 +724,8 @@ export interface CommunityReportItem {
   reasons: { reason: string; count: number }[];
   details: string[];
   lastReportedAt: string;
+  /** Phase A-1: sent to Beryl's moderators. */
+  escalated: boolean;
 }
 
 // ---------------------------------------------------------------------------

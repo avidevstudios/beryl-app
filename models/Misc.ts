@@ -179,7 +179,9 @@ export type NotificationType =
   // Phase I-4: security events of the Beryva in-app wallet and its lock (`detail` says which).
   | "beryva_security"
   // Phase I-5: a send or an arrival (`detail` = "event|amount|symbol", `entityId` = the history row).
-  | "beryva_payment";
+  | "beryva_payment"
+  // Phase A-1: a notice from Beryl about your account (`detail` = the event, lib/notices.ts).
+  | "beryl_notice";
 
 export interface INotification extends Document {
   _id: Types.ObjectId;
@@ -240,6 +242,8 @@ const notificationSchema = new Schema<INotification>(
         "beryva_security",
         // Phase I-5: sends and arrivals.
         "beryva_payment",
+        // Phase A-1: notices from Beryl.
+        "beryl_notice",
       ],
       required: true,
     },
@@ -313,6 +317,11 @@ export interface IReport extends Document {
   reason: string;
   details?: string;
   status: "open" | "reviewed" | "dismissed";
+  /** Phase A-1: the community's moderators sent it to Beryl (the admin console's moderation queue). */
+  escalatedAt?: Date | null;
+  /** Phase A-1: what Beryl decided, and when. */
+  resolution?: "removed" | "kept" | null;
+  resolvedAt?: Date | null;
   createdAt: Date;
 }
 
@@ -325,8 +334,13 @@ const reportSchema = new Schema<IReport>(
     reason: { type: String, required: true },
     details: { type: String, maxlength: 1000 },
     status: { type: String, enum: ["open", "reviewed", "dismissed"], default: "open" },
+    escalatedAt: { type: Date, default: null },
+    resolution: { type: String, enum: ["removed", "kept", null], default: null },
+    resolvedAt: { type: Date, default: null },
   },
   { timestamps: { createdAt: true, updatedAt: false } }
 );
+
+reportSchema.index({ status: 1, targetType: 1, createdAt: -1 });
 
 export const Report: Model<IReport> = models.Report || model<IReport>("Report", reportSchema);

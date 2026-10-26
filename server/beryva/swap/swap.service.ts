@@ -1,3 +1,4 @@
+import { moneyBlock } from "@/server/beryva/controls";
 import { Types } from "mongoose";
 import { getAddress, parseUnits, type Hex } from "viem";
 import { connectToDatabase } from "@/lib/mongodb";
@@ -351,6 +352,8 @@ export async function createApprovalDraft(
   if (denied) return denied;
   const who = await swapper(actor, input.linkedWalletId);
   if (!who.ok) return who;
+  const blocked = await moneyBlock(actor.userId, "swaps");
+  if (blocked) return { ok: false, reason: blocked.code, message: blocked.message };
   const again = await existing(actor.userId, input.idempotencyKey, "approve");
   if (again) return { ok: true, send: await toSendView(again), alreadyApproved: false };
   const contracts = swapContracts();
@@ -406,6 +409,9 @@ export async function createSwapDraft(actor: KeyActor, input: SwapDraftInput): P
   if (denied) return denied;
   const who = await swapper(actor, input.linkedWalletId);
   if (!who.ok) return who;
+  // Phase A-1: kill switches and frozen accounts.
+  const blocked = await moneyBlock(actor.userId, "swaps");
+  if (blocked) return { ok: false, reason: blocked.code, message: blocked.message };
   const again = await existing(actor.userId, input.idempotencyKey, "swap");
   if (again) return { ok: true, send: await toSendView(again), reused: true };
 

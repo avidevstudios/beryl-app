@@ -1207,6 +1207,27 @@ async function wipe(post: LeanPost, by: "author" | "moderator") {
   return true;
 }
 
+/**
+ * Phase A-1: Beryl's moderators remove a post or reply in any community
+ * (the admin console checks the role and writes the audit log). It reads
+ * as removed by a moderator. Returns the author, to notify them.
+ */
+export async function removePostByBeryl(
+  postId: string,
+): Promise<{ ok: true; authorId: Types.ObjectId } | { ok: false; reason: "not_found" }> {
+  await connectToDatabase();
+  if (!Types.ObjectId.isValid(postId)) return { ok: false, reason: "not_found" };
+  const post = await CommunityPost.findById(postId).lean<LeanPost>();
+  if (!post || post.kind !== "post" || post.deletedAt)
+    return { ok: false, reason: "not_found" };
+  if (!(await wipe(post, "moderator"))) return { ok: false, reason: "not_found" };
+  await Report.updateMany(
+    { targetType: "community_post", targetId: post._id, resolution: null },
+    { $set: { resolution: "removed", resolvedAt: new Date() } },
+  );
+  return { ok: true, authorId: post.authorId };
+}
+
 /** The author deletes their own post or reply (no editing; delete and post again). */
 export async function deletePost(
   postId: string,
@@ -1367,6 +1388,8 @@ export async function reportPost(
 export interface ReportedPostView {
   post: CommunityPostView;
   reports: number;
+  /** Phase A-1: sent to Beryl's moderators. */
+  escalated: boolean;
   reasons: { reason: string; count: number }[];
   details: string[];
   lastReportedAt: string;
@@ -1413,6 +1436,7 @@ export async function listReports(
     return {
       post,
       reports: reports.length,
+      escalated: reports.some((r) => Boolean(r.escalatedAt)),
       reasons: Array.from(counts, ([reason, count]) => ({
         reason,
         count,
@@ -1429,6 +1453,36 @@ export async function listReports(
       b.reports - a.reports || b.lastReportedAt.localeCompare(a.lastReportedAt),
   );
   return { ok: true, items };
+}
+
+/**
+ * Phase A-1: the community's moderators can't settle a report (it may
+ * break Beryl's own rules, or it's about a moderator): they send it to
+ * Beryl. The reports stay open and appear first in the admin console's
+ * moderation queue.
+ */
+export async function escalateReports(
+  communityId: string,
+  userId: string | Types.ObjectId,
+  postId: string,
+): Promise<{ ok: true } | { ok: false; reason: "not_found" | "forbidden" }> {
+  const viewer = toId(userId);
+  const access = await loadCommunity(communityId, viewer);
+  if (!access) return { ok: false, reason: "not_found" };
+  if (!isModerator(access.membership))
+    return { ok: false, reason: "forbidden" };
+  if (!Types.ObjectId.isValid(postId))
+    return { ok: false, reason: "not_found" };
+  const r = await Report.updateMany(
+    {
+      targetType: "community_post",
+      communityId: access.community._id,
+      targetId: new Types.ObjectId(postId),
+      status: "open",
+    },
+    { $set: { escalatedAt: new Date() } },
+  );
+  return r.matchedCount > 0 ? { ok: true } : { ok: false, reason: "not_found" };
 }
 
 /** A moderator keeps a reported post: its open reports are dismissed. */

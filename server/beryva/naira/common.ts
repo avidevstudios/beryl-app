@@ -49,7 +49,10 @@ export type NairaReason =
   | "kyc_failed"
   | "kyc_order"
   | "kyc_done"
-  | "busy";
+  | "busy"
+  // Phase A-1: a kill switch is on, or this person's money is frozen.
+  | "paused"
+  | "frozen";
 
 export type NairaFailure = { ok: false; reason: NairaReason; message: string; resetAt?: Date };
 

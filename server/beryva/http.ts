@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentSession } from "@/server/lib/session";
 import { Errors, jsonError } from "@/server/lib/api-response";
 import { isBeryvaEnabled } from "@/server/beryva/config";
+import { moneyAreaPaused } from "@/server/beryva/controls";
 import { requestContext, type BeryvaRequestContext } from "@/server/beryva/request-context";
 import type { WalletFailure } from "@/server/beryva/wallet.service";
 import type { SendFailure, SendReason } from "@/server/beryva/send/send.service";
@@ -21,6 +22,9 @@ export async function beryvaRoute(
   if (!isBeryvaEnabled()) return { ok: false, response: jsonError(404, "Beryva isn't available.", "beryva_disabled") };
   const session = await getCurrentSession();
   if (!session) return { ok: false, response: Errors.unauthorized() };
+  // Phase A-1: the "whole money area" kill switch. Webhooks and reconciliation don't come through here, so money arriving still lands.
+  const paused = await moneyAreaPaused();
+  if (paused) return { ok: false, response: jsonError(503, paused, "money_paused") };
   // Phase I-4: with an in-app wallet, the Wallet area's data needs the Beryva lock.
   if (opts.lockGate && !(await requireUnlockedIfWallet(session.userId, session.sessionId))) return { ok: false, response: lockFailure({ ok: false, reason: "locked" }) };
   return { ok: true, userId: session.userId, sessionId: session.sessionId, context: () => requestContext(session.sessionId, req.headers) };
@@ -135,6 +139,9 @@ const SEND_STATUS: Record<Exclude<SendReason, "rate_limited">, number> = {
   limit_per_swap: 422,
   limit_daily_swap: 422,
   no_liquidity: 503,
+  // Phase A-1.
+  paused: 503,
+  frozen: 403,
 };
 
 export function sendFailure(failure: SendFailure): Response {
@@ -194,6 +201,9 @@ const NAIRA_STATUS: Record<Exclude<NairaReason, "rate_limited">, number> = {
   kyc_order: 409,
   kyc_done: 409,
   busy: 409,
+  // Phase A-1.
+  paused: 503,
+  frozen: 403,
 };
 
 export function nairaFailure(failure: NairaFailure): Response {

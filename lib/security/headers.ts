@@ -1,4 +1,4 @@
-import { allowedOrigins } from "@/lib/security/allowed-origins";
+import { allowedOrigins, CLOUDINARY_DELIVERY_ORIGIN } from "@/lib/security/allowed-origins";
 
 /**
  * Phase I-2 — security headers for every response (set in middleware.ts).
@@ -22,11 +22,47 @@ export interface CspOptions {
   supabaseUrl?: string;
   /** Phase I-4: a Beryva key page (/wallet/keys/…). */
   keyPage?: boolean;
+  /** Phase A-1: the admin console (/admin and /api/admin). */
+  adminPage?: boolean;
 }
 
 /** Phase I-4: the pages where the wallet's keys are handled (docs/beryva-key-design.md section 9). */
 export function isKeyPagePath(pathname: string): boolean {
   return pathname === "/wallet/keys" || pathname.startsWith("/wallet/keys/");
+}
+
+/** Phase A-1: the admin console's pages and API, kept apart so they can move to their own subdomain. */
+export function isAdminPath(pathname: string): boolean {
+  return pathname === "/admin" || pathname.startsWith("/admin/") || pathname === "/api/admin" || pathname.startsWith("/api/admin/");
+}
+
+/**
+ * Phase A-1: the admin console's policy. Like the key pages: only Beryl's
+ * own scripts (nonce), no third-party script, nothing fetched from outside
+ * (connect-src 'self': no Supabase, no direct uploads; evidence goes
+ * through Beryl), no frames, Trusted Types in production. The one outside
+ * origin is Cloudinary delivery, for images and videos only: moderators
+ * have to see what was reported.
+ */
+function buildAdminCsp(nonce: string, isDev: boolean): string {
+  const directives: [string, string[]][] = [
+    ["default-src", ["'self'"]],
+    ["script-src", ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...(isDev ? ["'unsafe-eval'"] : [])]],
+    ["style-src", ["'self'", "'unsafe-inline'"]],
+    ["img-src", ["'self'", CLOUDINARY_DELIVERY_ORIGIN]],
+    ["media-src", [CLOUDINARY_DELIVERY_ORIGIN]],
+    ["font-src", ["'self'"]],
+    ["connect-src", ["'self'"]],
+    ["worker-src", ["'none'"]],
+    ["frame-src", ["'none'"]],
+    ["object-src", ["'none'"]],
+    ["base-uri", ["'none'"]],
+    ["form-action", ["'self'"]],
+    ["frame-ancestors", ["'none'"]],
+  ];
+  const policy = directives.map(([name, values]) => `${name} ${values.join(" ")}`);
+  if (!isDev) policy.push("require-trusted-types-for 'script'", "trusted-types nextjs nextjs#bundler default", "upgrade-insecure-requests");
+  return policy.join("; ");
 }
 
 /**
@@ -59,8 +95,9 @@ function buildKeyPageCsp(nonce: string, isDev: boolean): string {
   return policy.join("; ");
 }
 
-export function buildCsp({ nonce, isDev, supabaseUrl, keyPage }: CspOptions): string {
+export function buildCsp({ nonce, isDev, supabaseUrl, keyPage, adminPage }: CspOptions): string {
   if (keyPage) return buildKeyPageCsp(nonce, isDev);
+  if (adminPage) return buildAdminCsp(nonce, isDev);
   const origins = allowedOrigins(supabaseUrl);
   const directives: [string, string[]][] = [
     ["default-src", ["'self'"]],
@@ -118,14 +155,20 @@ export const PERMISSIONS_POLICY = [
 /** HSTS: two years, all subdomains. Production only (dev runs on plain http://localhost). */
 export const HSTS_VALUE = "max-age=63072000; includeSubDomains";
 
-export function securityHeaders({ nonce, isDev, supabaseUrl, keyPage }: CspOptions): Record<string, string> {
+export function securityHeaders({ nonce, isDev, supabaseUrl, keyPage, adminPage }: CspOptions): Record<string, string> {
   const headers: Record<string, string> = {
-    "Content-Security-Policy": buildCsp({ nonce, isDev, supabaseUrl, keyPage }),
+    "Content-Security-Policy": buildCsp({ nonce, isDev, supabaseUrl, keyPage, adminPage }),
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Permissions-Policy": PERMISSIONS_POLICY,
     "Cross-Origin-Opener-Policy": "same-origin",
   };
   if (!isDev) headers["Strict-Transport-Security"] = HSTS_VALUE;
+  // Phase A-1: the console is never indexed, never cached by shared caches, and sends no referrer out.
+  if (adminPage) {
+    headers["X-Robots-Tag"] = "noindex, nofollow, noarchive";
+    headers["Cache-Control"] = "private, no-store";
+    headers["Referrer-Policy"] = "no-referrer";
+  }
   return headers;
 }

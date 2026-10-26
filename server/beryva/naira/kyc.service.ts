@@ -1,7 +1,9 @@
 import { Types } from "mongoose";
 import { connectToDatabase } from "@/lib/mongodb";
 import { User } from "@/models/User";
-import { NairaKyc, type INairaKyc } from "@/models/beryva/naira/NairaKyc";
+import { NairaKyc, type INairaKyc, type Tier3RejectReason } from "@/models/beryva/naira/NairaKyc";
+import { createSecurityNotification } from "@/server/services/notification.service";
+import { TIER3_REJECT_MESSAGES } from "@/lib/beryva/naira/kyc-review";
 import { kycProvider } from "@/server/beryva/naira/providers";
 import type { IdentityMethod, ProviderInfo } from "@/server/beryva/naira/providers/types";
 import { auditNaira, failNaira, nairaAccess, nairaLimited, oid, type NairaFailure } from "@/server/beryva/naira/common";
@@ -15,7 +17,10 @@ import { TIER_LIMITS, type KycTier, type TierLimits } from "@/lib/beryva/naira/c
  *   a verified phone number.
  * - Tier 2: a BVN or NIN that matches the person's legal name and date of
  *   birth, and a selfie. Needs Tier 1.
- * - Tier 3: proof of address. Needs Tier 2.
+ * - Tier 3: proof of address. Needs Tier 2. Phase A-1: after the
+ *   provider's check it waits for an admin (the KYC review queue in the
+ *   admin console), who approves it or turns it down with a reason the
+ *   person sees. They're told either way.
  *
  * The number and the date of birth go to the KYC provider and are
  * forgotten; only the last 4 digits, the provider's reference and the
@@ -26,6 +31,8 @@ export interface KycView {
   phoneVerified: boolean;
   tier2: { method: IdentityMethod; last4: string; legalName: string; verifiedAt: string } | null;
   tier3: { city: string; state: string; verifiedAt: string } | null;
+  /** Phase A-1: a proof of address waiting for review, or the last one turned down (and why). */
+  tier3Review: { status: "pending" | "rejected"; submittedAt: string; city: string; state: string; rejectedMessage: string | null } | null;
   limits: Record<KycTier, TierLimits>;
   provider: ProviderInfo;
 }
@@ -51,11 +58,22 @@ export async function kycView(userId: string): Promise<KycView> {
   const s = await kycStatus(userId);
   const t2 = s.kyc?.tier2;
   const t3 = s.kyc?.tier3;
+  const review = s.kyc?.tier3Review;
   return {
     tier: s.tier,
     phoneVerified: s.phoneVerified,
     tier2: t2 ? { method: t2.method, last4: t2.last4, legalName: s.legalName ?? "", verifiedAt: t2.verifiedAt.toISOString() } : null,
     tier3: t3 ? { city: t3.address.city, state: t3.address.state, verifiedAt: t3.verifiedAt.toISOString() } : null,
+    tier3Review:
+      review && !t3
+        ? {
+            status: review.status,
+            submittedAt: review.submittedAt.toISOString(),
+            city: review.address.city,
+            state: review.address.state,
+            rejectedMessage: review.status === "rejected" && review.rejectedReason ? TIER3_REJECT_MESSAGES[review.rejectedReason] : null,
+          }
+        : null,
     limits: TIER_LIMITS,
     provider: kycProvider().info,
   };
@@ -162,18 +180,68 @@ export async function submitAddress(actor: KeyActor, input: AddressInput): Promi
   const status = await kycStatus(actor.userId);
   if (status.tier < 2) return failNaira("kyc_order", "Verify your identity (Tier 2) first.");
   if (status.kyc?.tier3) return failNaira("kyc_done", "Your address is already verified.");
+  if (status.kyc?.tier3Review?.status === "pending") return failNaira("kyc_order", "Your proof of address is already waiting for review. We'll let you know.");
   const provider = kycProvider();
   const check = await provider.checkAddress({ ...input, legalName: status.legalName ?? status.profileName });
   if (!check.ok) {
     await recordFailure(actor, `tier 3 address: ${check.reason}`);
     return failNaira(check.reason === "unavailable" ? "provider_unavailable" : "kyc_failed", check.reason === "no_match" ? "That document doesn't show your name and this address. Try another one." : KYC_FAIL[check.reason]);
   }
-  await NairaKyc.updateOne(
-    { userId: oid(actor.userId), tier3: null },
-    { $set: { tier3: { address: { line1: input.line1, city: input.city, state: input.state }, provider: provider.info.name, providerRef: check.ref, documentHash: input.documentSha256, verifiedAt: new Date() } } }
+  // Phase A-1: it now waits for an admin. Only one at a time: a pending one can't be replaced.
+  const res = await NairaKyc.updateOne(
+    { userId: oid(actor.userId), tier3: null, "tier3Review.status": { $ne: "pending" } },
+    {
+      $set: {
+        tier3Review: {
+          address: { line1: input.line1, city: input.city, state: input.state },
+          provider: provider.info.name,
+          providerRef: check.ref,
+          documentHash: input.documentSha256,
+          submittedAt: new Date(),
+          status: "pending",
+          rejectedReason: null,
+          decidedAt: null,
+        },
+      },
+    }
   );
-  await auditNaira({ userId: actor.userId, action: "naira_kyc_passed", context: actor.context, detail: `tier 3 address in ${input.state} (${provider.info.name})` });
+  if (res.modifiedCount !== 1) return failNaira("kyc_order", "Your proof of address is already waiting for review. We'll let you know.");
+  await auditNaira({ userId: actor.userId, action: "naira_kyc_submitted", context: actor.context, detail: `tier 3 address in ${input.state} (${provider.info.name}), waiting for review` });
   return { ok: true, kyc: await kycView(actor.userId) };
+}
+
+export type AddressDecision = { approve: true } | { approve: false; reason: Tier3RejectReason };
+
+/**
+ * Phase A-1: an admin's decision on a waiting proof of address (called
+ * by the admin console's KYC queue, which checks the role and writes the
+ * admin audit log). Atomic: of two admins deciding at once, one wins.
+ */
+export async function decideAddressReview(userId: string | Types.ObjectId, decision: AddressDecision, adminId: Types.ObjectId): Promise<"decided" | "not_pending"> {
+  await connectToDatabase();
+  const id = oid(userId);
+  const kyc = await NairaKyc.findOne({ userId: id, tier3: null, "tier3Review.status": "pending" });
+  const review = kyc?.tier3Review;
+  if (!kyc || !review) return "not_pending";
+  const now = new Date();
+  const update = decision.approve
+    ? {
+        $set: {
+          tier3: { address: review.address, provider: review.provider, providerRef: review.providerRef, documentHash: review.documentHash, verifiedAt: now, reviewedBy: adminId },
+          tier3Review: null,
+        },
+      }
+    : { $set: { "tier3Review.status": "rejected", "tier3Review.rejectedReason": decision.reason, "tier3Review.decidedAt": now } };
+  const res = await NairaKyc.updateOne({ _id: kyc._id, tier3: null, "tier3Review.status": "pending", "tier3Review.submittedAt": review.submittedAt }, update);
+  if (res.modifiedCount !== 1) return "not_pending";
+  await auditNaira({
+    userId: id,
+    action: "naira_kyc_reviewed",
+    context: { device: "Beryl admin console" },
+    detail: decision.approve ? `tier 3 approved` : `tier 3 turned down: ${decision.reason}`,
+  });
+  await createSecurityNotification({ userId: id, type: "beryl_notice", detail: decision.approve ? "kyc_address_approved" : "kyc_address_rejected" });
+  return "decided";
 }
 
 async function recordFailure(actor: KeyActor, detail: string): Promise<void> {

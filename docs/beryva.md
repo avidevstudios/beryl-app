@@ -252,6 +252,8 @@ Each area sits behind one interface (`server/beryva/naira/providers/types.ts`: `
 
 Naira needs Tier 1; buying and selling needs Tier 2. You must be 18 or older. **Kept:** the last 4 digits, the provider's reference, the verified legal name, the address (Tier 3) and when each check passed. **Never kept:** the full BVN or NIN, the date of birth, the selfie, the address document. While KYC is simulated, the selfie and document are read in the browser and only their SHA-256 is sent. Simulator rules: any 11 digits pass, ending in 0000 doesn't match, ending in 9999 isn't found. Every pass and fail is in the audit log.
 
+**Phase A-1:** after the provider's check, a Tier 3 proof of address waits for an admin in the console's KYC review queue (`NairaKyc.tier3Review`), who approves it or turns it down with a reason the person reads on the verify screen. They get a notification either way. Admins can also freeze a person's money, raise their limits (four-eyes), adjust the ledger (four-eyes, balanced `adjustment` journals) and pause money features with kill switches (`docs/admin.md`).
+
 The balance cap stops incoming Beryva transfers; a deposit from a bank is never refused (the bank has already sent it).
 
 ### The naira ledger (`server/beryva/naira/ledger.ts`, `models/beryva/naira/NairaJournal.ts`)
@@ -276,7 +278,7 @@ The balance cap stops incoming Beryva transfers; a deposit from a bank is never 
 
 ### Reconciliation (`server/beryva/naira/reconcile.service.ts`)
 
-`npm run naira:reconcile`, or `POST /api/beryva/naira/reconcile` with `Authorization: Bearer <NAIRA_ADMIN_SECRET>` (the route doesn't exist without the setting; admin protection moves to the A-1 admin console). The daily schedule (Vercel Cron or similar) is set at launch. Each run catches up with the provider (every account's deposits of the last 48 hours through the same idempotent path as the webhook, every processing payout's status, every moving trade on its network, the provider wallet's balance), then checks the ledger (all debits equal all credits, what Beryva holds equals what it owes plus fees, no balance below zero, money in flight equals the operations still processing) and stores the run (`NairaReconciliation`). It never edits a journal.
+`npm run naira:reconcile`, or `POST /api/beryva/naira/reconcile` with `Authorization: Bearer <NAIRA_ADMIN_SECRET>` (the route doesn't exist without the setting; it stays for a scheduler). Phase A-1: admins run it and see past runs in the console's Money screen. The daily schedule (Vercel Cron or similar) is set at launch. Each run catches up with the provider (every account's deposits of the last 48 hours through the same idempotent path as the webhook, every processing payout's status, every moving trade on its network, the provider wallet's balance), then checks the ledger (all debits equal all credits, what Beryva holds equals what it owes plus fees, no balance below zero, money in flight equals the operations still processing) and stores the run (`NairaReconciliation`). It never edits a journal.
 
 ### Transfers, payouts and the Beryva lock
 

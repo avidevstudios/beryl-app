@@ -16,7 +16,10 @@ import { Schema, model, models, Types, type Document, type Model } from "mongoos
  * - `liability:…` (credit-normal): money Beryva owes, e.g.
  *   `liability:user:<userId>` (a person's naira balance),
  *   `liability:payouts_in_flight`, `liability:trades_in_flight`.
- * - `income:…` (credit-normal): `income:fees`.
+ * - `income:…` (credit-normal): `income:fees`; Phase A-1 `income:adjustments`
+ *   (money taken back from a balance by a manual correction).
+ * - `expense:…` (debit-normal, Phase A-1): `expense:adjustments` (money a
+ *   manual correction added to a balance).
  * Balances are always derived from the entries (server/beryva/naira/ledger.ts).
  *
  * `guard` keeps user balances from going negative under concurrency: a
@@ -35,6 +38,8 @@ export const JOURNAL_KINDS = [
   "buy_delivered",
   "buy_refund",
   "sell",
+  // Phase A-1: a manual correction from the admin console (four-eyes), always balanced, with the request in `memo`.
+  "adjustment",
 ] as const;
 export type JournalKind = (typeof JOURNAL_KINDS)[number];
 

@@ -334,8 +334,28 @@ export async function deleteVideo(videoId: string, userId: string | Types.Object
   // Ownership first, then the delete by _id alone: only one of several concurrent deletes gets the document.
   const video = await ChannelVideo.findOne({ _id: new Types.ObjectId(videoId), authorId: owner }).select("_id").lean();
   if (!video) return { ok: false, reason: "not_found" };
-  const deleted = await ChannelVideo.findOneAndDelete({ _id: video._id }).lean<LeanVideo>();
+  return (await destroyVideo(video._id)) ? { ok: true } : { ok: false, reason: "not_found" };
+}
+
+/**
+ * Phase A-1: Beryl's moderators remove a post (the admin console checks
+ * the role and writes the audit log). Its open reports are closed as
+ * reviewed. Returns the author, to notify them.
+ */
+export async function removeVideoByBeryl(videoId: string): Promise<{ ok: true; authorId: Types.ObjectId } | { ok: false; reason: "not_found" }> {
+  await connectToDatabase();
+  if (!Types.ObjectId.isValid(videoId)) return { ok: false, reason: "not_found" };
+  const deleted = await destroyVideo(new Types.ObjectId(videoId));
   if (!deleted) return { ok: false, reason: "not_found" };
+  await Report.updateMany({ targetType: "video", targetId: deleted._id, status: "open" }, { $set: { status: "reviewed", resolution: "removed", resolvedAt: new Date() } });
+  return { ok: true, authorId: deleted.authorId };
+}
+
+/** Deletes a post and everything hanging off it. Only one of several concurrent deletes gets the document. */
+async function destroyVideo(videoId: Types.ObjectId): Promise<LeanVideo | null> {
+  const deleted = await ChannelVideo.findOneAndDelete({ _id: videoId }).lean<LeanVideo>();
+  if (!deleted) return null;
+  const owner = deleted.authorId;
 
   await Promise.all([
     VideoLike.deleteMany({ videoId: deleted._id }),
@@ -351,7 +371,7 @@ export async function deleteVideo(videoId: string, userId: string | Types.Object
   // Reports stay for review even after the post is gone.
   if (deleted.media) destroyResource(deleted.media.publicId, "video").catch(() => {});
   for (const photo of deleted.photos ?? []) destroyResource(photo.publicId, "image").catch(() => {});
-  return { ok: true };
+  return deleted;
 }
 
 // ---------------------------------------------------------------------------

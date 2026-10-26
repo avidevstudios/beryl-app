@@ -6,7 +6,7 @@ import { Session } from "@/models/Misc";
 import { setNairaProvidersForTests } from "@/server/beryva/naira/providers";
 import { simulatedBank, simulatedDesk, simulatedKyc } from "@/server/beryva/naira/providers/simulated";
 import { openNairaAccount, simulateDeposit } from "@/server/beryva/naira/account.service";
-import { submitAddress, submitIdentity } from "@/server/beryva/naira/kyc.service";
+import { decideAddressReview, submitAddress, submitIdentity } from "@/server/beryva/naira/kyc.service";
 import { confirmNairaOp } from "@/server/beryva/naira/transfer.service";
 import { walletUser } from "@/tests/helpers/beryva-browser";
 
@@ -36,7 +36,11 @@ export async function nairaUser(entropy: Uint8Array, opts: { tier?: 0 | 1 | 2 | 
     const r = await submitIdentity(ctx.actor, { method: "bvn", number: "22212345678", firstName: opts.first ?? "Adaeze", lastName: opts.last ?? "Okafor", dateOfBirth: "1994-03-12", selfieSha256: sha("selfie") });
     expect(r).toMatchObject({ ok: true });
   }
-  if (tier >= 3) expect(await submitAddress(ctx.actor, { line1: "12 Admiralty Way", city: "Lekki", state: "Lagos", documentSha256: sha("bill") })).toMatchObject({ ok: true });
+  if (tier >= 3) {
+    expect(await submitAddress(ctx.actor, { line1: "12 Admiralty Way", city: "Lekki", state: "Lagos", documentSha256: sha("bill") })).toMatchObject({ ok: true });
+    // Phase A-1: Tier 3 waits for an admin (the KYC review queue).
+    expect(await decideAddressReview(ctx.user._id, { approve: true }, new Types.ObjectId())).toBe("decided");
+  }
   let accountNumber: string | null = null;
   if (tier >= 1) {
     const acc = await openNairaAccount(ctx.actor);

@@ -5,6 +5,7 @@
 import { isMediaKind, MEDIA_KIND_LABELS } from "@/lib/media-config";
 import type { AppNotification, InboxItem } from "@/types/api";
 import { securityEventText } from "@/lib/beryva/security-events";
+import { noticeText } from "@/lib/notices";
 
 /** "Ann" + "started following you" — the actor name is rendered bold. */
 export function describeNotification(n: AppNotification): { actorName: string; action: string } {
@@ -54,6 +55,9 @@ export function describeNotification(n: AppNotification): { actorName: string; a
     // Phase I-4: in-app wallet security events (the event is in `detail`).
     case "beryva_security":
       return { actorName: "Security", action: securityEventText(n.detail) };
+    // Phase A-1: notices from Beryl about your account.
+    case "beryl_notice":
+      return { actorName: "Beryl", action: noticeText(n.detail) };
     case "beryva_wallet_unlinked":
       return {
         actorName: "Security",

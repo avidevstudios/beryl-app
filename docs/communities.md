@@ -60,7 +60,7 @@ Create a community 5 a day; join or ask 30 an hour; posts 20 an hour; replies 60
 ## Known gaps
 
 - No transfer of ownership; an owner who wants out deletes the community.
-- Reports are reviewed by each community's own moderators; there is no Beryl-wide review queue yet (Phase 16).
+- Reports are reviewed by each community's own moderators. Phase A-1: a report they can't settle can be sent to Beryl ("Send to Beryl" in Reports); every open report also shows in the admin console's moderation queue (`docs/admin.md`).
 - No editing posts (by design), no polls, no quote posts.
 - Join requests don't expire.
 - Members and search use simple offset paging, so a list can shift by one if it changes while you scroll.

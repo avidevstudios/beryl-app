@@ -1,3 +1,4 @@
+import { moneyBlock } from "@/server/beryva/controls";
 import { Types } from "mongoose";
 import { connectToDatabase } from "@/lib/mongodb";
 import { User } from "@/models/User";
@@ -103,6 +104,9 @@ export async function draftTransfer(actor: KeyActor, input: { idempotencyKey: st
   const me = oid(actor.userId);
   const existing = await existingDraft(me, input.idempotencyKey);
   if (existing) return { ok: true, op: await toNairaView(me, existing), reused: true };
+  // Phase A-1: kill switches and frozen accounts.
+  const blocked = await moneyBlock(me, "naira_transfers");
+  if (blocked) return failNaira(blocked.code, blocked.message);
   const checks = await reviewChecks(actor, input.amount, 0);
   if (!checks.ok) return checks;
   const found = await nairaRecipient(actor, input.username);
@@ -168,6 +172,8 @@ export async function draftPayout(actor: KeyActor, input: { idempotencyKey: stri
   const me = oid(actor.userId);
   const existing = await existingDraft(me, input.idempotencyKey);
   if (existing) return { ok: true, op: await toNairaView(me, existing), reused: true };
+  const blocked = await moneyBlock(me, "naira_transfers");
+  if (blocked) return failNaira(blocked.code, blocked.message);
   const provider = accountsProvider();
   if (!provider.payoutsReady()) return failNaira("payouts_not_ready");
   const fee = bankPayoutFee(input.amount);
@@ -258,6 +264,9 @@ export async function confirmNairaOp(actor: KeyActor, opId: string): Promise<Nai
   // A repeat of a confirm that already went through answers with the operation.
   if (op.status !== "draft") return op.status === "cancelled" ? failNaira("not_draft") : { ok: true, op: await toNairaView(me, op), reused: true };
   if (!op.expiresAt || op.expiresAt.getTime() <= Date.now()) return failNaira(op.kind === "buy" ? "quote_expired" : "expired");
+  // Phase A-1: checked again at confirm, so a switch turned on after the review still stops it.
+  const blocked = await moneyBlock(me, op.kind === "buy" ? "trades" : "naira_transfers");
+  if (blocked) return failNaira(blocked.code, blocked.message);
 
   if (!(await consumeNairaApproval(actor, op))) {
     await auditNaira({ userId: me, action: "naira_refused", context: actor.context, opId: op._id, amount: op.amount, detail: `${op.kind}: no lock approval` });

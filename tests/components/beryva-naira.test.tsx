@@ -59,7 +59,7 @@ function summary(over: Partial<NairaSummaryView> = {}, tier: 0 | 1 | 2 | 3 = 1):
   return {
     balance: 1_250_000,
     account: { bankName: "Beryva Simulated Bank", accountNumber: "9912345678", accountName: "ADA OBI" },
-    kyc: { tier, phoneVerified: tier >= 1, tier2: null, tier3: null, limits: LIMITS, provider: sim },
+    kyc: { tier, phoneVerified: tier >= 1, tier2: null, tier3: null, tier3Review: null, limits: LIMITS, provider: sim },
     limits: LIMITS[tier],
     usedToday: { out: 1_000_000, trade: 0 },
     modes: { accounts: sim, kyc: sim, desk: sim },

@@ -5,7 +5,8 @@ import { NairaOperation, type NairaOpKind } from "@/models/beryva/naira/NairaOpe
 import { NairaJournal } from "@/models/beryva/naira/NairaJournal";
 import { LEDGER } from "@/server/beryva/naira/ledger";
 import { formatNaira } from "@/lib/beryva/naira/money";
-import { NEW_DEVICE_COOLING, TIER_LIMITS, VELOCITY, type KycTier } from "@/lib/beryva/naira/config";
+import { NEW_DEVICE_COOLING, VELOCITY, type KycTier } from "@/lib/beryva/naira/config";
+import { limitsFor } from "@/server/beryva/controls";
 
 /**
  * Phase I-7: the limits and fraud checks on money leaving a naira balance.
@@ -15,7 +16,7 @@ import { NEW_DEVICE_COOLING, TIER_LIMITS, VELOCITY, type KycTier } from "@/lib/b
  * guard), so of two confirms racing each other, the second always sees
  * the first. Money a failed payout or buy gave back doesn't count.
  *
- * - Tier limits: per transfer, per 24 hours (transfers, payouts and buys)
+ * - Tier limits (raised for one person by an admin, Phase A-1): per transfer, per 24 hours (transfers, payouts and buys)
  *   and, for buying and selling, per order and per 24 hours.
  * - Velocity: at most VELOCITY.perHour / perDay outgoing operations.
  * - New-device cooling: a session signed in less than
@@ -57,8 +58,8 @@ async function sumSince(userId: Types.ObjectId, kinds: NairaOpKind[], hours: num
 
 export async function outflowRefusal(p: { userId: Types.ObjectId; tier: KycTier; amount: number; sessionId?: string | null; excludeId?: Types.ObjectId; trade?: boolean }): Promise<Refusal | null> {
   await connectToDatabase();
-  const limits = TIER_LIMITS[p.tier];
   if (p.tier < 1) return { code: "tier_required", message: "Verify your phone number first to use naira." };
+  const limits = await limitsFor(p.userId, p.tier);
   if (p.amount > limits.perTransfer && !p.trade) {
     return { code: "limit_per_transfer", message: `At Tier ${p.tier} you can send up to ${formatNaira(limits.perTransfer)} at a time.${p.tier < 3 ? " Verify more to raise it." : ""}` };
   }
@@ -85,7 +86,7 @@ export async function outflowRefusal(p: { userId: Types.ObjectId; tier: KycTier;
 
 /** Buying and selling: Tier 2 and up, per order and per 24 hours (buys and sells together). */
 export async function tradeRefusal(p: { userId: Types.ObjectId; tier: KycTier; naira: number; excludeId?: Types.ObjectId }): Promise<Refusal | null> {
-  const trade = TIER_LIMITS[p.tier].trade;
+  const trade = (await limitsFor(p.userId, p.tier)).trade;
   if (!trade) return { code: "tier_required", message: "Buying and selling crypto needs Tier 2: verify your BVN or NIN and take a selfie." };
   if (p.naira > trade.perOrder) return { code: "trade_limit", message: `At Tier ${p.tier} you can buy or sell up to ${formatNaira(trade.perOrder)} at a time.` };
   const day = await sumSince(p.userId, ["buy", "sell"], 24, p.excludeId);

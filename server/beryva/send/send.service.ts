@@ -1,3 +1,4 @@
+import { moneyBlock, type MoneyFeature } from "@/server/beryva/controls";
 import { Types } from "mongoose";
 import { parseUnits, type Hex } from "viem";
 import { connectToDatabase } from "@/lib/mongodb";
@@ -78,6 +79,9 @@ export type SendReason =
   | "limit_per_swap"
   | "limit_daily_swap"
   | "no_liquidity"
+  // Phase A-1: a kill switch is on, or this person's money is frozen.
+  | "paused"
+  | "frozen"
   | QuoteFailureReason;
 
 export type SendFailure = { ok: false; reason: SendReason; message: string; resetAt?: Date; recipient?: PersonView | null };
@@ -113,6 +117,13 @@ const failSend = (reason: SendReason, message?: string, extra: Partial<SendFailu
   message: message ?? MESSAGES[reason] ?? "That didn't work. Try again.",
   ...extra,
 });
+
+/** Phase A-1: the kill switches a send answers to (a sell's crypto leg also answers to "trades"). */
+function sendFeatures(send: IBeryvaSend): MoneyFeature[] {
+  const features: MoneyFeature[] = [send.kind === "swap" || send.kind === "approve" ? "swaps" : "sends"];
+  if (send.naira) features.push("trades");
+  return features;
+}
 
 function networkOf(asset: WalletAssetKey): IBeryvaSend["network"] {
   return walletAsset(asset)!.network;
@@ -183,6 +194,9 @@ export async function createDraft(actor: KeyActor, input: DraftInput): Promise<D
   const me = oid(actor.userId);
   const wallet = await getWallet(actor.userId);
   if (wallet && !(await checkGrant(actor.userId, actor.sessionId))) return failSend("locked");
+  // Phase A-1: kill switches and frozen accounts.
+  const blocked = await moneyBlock(me, "sends");
+  if (blocked) return failSend(blocked.code, blocked.message);
 
   const existing = await BeryvaSend.findOne({ userId: me, idempotencyKey: input.idempotencyKey });
   if (existing) return { ok: true, send: await toSendView(existing), reused: true };
@@ -502,6 +516,11 @@ export async function submitSend(actor: KeyActor, sendId: string, signed: string
   }
   if (send.expiresAt.getTime() <= Date.now()) return failSend("expired");
   if (!send.unsigned) return failSend("not_draft");
+  // Phase A-1: checked again at submit, so a switch turned on after the review still stops it.
+  for (const feature of sendFeatures(send)) {
+    const blocked = await moneyBlock(send.userId, feature);
+    if (blocked) return failSend(blocked.code, blocked.message);
+  }
 
   const verified = await verifySigned(send, signed);
   if (!verified.ok) {

@@ -1,3 +1,4 @@
+import { noticeHref } from "@/lib/notices";
 import { Types, type FilterQuery } from "mongoose";
 import { connectToDatabase } from "@/lib/mongodb";
 import { Notification, type INotification } from "@/models/Misc";
@@ -59,7 +60,8 @@ export type AppNotificationType = (typeof APP_NOTIFICATION_TYPES)[number];
  * purpose: no other person is involved and there's no Settings switch for
  * them, so they can't be turned off. Created by createSecurityNotification.
  */
-export const SECURITY_NOTIFICATION_TYPES = ["beryva_wallet_linked", "beryva_wallet_unlinked", "beryva_security"] as const;
+// Phase A-1: "beryl_notice" (a review result, a warning, a removed post) is sent the same way and can't be switched off either.
+export const SECURITY_NOTIFICATION_TYPES = ["beryva_wallet_linked", "beryva_wallet_unlinked", "beryva_security", "beryl_notice"] as const;
 export type SecurityNotificationType = (typeof SECURITY_NOTIFICATION_TYPES)[number];
 /**
  * Phase I-5: Beryva payments: your send went out, confirmed or failed, or
@@ -519,6 +521,8 @@ async function toViews(rows: LeanNotification[]): Promise<NotificationView[]> {
     else if (type === "beryva_wallet_linked" || type === "beryva_wallet_unlinked") href = "/wallet";
     // Phase I-4: in-app wallet security events open Beryva security.
     else if (type === "beryva_security") href = "/wallet/security";
+    // Phase A-1: notices open where the person can act on them, if anywhere.
+    else if (type === "beryl_notice") href = noticeHref(row.detail);
     // Phase I-5: payments open their receipt.
     else if (type === "beryva_payment" && row.entityType === "naira_op") href = row.entityId ? `/wallet/naira/op/${row.entityId.toString()}` : "/wallet/naira";
     else if (type === "beryva_payment") href = row.entityId ? `/wallet/tx/${row.entityId.toString()}` : "/wallet/history";

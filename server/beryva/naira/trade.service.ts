@@ -1,3 +1,4 @@
+import { moneyBlock } from "@/server/beryva/controls";
 import { Types } from "mongoose";
 import { formatUnits } from "viem";
 import { connectToDatabase } from "@/lib/mongodb";
@@ -154,6 +155,9 @@ export async function draftTrade(actor: KeyActor, input: QuoteInput & { idempote
     const quote = quoteView({ quoteId: t.quoteId, side: t.side, asset: t.asset, rate: t.rate, naira: t.side === "buy" ? existing.amount : existing.amount + existing.fee, fee: existing.fee, crypto: BigInt(t.cryptoAmount), expiresAt: t.quoteExpiresAt });
     return { ok: true, op: await toNairaView(me, existing), quote, sendId: t.sendId?.toString() ?? null, reused: true };
   }
+  // Phase A-1: kill switches and frozen accounts, before anything else is checked.
+  const blocked = await moneyBlock(me, "trades");
+  if (blocked) return failNaira(blocked.code, blocked.message);
   const access = await tradeAccess(actor);
   if (!access.ok) return access;
   const q = await firmQuote(input);

@@ -322,6 +322,12 @@ export const useBanMember = (communityId: string) =>
       : api.delete(`/api/communities/${communityId}/members/${userId}/ban`),
   );
 
+/** Phase A-1: hand a report the moderators can't settle to Beryl. */
+export const useEscalateReports = (communityId: string) =>
+  useCommunityMutation((postId: string) =>
+    api.post(`/api/communities/${communityId}/reports/${postId}/escalate`),
+  );
+
 export const useDismissReports = (communityId: string) =>
   useCommunityMutation((postId: string) =>
     api.post(`/api/communities/${communityId}/reports/${postId}/dismiss`),

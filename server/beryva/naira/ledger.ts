@@ -23,6 +23,9 @@ export const LEDGER = {
   payoutsInFlight: "liability:payouts_in_flight",
   tradesInFlight: "liability:trades_in_flight",
   fees: "income:fees",
+  // Phase A-1: manual corrections from the admin console.
+  adjustmentsIn: "expense:adjustments",
+  adjustmentsOut: "income:adjustments",
 } as const;
 
 const USER_PREFIX = "liability:user:";
@@ -35,9 +38,9 @@ export function userIdOfAccount(account: string): string | null {
   return isUserAccount(account) ? account.slice(USER_PREFIX.length) : null;
 }
 
-/** Assets grow with debits; liabilities and income with credits. */
+/** Assets (and Phase A-1 expenses) grow with debits; liabilities and income with credits. */
 export function isDebitNormal(account: string): boolean {
-  return account.startsWith("asset:");
+  return account.startsWith("asset:") || account.startsWith("expense:");
 }
 
 export async function balanceOf(account: string, opts: { before?: Date } = {}): Promise<number> {

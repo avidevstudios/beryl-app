@@ -82,7 +82,25 @@ export function VerifyScreen() {
             </Card>
           )}
           {k.tier === 1 && <IdentityForm simulated={k.provider.mode === "simulated"} />}
-          {k.tier === 2 && <AddressForm simulated={k.provider.mode === "simulated"} />}
+          {k.tier === 2 && k.tier3Review?.status === "pending" && (
+            <Card className="flex flex-col gap-2">
+              <h2 className="font-medium text-text">Tier 3: waiting for review</h2>
+              <p className="text-sm text-text">
+                We got your proof of address for {k.tier3Review.city}, {k.tier3Review.state}. Someone at Beryl checks it, usually within 2 working days. We&apos;ll send you a
+                notification.
+              </p>
+            </Card>
+          )}
+          {k.tier === 2 && k.tier3Review?.status !== "pending" && (
+            <>
+              {k.tier3Review?.status === "rejected" && (
+                <Notice tone="warning" title="Your last proof of address wasn't accepted">
+                  {k.tier3Review.rejectedMessage ?? "Send another document."}
+                </Notice>
+              )}
+              <AddressForm simulated={k.provider.mode === "simulated"} />
+            </>
+          )}
           {k.tier === 3 && <p className="text-sm text-text">You&apos;re fully verified.</p>}
           <p className="text-sm text-text-muted">
             Beryva keeps only the last 4 digits of your BVN or NIN, your verified name and when each check passed. It doesn&apos;t keep the full number, your date of
@@ -250,7 +268,7 @@ function AddressForm({ simulated }: { simulated: boolean }) {
     submit.mutate(
       { line1: line1.trim(), city: city.trim(), state, documentSha256: doc.sha },
       {
-        onSuccess: () => toast({ title: "Address verified. You're now Tier 3.", tone: "success" }),
+        onSuccess: () => toast({ title: "Sent for review. We'll let you know.", tone: "success" }),
         onError: (err) => setError(err instanceof ApiError ? err.message : "That didn't work. Try again."),
       }
     );
@@ -289,8 +307,8 @@ function AddressForm({ simulated }: { simulated: boolean }) {
             {error}
           </p>
         )}
-        <Button type="submit" className="self-start" loading={submit.isPending} loadingText="Checking…">
-          Verify my address
+        <Button type="submit" className="self-start" loading={submit.isPending} loadingText="Sending…">
+          Send for review
         </Button>
       </form>
     </Card>

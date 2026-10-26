@@ -63,6 +63,13 @@ export const WALLET_AUDIT_ACTIONS = [
   "naira_sell",
   "naira_sell_credited",
   "naira_sell_failed",
+  // Phase A-1: Tier 3 waits for an admin; admins freeze money, raise limits and adjust the ledger.
+  "naira_kyc_submitted",
+  "naira_kyc_reviewed",
+  "money_frozen",
+  "money_unfrozen",
+  "naira_limits_raised",
+  "naira_adjustment",
 ] as const;
 export type WalletAuditAction = (typeof WALLET_AUDIT_ACTIONS)[number];
 

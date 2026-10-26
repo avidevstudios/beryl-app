@@ -14,7 +14,10 @@
  * - `data:` URLs: nothing uses them (no data: images, fonts or media).
  */
 
-/** Cloudinary delivery: images, avatars, attachments, voice notes, status and channel videos (`<img>`, `<video>`, `<audio>`). */
+/**
+ * Cloudinary delivery: images, avatars, attachments, voice notes, status and channel videos (`<img>`, `<video>`, `<audio>`).
+ * Phase A-1: also the only outside origin of the admin console (lib/security/headers.ts), for previews of reported posts.
+ */
 export const CLOUDINARY_DELIVERY_ORIGIN = "https://res.cloudinary.com";
 
 /** Cloudinary upload API: signed direct uploads from the browser (lib/media-upload.ts, XHR POST). */

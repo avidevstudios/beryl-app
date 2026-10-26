@@ -9,8 +9,8 @@ export const dynamic = "force-dynamic";
 
 /**
  * Phase I-7: the daily naira reconciliation, for a scheduler (Vercel Cron
- * or similar, set at launch) or an admin. Admin-protected until the admin
- * console (A-1): it needs `Authorization: Bearer <NAIRA_ADMIN_SECRET>`
+ * or similar, set at launch). Admins run it from the console (Phase A-1,
+ * /admin/money); this route needs `Authorization: Bearer <NAIRA_ADMIN_SECRET>`
  * (server-only, at least 32 characters). Without the setting the route
  * doesn't exist. `npm run naira:reconcile` runs the same thing locally.
  */

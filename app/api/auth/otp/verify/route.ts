@@ -4,7 +4,8 @@ import { verifyOtp } from "@/server/services/otp.service";
 import { findUserByEmail, issueSession } from "@/server/services/auth.service";
 import { setSessionCookie, createPendingSignupToken, setPendingSignupCookie } from "@/server/lib/session";
 import { rateLimiter } from "@/server/lib/rate-limit";
-import { Errors, jsonOk } from "@/server/lib/api-response";
+import { Errors, jsonError, jsonOk } from "@/server/lib/api-response";
+import { signInRefusal } from "@/server/services/account-restriction.service";
 
 const REASON_MESSAGES: Record<string, string> = {
   not_found: "No code was requested for this email, or it was already used.",
@@ -27,6 +28,9 @@ export async function POST(req: NextRequest) {
   const existingUser = await findUserByEmail(parsed.data.email);
 
   if (existingUser) {
+    // Phase A-1: suspended and banned accounts can't sign in.
+    const refused = signInRefusal(existingUser);
+    if (refused) return jsonError(403, refused, "account_restricted");
     const token = await issueSession(existingUser._id, {
       userAgent: req.headers.get("user-agent") ?? undefined,
       ip: req.headers.get("x-forwarded-for") ?? undefined,
