@@ -68,6 +68,17 @@ export type SecurityNotificationType = (typeof SECURITY_NOTIFICATION_TYPES)[numb
  * history row the receipt opens. Created by createPaymentNotification.
  */
 export const PAYMENT_NOTIFICATION_TYPES = ["beryva_payment"] as const;
+/** Phase I-7: naira events, sent as beryva_payment with a naira operation as the entity. */
+export type NairaNotificationEvent =
+  | "naira_deposit"
+  | "naira_received_from"
+  | "naira_sent"
+  | "naira_payout_done"
+  | "naira_payout_failed"
+  | "naira_buy_done"
+  | "naira_buy_failed"
+  | "naira_sell_done"
+  | "naira_sell_failed";
 const LISTED_NOTIFICATION_TYPES: readonly string[] = [...APP_NOTIFICATION_TYPES, ...SECURITY_NOTIFICATION_TYPES, ...PAYMENT_NOTIFICATION_TYPES];
 
 export const NOTIFICATION_READ_RATE_LIMIT = { limit: 120, windowSeconds: 60 };
@@ -292,9 +303,11 @@ export async function createNotifications(
 export async function createPaymentNotification(input: {
   userId: string | Types.ObjectId;
   actorId?: Types.ObjectId | null;
-  event: "sent" | "confirmed" | "failed" | "received" | "received_from" | "swap_sent" | "swap_confirmed" | "swap_failed";
+  event: "sent" | "confirmed" | "failed" | "received" | "received_from" | "swap_sent" | "swap_confirmed" | "swap_failed" | NairaNotificationEvent;
   detail: string;
   transferId: Types.ObjectId;
+  /** Phase I-7: "naira_op" when `transferId` is a naira operation (its receipt is /wallet/naira/op/…). */
+  entityType?: "beryva_transfer" | "naira_op";
 }): Promise<void> {
   await safely("creating beryva_payment", async () => {
     await connectToDatabase();
@@ -315,7 +328,7 @@ export async function createPaymentNotification(input: {
           type: "beryva_payment",
           detail: input.detail.slice(0, 64),
           entityId: input.transferId,
-          entityType: "beryva_transfer",
+          entityType: input.entityType ?? "beryva_transfer",
           dedupeKey: key,
           read: false,
           createdAt: now,
@@ -507,6 +520,7 @@ async function toViews(rows: LeanNotification[]): Promise<NotificationView[]> {
     // Phase I-4: in-app wallet security events open Beryva security.
     else if (type === "beryva_security") href = "/wallet/security";
     // Phase I-5: payments open their receipt.
+    else if (type === "beryva_payment" && row.entityType === "naira_op") href = row.entityId ? `/wallet/naira/op/${row.entityId.toString()}` : "/wallet/naira";
     else if (type === "beryva_payment") href = row.entityId ? `/wallet/tx/${row.entityId.toString()}` : "/wallet/history";
     else if (row.chatId) href = `/chat/${row.chatId.toString()}`;
     else if (row.groupId) href = group ? `/groups/${group._id.toString()}` : null;

@@ -1,3 +1,5 @@
+import type { NairaActivityView } from "@/types/beryva-naira";
+
 // Phase I-3: Beryva API shapes for the client (mirrors server/beryva/*).
 
 export interface BeryvaAccountView {
@@ -158,6 +160,8 @@ export interface SendView {
   failure: string | null;
   chat: { chatId: string | null; groupId: string | null } | null;
   transferId: string | null;
+  /** Phase I-7: the naira trade this send is part of (a sell sends crypto to Beryva's test treasury). Absent in older responses. */
+  naira?: { opId: string; role: "buy" | "sell" } | null;
   expiresAt: string;
   createdAt: string;
   broadcastAt: string | null;
@@ -211,7 +215,8 @@ export interface TransferView {
 }
 
 export interface HistoryPageView {
-  items: TransferView[];
+  /** Phase I-7: naira operations too, unless an asset filter leaves them out. */
+  items: (TransferView | NairaActivityView)[];
   nextCursor: string | null;
   unavailable: ("solana" | "bitcoin" | "sepolia")[];
   /** Phase I-6: ETH from outside Beryl is listed (the indexer is on). Absent in older responses. */

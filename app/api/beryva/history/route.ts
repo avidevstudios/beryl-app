@@ -4,7 +4,7 @@ import { keyRoute, lockFailure } from "@/server/beryva/http";
 import { listHistory } from "@/server/beryva/send/history.service";
 import { historyQuerySchema } from "@/validators/beryva";
 
-/** Phase I-5: all four assets, in and out, newest first. Filters: asset, direction. Unlocked only. */
+/** Phase I-5: all four assets, in and out, newest first. Filters: asset, direction. Unlocked only. Phase I-7: naira too (asset NGN for naira only). */
 export async function GET(req: NextRequest) {
   const route = await keyRoute(req);
   if (!route.ok) return route.response;

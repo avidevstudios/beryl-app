@@ -89,6 +89,12 @@ export interface IBeryvaSend extends Document {
   blockNumber?: number | null;
   failureReason?: string | null;
   chat?: { chatId?: Types.ObjectId | null; groupId?: Types.ObjectId | null; messageId?: Types.ObjectId | null } | null;
+  /**
+   * Phase I-7: the on-chain leg of a naira trade. "buy": the test treasury
+   * delivering bought crypto; "sell": the person sending crypto to the
+   * treasury. Its outcome settles the naira operation (naira/trade.service.ts).
+   */
+  naira?: { opId: Types.ObjectId; role: "buy" | "sell" } | null;
   expiresAt: Date;
   broadcastAt?: Date | null;
   confirmedAt?: Date | null;
@@ -170,6 +176,10 @@ const beryvaSendSchema = new Schema<IBeryvaSend>(
         },
         { _id: false }
       ),
+      default: null,
+    },
+    naira: {
+      type: new Schema({ opId: { type: Schema.Types.ObjectId, ref: "NairaOperation", required: true }, role: { type: String, enum: ["buy", "sell"], required: true } }, { _id: false }),
       default: null,
     },
     expiresAt: { type: Date, required: true },

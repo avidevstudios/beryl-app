@@ -66,7 +66,7 @@ export function useCancelSend() {
   return useMutation({ mutationFn: (sendId: string) => api.delete<{ ok: true }>(`/api/beryva/sends/${sendId}`) });
 }
 
-export function useHistory(filter: { asset?: WalletAssetKeyView; direction?: "in" | "out" }, enabled = true) {
+export function useHistory(filter: { asset?: WalletAssetKeyView | "NGN"; direction?: "in" | "out" }, enabled = true) {
   return useInfiniteQuery({
     queryKey: ["beryva", "history", filter.asset ?? "all", filter.direction ?? "all"],
     queryFn: ({ pageParam }) => {

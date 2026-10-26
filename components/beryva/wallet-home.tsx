@@ -16,6 +16,7 @@ import { CreateWalletCard, InAppWallet } from "@/components/beryva/in-app-wallet
 import { PortfolioCard } from "@/components/beryva/prices/portfolio";
 import { useCurrency, usePrices } from "@/hooks/beryva/use-prices";
 import { LatestActivity } from "@/components/beryva/send/latest-activity";
+import { NairaCard } from "@/components/beryva/naira/naira-card";
 import { LockBadge } from "@/components/beryva/keys/parts";
 import { WALLET_ASSETS } from "@/lib/beryva/networks";
 import type { KeyStatusView } from "@/types/beryva";
@@ -38,6 +39,8 @@ import { cn } from "@/lib/utils";
  *
  * Phase I-6: the portfolio value (NGN or USD) with its 24-hour change,
  * each asset's value, and Swap.
+ *
+ * Phase I-7: the naira balance next to the portfolio (it opens /wallet/naira).
  */
 export function WalletHome({ walletConnectProjectId, keyStatus }: { walletConnectProjectId: string | null; keyStatus: KeyStatusView }) {
   const hasWallet = keyStatus.hasWallet;
@@ -96,6 +99,9 @@ export function WalletHome({ walletConnectProjectId, keyStatus }: { walletConnec
           onCurrency={setCurrency}
         />
       )}
+
+      {/* Phase I-7 */}
+      {hasWallet && keyStatus.unlocked && <NairaCard enabled />}
 
       {hasWallet ? <InAppWallet assets={assets} prices={prices.data?.prices} currency={currency} /> : <CreateWalletCard startOverReady={Boolean(keyStatus.startOver?.ready)} />}
 

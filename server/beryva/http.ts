@@ -7,6 +7,7 @@ import type { WalletFailure } from "@/server/beryva/wallet.service";
 import type { SendFailure, SendReason } from "@/server/beryva/send/send.service";
 import { MAX_LINKED_WALLETS, PIN_LIMITS } from "@/lib/beryva/limits";
 import { requireUnlockedIfWallet, type KeyActor, type LockFailure, type LockReason } from "@/server/beryva/lock/lock.service";
+import type { NairaFailure, NairaReason } from "@/server/beryva/naira/common";
 
 /**
  * Phase I-3: shared by every /api/beryva route. Beryva switched off
@@ -154,4 +155,48 @@ export function lockFailure(failure: LockFailure): Response {
     );
   }
   return jsonError(known.status, known.message, failure.reason);
+}
+
+// Phase I-7: naira. The message comes from the service (it often names amounts and limits).
+const NAIRA_STATUS: Record<Exclude<NairaReason, "rate_limited">, number> = {
+  not_opened: 403,
+  no_wallet: 404,
+  locked: 423,
+  tier_required: 403,
+  no_account: 409,
+  bad_input: 400,
+  insufficient: 422,
+  limit_per_transfer: 422,
+  limit_daily: 422,
+  limit_balance: 422,
+  velocity: 429,
+  new_device: 403,
+  recipient_not_found: 404,
+  recipient_not_ready: 409,
+  self: 400,
+  not_own_name: 403,
+  account_not_found: 404,
+  provider_unavailable: 503,
+  provider_rejected: 502,
+  payouts_not_ready: 503,
+  not_found: 404,
+  expired: 410,
+  not_draft: 409,
+  approval_required: 403,
+  quote_expired: 410,
+  quotes_unavailable: 503,
+  too_small: 422,
+  trade_limit: 422,
+  trade_daily: 422,
+  treasury_unavailable: 503,
+  treasury_low: 503,
+  kyc_failed: 422,
+  kyc_order: 409,
+  kyc_done: 409,
+  busy: 409,
+};
+
+export function nairaFailure(failure: NairaFailure): Response {
+  if (failure.reason === "rate_limited") return Errors.rateLimited(failure.resetAt ?? new Date());
+  return jsonError(NAIRA_STATUS[failure.reason], failure.message, failure.reason);
 }

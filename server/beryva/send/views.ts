@@ -67,6 +67,8 @@ export interface SendView {
   chat: { chatId: string | null; groupId: string | null } | null;
   /** The sender's history row (opens the receipt). */
   transferId: string | null;
+  /** Phase I-7: the naira trade this send is part of (a sell sends crypto to Beryva's test treasury). */
+  naira: { opId: string; role: "buy" | "sell" } | null;
   expiresAt: string;
   createdAt: string;
   broadcastAt: string | null;
@@ -179,6 +181,7 @@ export async function toSendView(send: IBeryvaSend, opts: { recipient?: PersonVi
     failure: failureText(send.failureReason),
     chat: send.chat ? { chatId: send.chat.chatId?.toString() ?? null, groupId: send.chat.groupId?.toString() ?? null } : null,
     transferId: transfer ? transfer._id.toString() : null,
+    naira: send.naira ? { opId: send.naira.opId.toString(), role: send.naira.role } : null,
     expiresAt: send.expiresAt.toISOString(),
     createdAt: send.createdAt.toISOString(),
     broadcastAt: send.broadcastAt ? send.broadcastAt.toISOString() : null,

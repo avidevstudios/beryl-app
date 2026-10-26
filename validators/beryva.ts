@@ -179,7 +179,8 @@ export const sendParamsSchema = z.object({ sendId: objectId });
 export const transferParamsSchema = z.object({ transferId: objectId });
 export const historyQuerySchema = z
   .object({
-    asset: assetKey.optional(),
+    // Phase I-7: NGN lists naira only.
+    asset: z.enum(["ETH", "USDC", "SOL", "BTC", "NGN"]).optional(),
     direction: z.enum(["in", "out"]).optional(),
     cursor: z.string().max(200).optional(),
     limit: z.coerce.number().int().min(1).max(50).optional(),

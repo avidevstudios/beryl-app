@@ -200,6 +200,11 @@ async function applyOutcome(send: IBeryvaSend, outcome: Outcome): Promise<IBeryv
     await auditSend({ userId: updated.userId, action: "send_failed", context: SYSTEM_CONTEXT, send: updated, detail: updated.failureReason ?? undefined });
     await notifyPayment(updated, "failed");
   }
+  // Phase I-7: the on-chain leg of a naira buy or sell settles its operation.
+  if (statusChanged && updated.naira && (outcome.status === "confirmed" || outcome.status === "failed")) {
+    const { onTradeSendOutcome } = await import("@/server/beryva/naira/trade.service");
+    await onTradeSendOutcome(updated);
+  }
   await publishPaymentUpdate(updated);
   return updated;
 }

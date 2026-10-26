@@ -16,12 +16,17 @@ import { useHistory } from "@/hooks/beryva/use-send";
 import { ApiError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import type { TransferView, WalletAssetKeyView } from "@/types/beryva";
+import type { NairaActivityView } from "@/types/beryva-naira";
+import { NairaRow } from "@/components/beryva/naira/naira-row";
 
 /**
  * Phase I-5: one history for ETH, USDC, SOL and BTC, in and out, newest
  * first, with filters by asset and direction. Each row opens its receipt.
+ *
+ * Phase I-7: naira too (deposits, transfers, bank transfers, buys and
+ * sells), with its own NGN filter.
  */
-type AssetFilter = "all" | WalletAssetKeyView;
+type AssetFilter = "all" | WalletAssetKeyView | "NGN";
 type DirectionFilter = "all" | "in" | "out";
 
 const NETWORK_NAMES: Record<string, string> = { solana: "Solana devnet", bitcoin: "Bitcoin signet", sepolia: "Ethereum Sepolia" };
@@ -55,7 +60,7 @@ export function HistoryScreen() {
       <div className="flex flex-col gap-2">
         <Tabs
           label="Asset"
-          items={[{ value: "all", label: "All" }, ...(["ETH", "USDC", "SOL", "BTC"] as const).map((k) => ({ value: k, label: k }))]}
+          items={[{ value: "all", label: "All" }, ...(["NGN", "ETH", "USDC", "SOL", "BTC"] as const).map((k) => ({ value: k, label: k }))]}
           value={asset}
           onChange={(v) => setAsset(v as AssetFilter)}
         />
@@ -150,7 +155,9 @@ function SwapRow({ transfer: t }: { transfer: TransferView }) {
   );
 }
 
-export function TransferRow({ transfer: t }: { transfer: TransferView }) {
+export function TransferRow({ transfer: t }: { transfer: TransferView | NairaActivityView }) {
+  // Phase I-7: a naira operation in the same list.
+  if (t.kind === "naira") return <NairaRow item={t} />;
   if (t.kind === "swap" || t.kind === "approve") return <SwapRow transfer={t} />;
   const who = t.counterparty?.name ?? shortAddress(t.direction === "in" ? t.from : t.to);
   return (

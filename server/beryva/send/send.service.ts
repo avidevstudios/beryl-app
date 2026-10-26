@@ -433,11 +433,19 @@ async function preparedView(send: IBeryvaSend, btcReceive: string, btcChange: st
 // ---------------------------------------------------------------------------
 // 3. Approvals (made by the lock check)
 
-/** The current unsigned transaction's hash of a draft the user may approve, or null. */
+/**
+ * The current unsigned transaction's hash of a draft the user may approve, or null.
+ * Phase I-7: or a reviewed naira operation's intent (server/beryva/naira/approval.ts):
+ * the Beryva lock confirms naira movements the same way.
+ */
 export async function approvableIntent(userId: string, sendId: string | undefined): Promise<{ sendId: Types.ObjectId; intentHash: string } | null> {
   if (!sendId) return null;
   const send = await loadOwnSend(userId, sendId);
-  if (!send || send.status !== "draft" || send.source !== "beryva" || !send.unsigned || send.expiresAt.getTime() <= Date.now()) return null;
+  if (!send) {
+    const { nairaApprovableIntent } = await import("@/server/beryva/naira/approval");
+    return nairaApprovableIntent(userId, sendId);
+  }
+  if (send.status !== "draft" || send.source !== "beryva" || !send.unsigned || send.expiresAt.getTime() <= Date.now()) return null;
   return { sendId: send._id, intentHash: send.unsigned.intentHash };
 }
 
@@ -457,6 +465,10 @@ export async function createApproval(
     expiresAt: new Date(Date.now() + APPROVAL_TTL_SECONDS * 1000),
   });
   if (send) await auditSend({ userId: actor.userId, action: "send_approved", context: actor.context, send, detail: p.method });
+  else {
+    const { auditNairaApproval } = await import("@/server/beryva/naira/approval");
+    await auditNairaApproval(actor, p.sendId, p.method);
+  }
 }
 
 // ---------------------------------------------------------------------------

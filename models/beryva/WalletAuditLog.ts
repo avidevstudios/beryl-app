@@ -46,6 +46,23 @@ export const WALLET_AUDIT_ACTIONS = [
   "swap_confirmed",
   "swap_failed",
   "swap_external",
+  // Phase I-7: every naira movement and identity check, with the operation in `opId` and kobo in `amount`.
+  "naira_account_created",
+  "naira_kyc_passed",
+  "naira_kyc_failed",
+  "naira_deposit",
+  "naira_approved",
+  "naira_refused",
+  "naira_transfer",
+  "naira_payout",
+  "naira_payout_settled",
+  "naira_payout_failed",
+  "naira_buy",
+  "naira_buy_delivered",
+  "naira_buy_failed",
+  "naira_sell",
+  "naira_sell_credited",
+  "naira_sell_failed",
 ] as const;
 export type WalletAuditAction = (typeof WALLET_AUDIT_ACTIONS)[number];
 
@@ -66,6 +83,8 @@ export interface IWalletAuditLog extends Document {
   amount?: string;
   toAddress?: string;
   hash?: string;
+  /** Phase I-7: the naira operation. */
+  opId?: Types.ObjectId;
   sessionId?: Types.ObjectId;
   /** e.g. "Chrome on Windows" (from the session). */
   device?: string;
@@ -85,6 +104,7 @@ const walletAuditLogSchema = new Schema<IWalletAuditLog>({
   amount: { type: String, maxlength: 80 },
   toAddress: { type: String, maxlength: 100 },
   hash: { type: String, maxlength: 128 },
+  opId: { type: Schema.Types.ObjectId, ref: "NairaOperation" },
   sessionId: { type: Schema.Types.ObjectId, ref: "Session" },
   device: { type: String, maxlength: 120 },
   ip: { type: String, maxlength: 64 },

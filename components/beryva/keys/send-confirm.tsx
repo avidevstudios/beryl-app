@@ -41,6 +41,9 @@ import type { PreparedSendView, SendView } from "@/types/beryva";
  * in, the least that comes out, that it pays out to this wallet and its
  * deadline; an approval shows that Beryva Swap may then take exactly that
  * much USDC. Both are read from the transaction, like a send.
+ *
+ * Phase I-7: selling crypto for naira sends it to Beryva's test treasury
+ * through this page; it says so, and goes back to the naira receipt.
  */
 interface Decoded {
   kind: "transfer" | "approve" | "swap";
@@ -167,6 +170,8 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
     }
     // Phase I-6: after an approval, back to the swap (which follows it until it confirms).
     if (res.send.kind === "approve") window.location.assign(`/wallet/swap?approval=${res.send.sendId}`);
+    // Phase I-7: a sale for naira goes back to its naira receipt.
+    else if (res.send.naira) window.location.assign(`/wallet/naira/op/${res.send.naira.opId}?done=1`);
     else window.location.assign(res.send.transferId ? `/wallet/tx/${res.send.transferId}?sent=1` : "/wallet/history");
   };
 
@@ -296,6 +301,7 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
       <ReviewList>
         <ReviewRow label="To">
           <span className="flex flex-col gap-2">
+            {s.naira?.role === "sell" && <span className="font-medium">Beryva&apos;s test treasury, for your naira sale</span>}
             {s.recipient && (
               <span className="flex items-center gap-2">
                 <Avatar src={null} name={s.recipient.name} size="md" />
@@ -379,7 +385,7 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
                 .catch(() => undefined)
                 .finally(() =>
                   window.location.assign(
-                    kind !== "transfer" ? "/wallet/swap" : s.chat?.chatId ? `/chat/${s.chat.chatId}` : s.chat?.groupId ? `/groups/${s.chat.groupId}` : "/wallet"
+                    kind !== "transfer" ? "/wallet/swap" : s.naira ? "/wallet/naira/trade" : s.chat?.chatId ? `/chat/${s.chat.chatId}` : s.chat?.groupId ? `/groups/${s.chat.groupId}` : "/wallet"
                   )
                 );
             }}

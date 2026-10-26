@@ -17,7 +17,8 @@
     "seed": "tsx scripts/seed.ts",
     "seed:reset": "tsx scripts/reset-and-seed.ts",
     "songs:import": "tsx scripts/import-songs.ts",
-    "songs:status": "tsx scripts/set-song-status.ts"
+    "songs:status": "tsx scripts/set-song-status.ts",
+    "naira:reconcile": "tsx scripts/naira-reconcile.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "3.9.0",
@@ -52,6 +53,7 @@
     "nanoid": "5.1.16",
     "next": "15.5.28",
     "next-cloudinary": "6.10.0",
+    "pdf-lib": "1.17.1",
     "qr": "0.7.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",

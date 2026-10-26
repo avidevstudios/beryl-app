@@ -67,6 +67,19 @@ export function describeNotification(n: AppNotification): { actorName: string; a
       if (event === "swap_sent") return { actorName: "Beryva", action: `Your swap of ${what} for about ${amountOut} ${symbolOut} is on its way.` };
       if (event === "swap_confirmed") return { actorName: "Beryva", action: `Your swap is confirmed: ${what} for ${amountOut} ${symbolOut}.` };
       if (event === "swap_failed") return { actorName: "Beryva", action: `Your swap of ${what} didn't go through. Open it to see why.` };
+      // Phase I-7: naira. `detail` is "event|₦amount|extra".
+      if (event?.startsWith("naira_")) {
+        const naira = amount;
+        if (event === "naira_deposit") return { actorName: "Beryva", action: `${naira} arrived in your naira account.` };
+        if (event === "naira_received_from") return { actorName, action: `sent you ${naira}. It's in your naira balance.` };
+        if (event === "naira_sent") return { actorName: "Beryva", action: `You sent ${naira}${symbol ? ` to ${symbol}` : ""}.` };
+        if (event === "naira_payout_done") return { actorName: "Beryva", action: `Your bank transfer of ${naira} went through.` };
+        if (event === "naira_payout_failed") return { actorName: "Beryva", action: `Your bank transfer of ${naira} didn't go through. The money is back in your naira balance.` };
+        if (event === "naira_buy_done") return { actorName: "Beryva", action: `You bought ${symbol} for ${naira}. It's in your Beryva wallet.` };
+        if (event === "naira_buy_failed") return { actorName: "Beryva", action: `Your buy for ${naira} didn't go through. The naira is back in your balance.` };
+        if (event === "naira_sell_done") return { actorName: "Beryva", action: `You sold ${symbol}. ${naira} is in your naira balance.` };
+        return { actorName: "Beryva", action: `Your sale of ${symbol || "crypto"} didn't go through. Open it to see why.` };
+      }
       if (event === "received_from") return { actorName, action: `sent you ${what}. It's in your Beryva wallet.` };
       if (event === "received") return { actorName: "Beryva", action: `You received ${what} in your Beryva wallet.` };
       if (event === "sent") return { actorName: "Beryva", action: `You sent ${what}. It's on its way.` };

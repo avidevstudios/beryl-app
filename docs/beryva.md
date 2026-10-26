@@ -1,6 +1,6 @@
-# Beryva (money area): phases I-3 to I-6
+# Beryva (money area): phases I-3 to I-7
 
-Test networks only: Ethereum Sepolia (ETH, test USDC), Solana devnet (SOL) and Bitcoin signet (BTC). I-3 brought wallet linking (no keys, no sending), I-4 the in-app wallet and the Beryva lock, I-5 sending, receiving, history and crypto in chat, I-6 prices, the portfolio and Beryva Swap (at the end of this file).
+Test networks only: Ethereum Sepolia (ETH, test USDC), Solana devnet (SOL) and Bitcoin signet (BTC). I-3 brought wallet linking (no keys, no sending), I-4 the in-app wallet and the Beryva lock, I-5 sending, receiving, history and crypto in chat, I-6 prices, the portfolio and Beryva Swap, I-7 naira accounts, KYC, transfers and buying and selling with naira (at the end of this file).
 
 ## What a person sees
 
@@ -215,3 +215,120 @@ No change. Prices, the indexer and the pool are read on the server, and the char
 ### New dependencies
 
 None in `package.json`. The Solidity workspace (`contracts/`) uses Foundry, OpenZeppelin Contracts v5.7.0 and forge-std v1.17.0 (installed, not committed), and Slither for static analysis (outside the repo), all approved by the owner on 2026-10-22.
+
+## Phase I-7: naira accounts, KYC, transfers and buying and selling with naira
+
+**No real money.** Naira runs on Monnify's sandbox and Beryva's own simulators. Real naira is a pause point (`docs/INTEGRATION_PLAN.md` section 13): it needs licensed partners (a CBN-licensed payments provider, an SEC-registered crypto partner), a legal review and the owner's written go-ahead. Monnify's base URL is fixed to `https://sandbox.monnify.com` in code, and a test fails if a live naira endpoint appears in the naira code.
+
+### Providers (owner decisions, 2026-10-23)
+
+| Area | Provider | Real sandbox or simulated | Later |
+|---|---|---|---|
+| Naira account numbers, deposits, bank list, account name lookup, payouts | **Monnify** | Real sandbox (`MONNIFY_*` keys). Without the keys, or with `NAIRA_ACCOUNTS_PROVIDER=simulated`, the Beryva simulated bank | Monnify live, after the pause point |
+| KYC (BVN, NIN, selfie, proof of address) | Beryva simulator | Simulated | Dojah |
+| Crypto to and from naira | Beryva simulator (CoinGecko's NGN price, 0.5% spread each way, 1% fee, ₦100 minimum fee) | Simulated | Busha, after company registration |
+| The on-chain part of buys and sells | Beryva's test-network treasury (Sepolia USDC, signet BTC) | Real test networks | Busha's own settlement |
+
+Each area sits behind one interface (`server/beryva/naira/providers/types.ts`: `AccountsProvider`, `KycProvider`, `CryptoDesk`), picked in `providers/index.ts`. A real provider plugs in by implementing its interface. Every naira screen says what each area runs on ("Bank: Monnify sandbox", "ID checks: Simulated", "Buy and sell: Simulated").
+
+### What a person sees
+
+- **Wallet home:** the naira balance next to the crypto portfolio, with a Sandbox or Simulated label. It opens **Naira** (`/wallet/naira`).
+- **Naira home:** the balance; your own account number (bank, number, name) with Copy and Share; your tier with what you can send at a time and what's left today; "Check for deposits"; "Simulate a deposit" (simulator only); the latest naira activity; statements.
+- **Verify** (`/wallet/naira/verify`): the three tiers with what each asks for and allows, then the next step.
+- **Send naira** (`/wallet/naira/send`): to a Beryva user by @username (instant, free) or to any Nigerian bank (bank list, the account's name looked up at the bank before the review, "In your name" or "Not in your name", the fee). Review, then the **naira key page** (`/wallet/keys/naira/[opId]`), where the Beryva lock confirms that exact transfer.
+- **Buy or sell** (`/wallet/naira/trade`): USDC or BTC (USDT shows as "coming later": there's no USDT on Beryva's test networks). A live quote while you type (rate, fee, what you pay, what you get), then a firm quote on the review with a 60-second timer, and "Get a new quote" once it runs out. A buy is confirmed on the naira key page; a sell continues on the send key page, where your Beryva wallet sends the coins to the treasury with the Beryva lock.
+- **Receipt** (`/wallet/naira/op/[opId]`): status (Done, In progress, Failed with the reason), who or which bank, amount, fee, total, the rate and the on-chain link for trades, the reference, and Share receipt. Moving ones update by themselves.
+- **History:** naira is in the one history with crypto (`/wallet/history`), with an NGN filter.
+- **Notifications** (`beryva_payment`, opening the naira receipt): deposit arrived, naira received from someone, sent, bank transfer done or failed, buy done or failed, sell done or failed.
+
+### KYC tiers (`lib/beryva/naira/config.ts`)
+
+| Tier | Needs | Balance cap | Per transfer | Out per 24 h | Buy and sell |
+|---|---|---|---|---|---|
+| 1 | Sign-in email (verified by its code) and a verified phone | ₦300,000 | ₦50,000 | ₦50,000 | No |
+| 2 | Tier 1, a BVN or NIN matching the legal name and date of birth, and a selfie | ₦5,000,000 | ₦500,000 | ₦1,000,000 | ₦500,000 an order, ₦1,000,000 a day |
+| 3 | Tier 2 and proof of address | none | ₦2,000,000 | ₦5,000,000 | ₦2,000,000 an order, ₦5,000,000 a day |
+
+Naira needs Tier 1; buying and selling needs Tier 2. You must be 18 or older. **Kept:** the last 4 digits, the provider's reference, the verified legal name, the address (Tier 3) and when each check passed. **Never kept:** the full BVN or NIN, the date of birth, the selfie, the address document. While KYC is simulated, the selfie and document are read in the browser and only their SHA-256 is sent. Simulator rules: any 11 digits pass, ending in 0000 doesn't match, ending in 9999 isn't found. Every pass and fail is in the audit log.
+
+The balance cap stops incoming Beryva transfers; a deposit from a bank is never refused (the bank has already sent it).
+
+### The naira ledger (`server/beryva/naira/ledger.ts`, `models/beryva/naira/NairaJournal.ts`)
+
+- **Double entry.** A journal is one document, written at once or not at all. Each line moves an amount in kobo as two balanced entries: a debit and a credit. Accounts: `asset:bank:<provider>` (cash at the accounts provider), `asset:crypto_desk:<provider>`, `liability:user:<userId>` (a person's balance), `liability:payouts_in_flight`, `liability:trades_in_flight`, `income:fees`.
+- **Append-only.** The model refuses updates and deletes; a mistake is fixed by a reversing journal.
+- **Balances come from the entries**, never a stored number. Amounts are whole kobo.
+- **Idempotency key on every posting** (unique): posting it again moves nothing.
+- **Never below zero, also under concurrency.** A posting that debits a person's balance claims that account's next sequence number (unique index) after checking the balance as of the sequence before; racing postings retry. Limits, velocity and the new-device check run inside the same loop, and what has gone out is read from the ledger itself, so of two confirms racing each other the second always sees the first.
+
+| Movement | Lines |
+|---|---|
+| Deposit | bank → person |
+| Beryva transfer | sender → recipient |
+| Bank payout | person → payouts in flight (amount), person → fees (fee); then in flight → bank (done) or in flight → person and fees → person (failed or sent back) |
+| Buy | person → trades in flight, person → fees; then in flight → crypto desk (delivered) or back to the person (failed) |
+| Sell (once the coins confirm) | crypto desk → person (amount after the fee), crypto desk → fees |
+
+### Webhooks (`server/beryva/naira/webhook.service.ts`)
+
+`POST /api/beryva/naira/webhooks/monnify` (or `/simulated` for the simulator; only the active provider's path answers). In order: the raw body is stored with whether its signature verified (Monnify: HMAC-SHA512 of the raw body under the secret key, header `monnify-signature`, compared in constant time); a bad signature answers 401 and is never processed; each event has a key unique per provider (the transaction reference, or the payout reference and event), so a repeat or replay lands on the same row and isn't processed again; the first delivery claims it and processes it. A deposit is asked of Monnify again (`GET /api/v2/transactions/{ref}`) and credited only when Monnify confirms the same amount and account. A payout event makes Beryva ask Monnify for the payout's status before settling. Processing that fails answers 500 so Monnify retries. Rate-limited per IP; bodies over 64 KB are refused.
+
+### Reconciliation (`server/beryva/naira/reconcile.service.ts`)
+
+`npm run naira:reconcile`, or `POST /api/beryva/naira/reconcile` with `Authorization: Bearer <NAIRA_ADMIN_SECRET>` (the route doesn't exist without the setting; admin protection moves to the A-1 admin console). The daily schedule (Vercel Cron or similar) is set at launch. Each run catches up with the provider (every account's deposits of the last 48 hours through the same idempotent path as the webhook, every processing payout's status, every moving trade on its network, the provider wallet's balance), then checks the ledger (all debits equal all credits, what Beryva holds equals what it owes plus fees, no balance below zero, money in flight equals the operations still processing) and stores the run (`NairaReconciliation`). It never edits a journal.
+
+### Transfers, payouts and the Beryva lock
+
+1. **Review** (`POST /api/beryva/naira/transfers` or `/payouts`, with an idempotency key from the screen). Access (an opened Beryva, an in-app wallet, an unlocked session), tier, a naira account, the amount (at least ₦100), the balance with the fee, the limits and fraud checks. A payout needs the account name from the bank first, and at Tier 1 only goes to accounts in your own name. The review stores an **intent hash** of exactly what moves (kind, amount, fee, recipient or bank account and name, the quote for a buy). It lasts 15 minutes.
+2. **Lock check** on the naira key page. The PIN's lock proof, the passkey's challenge or the passkey gate covers that intent hash, through the same lock routes as a crypto send (`approvableIntent` and `createApproval` in `send.service.ts` look up the naira operation when the id isn't a send). The server keeps a one-time approval for this session, good for 5 minutes.
+3. **Confirm** (`POST /api/beryva/naira/ops/[id]/confirm`): the approval is used up and the operation claimed in atomic updates (a double tap runs it once), then the ledger posting with the checks inside it. A stolen Beryl session without the lock can't move naira, and an approval for one operation can't confirm another.
+4. **Payouts** go to Monnify with the operation id as the reference (Monnify refuses a reference it has seen, so a retry can't pay twice; Beryva asks for the status instead). Success settles; failed or sent back puts the money and the fee back; no answer leaves it in flight for the webhook, the next status check (every 15 seconds while someone looks, and at reconciliation) or, if Monnify never heard of it after 10 minutes, a refund.
+
+**Fees:** Beryva transfers are free. Bank payouts: ₦10 up to ₦5,000, ₦25 up to ₦50,000, ₦50 above. Buy and sell: the simulated desk's 1% (at least ₦100).
+
+**Fraud checks:** per-tier limits per transfer, per 24 hours and per trade; at most 10 outgoing naira movements an hour and 30 a day; a session signed in less than 24 hours ago can't move ₦100,000 or more at once; the bank account's name is matched against your verified legal name (or profile name) and shown on the review. Every naira movement, approval, refusal and identity check is in the audit log (`WalletAuditLog`, actions `naira_*`, with the operation in `opId` and kobo in `amount`).
+
+### Buying and selling
+
+- **Buy:** the firm quote (60 seconds) is bound into the intent hash. After the lock check, the quote must still be valid and the treasury must hold the coins; the naira and fee move to "trades in flight", the treasury builds, signs and sends the coins to your Beryva wallet (the I-5 quote and signing code, one send at a time per network under a shared lock so nonces and coins never collide). The buyer gets the usual crypto "in" row (not announced twice). Confirmed on chain: done. Refused or reverted: naira and fee back.
+- **Sell:** the review makes the sell order and a crypto send from your Beryva wallet to the treasury, which expires with the quote (it can't be submitted after). You confirm it on the send key page with the Beryva lock. Once the network confirms it, the naira is credited at the quoted rate. A failed send credits nothing.
+- The send tracker settles the naira operation when the on-chain leg confirms or fails; history, the receipt and reconciliation catch anything it missed.
+
+### Statements
+
+`GET /api/beryva/naira/statement?from=YYYY-MM-DD&to=YYYY-MM-DD&format=csv|pdf` (unlocked owner only, up to 366 days, Lagos time). Opening and closing balance, money in and out, every entry on the balance with a running balance (fees on their own line), then the crypto transfers of the same days. CSV cells that a spreadsheet would run as formulas are escaped. The PDF (pdf-lib, standard fonts) writes "NGN" instead of "₦" and drops characters the fonts can't draw. Both say "No real money".
+
+### Routes (all behind `BERYVA_ENABLED`, sign-in, the unlocked Wallet area and per-user rate limits, `NAIRA_RATE_LIMITS`)
+
+`GET /api/beryva/naira`, `POST /api/beryva/naira/account`, `POST /api/beryva/naira/deposits/check`, `POST /api/beryva/naira/simulate/deposit`, `GET /api/beryva/naira/kyc`, `POST /api/beryva/naira/kyc/identity`, `POST /api/beryva/naira/kyc/address`, `GET /api/beryva/naira/banks`, `GET /api/beryva/naira/banks/resolve`, `GET /api/beryva/naira/recipient`, `POST /api/beryva/naira/transfers`, `POST /api/beryva/naira/payouts`, `GET|DELETE /api/beryva/naira/ops/[opId]`, `POST /api/beryva/naira/ops/[opId]/confirm`, `GET /api/beryva/naira/quote`, `POST /api/beryva/naira/trades`, `GET /api/beryva/naira/statement`. Without a session: `POST /api/beryva/naira/webhooks/[provider]` (signature) and `POST /api/beryva/naira/reconcile` (admin secret). `GET /api/beryva/history` takes `asset=NGN`.
+
+### Data
+
+- **New models** (`models/beryva/naira/`): `NairaJournal`, `NairaOperation`, `NairaKyc`, `NairaAccount`, `NairaWebhookEvent`, `NairaReconciliation`, `BeryvaLock`.
+- **Changed:** `BeryvaSend.naira` (the on-chain leg of a trade); `BeryvaApproval` also holds naira approvals (the operation id in `sendId`); `WalletAuditLog` actions `naira_*` and `opId`; notification events `naira_*` with entity type `naira_op`; history items of kind `naira`.
+
+### Env vars added in I-7 (all server-only)
+
+| Name | What it is | What to do |
+|---|---|---|
+| `MONNIFY_API_KEY`, `MONNIFY_SECRET_KEY`, `MONNIFY_CONTRACT_CODE` | Monnify sandbox keys. Secrets. The secret key also verifies webhooks. | Already in `.env.local`. |
+| `MONNIFY_WALLET_ACCOUNT_NUMBER` | The sandbox wallet's account number, the source of payouts. | Copy it from the Monnify sandbox dashboard. Payouts stay hidden until it's set. |
+| `MONNIFY_BANK_CODE` | Partner bank of new account numbers. | Optional (default 035, Wema Bank). |
+| `NAIRA_ACCOUNTS_PROVIDER` | `simulated` forces the simulated bank. | Optional. |
+| `NAIRA_SIMULATOR_SECRET` | Signs the simulator's webhooks. | Required in production only if the simulator is used. |
+| `NAIRA_ADMIN_SECRET` | Protects the reconciliation route. | Set 32+ random characters for the scheduler. |
+| `BERYVA_TREASURY_MNEMONIC` | 12 words of Beryva's test-network treasury. A secret. Test networks only. | Generated into `.env.local`. Fund its addresses (below). |
+
+**Treasury addresses** (from `BERYVA_TREASURY_MNEMONIC`): Sepolia `0xd64f92685967567e29bfFBed4b3D8a80d1cf5769` (needs test USDC to sell to buyers, and Sepolia ETH for gas), Bitcoin signet `tb1q6u2zjsv8rdgtu9suvrgqmgds5kklllpqfjkn2u` (change `tb1qu97hfs7r4rj5dq47fajd35lv4elrqq8v6g7htj`). Unlike people's Beryva wallets, the treasury is custodial by design (Beryva's own float); it's never used on a real network.
+
+### Monnify sandbox setup
+
+1. Webhooks: in the Monnify sandbox dashboard, set the transaction completion and disbursement webhook URLs to `<public site>/api/beryva/naira/webhooks/monnify` (in development, the `npm run dev:phone` tunnel's https address). Without a public URL, "Check for deposits" and reconciliation still credit deposits.
+2. A test deposit: send money to your naira account number with Monnify's sandbox bank simulator.
+3. Payouts: set `MONNIFY_WALLET_ACCOUNT_NUMBER`. If Monnify asks for an OTP on each transfer, turn off two-factor authorisation for transfers in the sandbox settings (Beryva can't answer an OTP).
+
+### CSP and dependencies
+
+- **CSP:** no change. Monnify, prices and the networks are only called by the server; the naira key page is a key page and gets the stricter policy.
+- **New dependency:** `pdf-lib` 1.17.1 (MIT, no native code) for PDF statements, approved by the owner on 2026-10-23.
