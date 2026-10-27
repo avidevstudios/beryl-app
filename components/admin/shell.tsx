@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BadgeCheck, CheckCheck, FileWarning, Gauge, History, LogOut, Music, Power, Scale, Users, Wallet } from "lucide-react";
+import { BadgeCheck, CheckCheck, FileWarning, Gauge, History, LogOut, Music, Power, Scale, Users, Wallet, AtSign } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { AdminDoor, type DoorState } from "@/components/admin/door";
@@ -29,6 +29,7 @@ const NAV: { href: string; label: string; icon: typeof Gauge; permission: AdminP
   { href: "/admin/disputes", label: "Disputes", icon: Scale, permission: "disputes.view" },
   { href: "/admin/switches", label: "Kill switches", icon: Power, permission: "switches.pause" },
   { href: "/admin/songs", label: "Songs", icon: Music, permission: "songs.manage" },
+  { href: "/admin/names", label: "Names", icon: AtSign, permission: "users.view" },
   { href: "/admin/audit", label: "Audit log", icon: History, permission: "audit.view" },
 ];
 

@@ -131,9 +131,11 @@ export interface SwapDetailsView {
 
 export interface SendView {
   sendId: string;
-  /** Phase I-6: "transfer", or a Beryva Swap step. */
-  kind: "transfer" | "swap" | "approve";
+  /** Phase I-6: "transfer", or a Beryva Swap step. Phase W-1: or a Beryl Names action ("name"). */
+  kind: "transfer" | "swap" | "approve" | "name";
   swap: SwapDetailsView | null;
+  /** Phase W-1: the Beryl Names action of a "name" step. */
+  names?: NameStepView | null;
   /** Phase I-6: the exact call a linked wallet sends for a swap step. */
   call: { to: string; data: string; value: string } | null;
   status: "draft" | "broadcasting" | "pending" | "confirmed" | "failed" | "cancelled";
@@ -147,6 +149,8 @@ export interface SendView {
   from: string;
   to: string;
   recipient: PersonView | null;
+  /** Phase W-1: the name.beryl it was sent to, with ".beryl". */
+  recipientName?: string | null;
   amount: string;
   amountFormatted: string;
   fee: { estimated: string; max: string; estimatedFormatted: string; maxFormatted: string; symbol: string; speed: "slow" | "normal" | "fast" | null; rate: number | null };
@@ -282,4 +286,14 @@ export interface SwapQuoteView {
   limits: { perSwap: string; daily: string; leftToday: string };
   pool: { reserveInFormatted: string; reserveOutFormatted: string };
   quotedAt: string;
+}
+
+/** Phase W-1: a Beryl Names action on the key page and in its result. */
+export interface NameStepView {
+  action: "register" | "transfer_name" | "update_records" | "set_primary" | "clear_primary" | "release";
+  name: string;
+  owner: string;
+  newOwner?: string | null;
+  records?: { evm: string | null; sol: string | null; btc: string | null; avatar: string | null } | null;
+  withPrimary?: boolean;
 }

@@ -134,7 +134,7 @@ describe("Sign-In with Ethereum link", () => {
     expect(getCapturedRealtimeEvents().some((e) => e.channel === `user:${me}` && e.event === "notification:new")).toBe(true);
 
     const user = await User.findById(me).lean();
-    const email = getLastCapturedEmail(user!.email)!;
+    const email = getLastCapturedEmail(user!.email!)!;
     expect(email.subject).toBe("A wallet was linked to your Beryl account");
     expect(email.text).toContain(account.address);
     expect(email.text).toContain("If this wasn't you");
@@ -345,7 +345,7 @@ describe("unlinking", () => {
     const notes = await listNotifications(me);
     expect(notes.items[0]!.type).toBe("beryva_wallet_unlinked");
     const user = await User.findById(me).lean();
-    expect(getLastCapturedEmail(user!.email)!.subject).toBe("A wallet was unlinked from your Beryl account");
+    expect(getLastCapturedEmail(user!.email!)!.subject).toBe("A wallet was unlinked from your Beryl account");
 
     // The address can be linked again afterwards, by anyone who owns it.
     expect(await LinkedWallet.exists({ address: first.wallet.address.toLowerCase() })).toBeNull();

@@ -155,4 +155,54 @@ export async function getPendingSignupEmail(): Promise<string | null> {
 export async function clearPendingSignupCookie(): Promise<void> {
   const store = await cookies();
   store.delete(PENDING_SIGNUP_COOKIE);
+  store.delete(PENDING_WALLET_COOKIE);
+}
+
+const PENDING_WALLET_COOKIE = "beryl_pending_wallet";
+
+export interface PendingWalletPayload {
+  chain: "ethereum" | "solana";
+  address: string;
+  kind: "eoa" | "contract";
+}
+
+/**
+ * Phase W-1: like the pending-signup token, but for a wallet that just
+ * proved itself (a signed Sign-In with Ethereum or Solana message) and
+ * isn't tied to any account yet. 15 minutes, one purpose: letting
+ * complete-profile make a new account for that wallet. Never a session.
+ */
+export async function createPendingWalletToken(p: PendingWalletPayload): Promise<string> {
+  return new SignJWT({ ...p, purpose: "pending_wallet_signup" })
+    .setProtectedHeader({ alg })
+    .setIssuedAt()
+    .setExpirationTime("15m")
+    .sign(getSecret());
+}
+
+export async function verifyPendingWalletToken(token: string): Promise<PendingWalletPayload | null> {
+  try {
+    const { payload } = await jwtVerify(token, getSecret());
+    if (payload.purpose !== "pending_wallet_signup" || (payload.chain !== "ethereum" && payload.chain !== "solana") || typeof payload.address !== "string") return null;
+    return { chain: payload.chain, address: payload.address, kind: payload.kind === "contract" ? "contract" : "eoa" };
+  } catch {
+    return null;
+  }
+}
+
+export async function setPendingWalletCookie(token: string): Promise<void> {
+  const store = await cookies();
+  store.set(PENDING_WALLET_COOKIE, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 15,
+  });
+}
+
+export async function getPendingWallet(): Promise<PendingWalletPayload | null> {
+  const store = await cookies();
+  const token = store.get(PENDING_WALLET_COOKIE)?.value;
+  return token ? verifyPendingWalletToken(token) : null;
 }

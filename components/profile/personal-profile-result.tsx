@@ -1,5 +1,6 @@
 "use client";
 
+import { VerifiedNameBadge } from "@/components/profile/verified-name-badge";
 import Link from "next/link";
 import { Avatar } from "@/components/ui/avatar";
 import { Spinner } from "@/components/ui/spinner";
@@ -29,6 +30,7 @@ export function PersonalProfileResult({ profile }: PersonalProfileResultProps) {
         <div className="min-w-0">
           <p className="truncate font-medium text-text">{profile.name}</p>
           <p className="truncate text-sm text-text-muted">@{profile.username}</p>
+          {data?.profile?.verifiedName && <VerifiedNameBadge name={data.profile.verifiedName} />}
         </div>
       </Link>
       {isLoading ? (

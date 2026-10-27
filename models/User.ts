@@ -2,7 +2,8 @@ import { Schema, model, models, Types, type Document, type Model } from "mongoos
 
 export interface IUser extends Document {
   _id: Types.ObjectId;
-  email: string;
+  /** Phase W-1: missing for accounts made with a wallet, until they add one (Settings). */
+  email?: string;
   passwordHash?: string;
   phoneNumber?: string;
   phoneVerified: boolean;
@@ -30,7 +31,9 @@ export interface IUser extends Document {
 
 const userSchema = new Schema<IUser>(
   {
-    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    // Phase W-1: optional (wallet-only accounts). Sparse, so accounts without one don't collide. An existing
+    // non-sparse email_1 index must be rebuilt once: npm run db:migrate-w1.
+    email: { type: String, unique: true, sparse: true, lowercase: true, trim: true },
     // Never returned by default queries — see docs/database.md "Protecting phone numbers".
     passwordHash: { type: String, select: false },
     phoneNumber: { type: String, unique: true, sparse: true, select: false },

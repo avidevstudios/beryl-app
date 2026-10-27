@@ -9,6 +9,7 @@ import type { SendFailure, SendReason } from "@/server/beryva/send/send.service"
 import { MAX_LINKED_WALLETS, PIN_LIMITS } from "@/lib/beryva/limits";
 import { requireUnlockedIfWallet, type KeyActor, type LockFailure, type LockReason } from "@/server/beryva/lock/lock.service";
 import type { NairaFailure, NairaReason } from "@/server/beryva/naira/common";
+import type { NameActionFailure, NameActionReason } from "@/server/beryva/names/actions.service";
 
 /**
  * Phase I-3: shared by every /api/beryva route. Beryva switched off
@@ -209,4 +210,31 @@ const NAIRA_STATUS: Record<Exclude<NairaReason, "rate_limited">, number> = {
 export function nairaFailure(failure: NairaFailure): Response {
   if (failure.reason === "rate_limited") return Errors.rateLimited(failure.resetAt ?? new Date());
   return jsonError(NAIRA_STATUS[failure.reason], failure.message, failure.reason);
+}
+
+// Phase W-1: Beryl Names.
+const NAME_STATUS: Record<NameActionReason, number> = {
+  rate_limited: 429,
+  bad_input: 400,
+  not_opened: 403,
+  no_wallet: 404,
+  locked: 423,
+  paused: 503,
+  frozen: 403,
+  not_your_wallet: 403,
+  invalid_name: 400,
+  reserved: 409,
+  taken: 409,
+  not_found: 404,
+  not_owner: 403,
+  no_primary: 409,
+  bad_record: 400,
+  bad_new_owner: 400,
+  needs_sol: 402,
+  unavailable: 503,
+};
+
+export function nameFailure(failure: NameActionFailure): Response {
+  if (failure.reason === "rate_limited") return Errors.rateLimited(failure.resetAt ?? new Date());
+  return NextResponse.json({ error: { message: failure.message, code: failure.reason, ...(failure.faucetUrl ? { faucetUrl: failure.faucetUrl } : {}) } }, { status: NAME_STATUS[failure.reason] });
 }

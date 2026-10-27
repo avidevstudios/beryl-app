@@ -44,6 +44,7 @@ export function SendReview({ send, onBack, walletConnectProjectId }: { send: Sen
         <ReviewRow label="To">
           <span className="flex flex-col gap-2">
             {send.recipient && <PersonLine person={send.recipient} />}
+            {send.recipientName && <span className="font-medium">{send.recipientName}</span>}
             <CopyableCode value={send.to} label="Address" />
           </span>
         </ReviewRow>

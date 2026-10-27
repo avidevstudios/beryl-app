@@ -90,7 +90,16 @@ export function AdminUserPage({ userId }: { userId: string }) {
             />
             <Section title="Profile">
               <Card className="grid gap-3 text-sm sm:grid-cols-2">
-                <Row label="Email">{u.profile.email}</Row>
+                <Row label="Email">{u.profile.email ?? "None (signs in with a wallet)"}</Row>
+                <Row label="Sign-in wallets">
+                  {u.profile.signInWallets.length === 0
+                    ? "None"
+                    : u.profile.signInWallets.map((w) => (
+                        <span key={w.address} className="block break-all font-mono text-xs">
+                          {w.chain === "ethereum" ? "ETH" : "SOL"} {w.address}
+                        </span>
+                      ))}
+                </Row>
                 <Row label="Phone">{u.profile.phone ? `${u.profile.phone}${u.profile.phoneVerified ? " (verified)" : " (not verified)"}` : "None"}</Row>
                 <Row label="Status">
                   {u.profile.restriction ? (

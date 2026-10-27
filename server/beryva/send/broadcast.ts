@@ -10,11 +10,17 @@ import { sendChains } from "@/server/beryva/send/chains";
 import type { BeryvaRequestContext } from "@/server/beryva/request-context";
 
 /** Phase I-6: what a swap step is, for the audit log ("swap 0.01 ETH for at least 25.1 USDC"). */
-export function swapAuditText(send: Pick<IBeryvaSend, "kind" | "swap" | "amount">): string | null {
+export function swapAuditText(send: Pick<IBeryvaSend, "kind" | "swap" | "amount"> & Partial<Pick<IBeryvaSend, "names">>): string | null {
   const fmt = (asset: "ETH" | "USDC", amount: string) => `${formatAmount(BigInt(amount), walletAsset(asset)!.decimals, 9)} ${asset}`;
   if (send.kind === "approve") return `allow Beryva Swap to use ${fmt("USDC", send.amount)}`;
   if (send.kind === "swap" && send.swap) return `swap ${fmt(send.swap.from, send.swap.amountIn)} for at least ${fmt(send.swap.to, send.swap.minOut)}`;
   return null;
+}
+
+/** Phase W-1: what a Beryl Names step is, for the audit log ("names register ada.beryl"). */
+export function nameAuditText(send: Partial<Pick<IBeryvaSend, "kind" | "names">>): string | null {
+  if (send.kind !== "name" || !send.names) return null;
+  return `names ${send.names.action} ${send.names.name}.beryl${send.names.newOwner ? ` to ${send.names.newOwner}` : ""}`;
 }
 
 /**
@@ -25,13 +31,14 @@ export async function auditSend(p: {
   userId: Types.ObjectId | string;
   action: WalletAuditAction;
   context: BeryvaRequestContext;
-  send: Pick<IBeryvaSend, "_id" | "asset" | "amount" | "toAddress" | "fromAddress"> & Partial<Pick<IBeryvaSend, "kind" | "swap">> & { hash?: string | null };
+  send: Pick<IBeryvaSend, "_id" | "asset" | "amount" | "toAddress" | "fromAddress"> & Partial<Pick<IBeryvaSend, "kind" | "swap" | "names">> & { hash?: string | null };
   detail?: string;
 }): Promise<void> {
   await connectToDatabase();
   const swapText = swapAuditText({ kind: p.send.kind, swap: p.send.swap, amount: p.send.amount });
   const action = swapText && p.action.startsWith("send_") ? (p.action.replace("send_", "swap_") as WalletAuditAction) : p.action;
-  const detail = swapText ? [swapText, p.detail].filter(Boolean).join("; ") : p.detail;
+  const kindText = swapText ?? nameAuditText(p.send);
+  const detail = kindText ? [kindText, p.detail].filter(Boolean).join("; ") : p.detail;
   await WalletAuditLog.create({
     userId: oid(typeof p.userId === "string" ? p.userId : p.userId.toString()),
     action,

@@ -63,7 +63,7 @@ export async function makeAdmin(role: AdminRole): Promise<TestAdmin> {
   const user = await person(role.slice(0, 4));
   const userId = user._id.toString();
   const sessionId = await sessionFor(userId);
-  const granted = await grantAdmin(user.email, role);
+  const granted = await grantAdmin(user.email!, role);
   if (!granted.ok || !granted.setupCode) throw new Error("grant failed");
   const who = { userId, sessionId, info: { ip: "198.51.100.7", device: "Firefox on Linux" } };
   const started = await startTotpEnrol(who, { setupCode: granted.setupCode });

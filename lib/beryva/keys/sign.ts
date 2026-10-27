@@ -9,6 +9,7 @@ import { fromB64, fromHex, toHex, wipe } from "@/lib/beryva/keys/bytes";
 import { describeEvm, evmIntentHash, serializeSignedEvm } from "@/lib/beryva/tx/evm";
 import { describeSol, decodeSolMessage, solIntentHash, solWireTransaction } from "@/lib/beryva/tx/sol";
 import { describeBtc } from "@/lib/beryva/tx/btc";
+import { checkNameMessage, type NameIntent } from "@/lib/beryva/names/tx";
 import type { WalletAssetKey } from "@/lib/beryva/networks";
 import { bytesToHex, type Hex } from "viem";
 import { publicKeyToAddress } from "viem/accounts";
@@ -31,7 +32,7 @@ export interface SignRequest {
    * (the router) and `amount` the allowance; for a swap `to` is the router,
    * `amount` the input and `minOut` the least it may pay out.
    */
-  expect: { to: string; amount: string; kind?: "transfer" | "approve" | "swap"; minOut?: string };
+  expect: { to: string; amount: string; kind?: "transfer" | "approve" | "swap" | "name"; minOut?: string; name?: NameIntent };
 }
 
 export interface SignResult {
@@ -76,6 +77,7 @@ export function signSend(entropy: Uint8Array, req: SignRequest): SignResult {
   const seed = seedFromEntropy(entropy);
   try {
     if (req.asset === "ETH" || req.asset === "USDC") return signEvm(seed, req);
+    if (req.expect.kind === "name") throw new SignRefusedError("A name action is signed with signName.");
     if (req.asset === "SOL") return signSol(seed, req);
     return signBtc(seed, req);
   } finally {
@@ -122,6 +124,31 @@ function signSol(seed: Uint8Array, req: SignRequest): SignResult {
     refuseUnless(own === d.from, "This transaction isn't from your wallet. Nothing was signed.");
     const signature = ed25519.sign(message, priv);
     return { signed: solWireTransaction(message, signature) };
+  } finally {
+    wipe(priv);
+  }
+}
+
+/**
+ * Phase W-1: a Beryl Names action (claim, records, primary, transfer,
+ * release) from the in-app Solana wallet. The worker reads the message
+ * back and checks it is exactly the reviewed action, for that name, from
+ * this wallet, before it signs.
+ */
+export async function signName(entropy: Uint8Array, req: SignRequest): Promise<SignResult> {
+  const intent = req.expect.name;
+  refuseUnless(req.asset === "SOL" && req.expect.kind === "name" && Boolean(intent));
+  const message = decodeSolMessage(req.payload);
+  const seed = seedFromEntropy(entropy);
+  const priv = slip10Ed25519(seed, DERIVATION_PATHS.sol);
+  wipe(seed);
+  try {
+    const own = getAddressDecoder().decode(ed25519.getPublicKey(priv));
+    refuseUnless(own === intent!.owner, "This name isn't held by your wallet. Nothing was signed.");
+    const check = await checkNameMessage(message, intent!);
+    if (!check.ok) throw new SignRefusedError(check.message);
+    refuseUnless(solIntentHash(message) === req.intentHash, "This transaction changed after your lock check. Nothing was signed.");
+    return { signed: solWireTransaction(message, ed25519.sign(message, priv)) };
   } finally {
     wipe(priv);
   }

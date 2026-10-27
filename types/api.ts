@@ -39,6 +39,8 @@ export interface PersonalProfileSummary {
   bio: string | null;
   isOnline: boolean | null;
   lastSeenAt: string | null;
+  /** Phase W-1: their name.beryl, verified on the server. */
+  verifiedName?: string | null;
   relationship: {
     isSelf: boolean;
     isFollowing: boolean;
@@ -59,6 +61,8 @@ export interface ChannelProfileSummary {
   followerCount: number;
   followingCount: number;
   videoCount: number;
+  /** Phase W-1: their name.beryl, verified on the server. */
+  verifiedName?: string | null;
   relationship?: {
     isSelf: boolean;
     isFollowing: boolean;

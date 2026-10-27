@@ -11,6 +11,7 @@ import {
   resolveCanMessage,
 } from "@/server/services/relationship.service";
 import type { UpdatePersonalProfileInput, UpdateChannelProfileInput } from "@/validators/profile";
+import { profileVerifiedName } from "@/server/beryva/names/badge";
 
 export interface PersonalProfileView {
   userId: string;
@@ -20,6 +21,8 @@ export interface PersonalProfileView {
   bio: string | null;
   isOnline: boolean | null; // null = hidden by privacy, not "unknown"
   lastSeenAt: string | null;
+  /** Phase W-1: their name.beryl, when it resolves on Solana devnet to one of their own wallets. */
+  verifiedName: string | null;
   relationship: {
     isSelf: boolean;
     isFollowing: boolean;
@@ -77,6 +80,7 @@ export async function getPersonalProfileView(
       bio: user.bio ?? null,
       isOnline: presence.isOnline,
       lastSeenAt: presence.lastSeenAt,
+      verifiedName: await profileVerifiedName(user._id),
       relationship: {
         isSelf: relationship.isSelf,
         isFollowing: relationship.isFollowingTarget,
@@ -121,6 +125,8 @@ export interface ChannelProfileView {
   followerCount: number;
   followingCount: number;
   videoCount: number;
+  /** Phase W-1: their name.beryl, when it resolves on Solana devnet to one of their own wallets. */
+  verifiedName: string | null;
   relationship: {
     isSelf: boolean;
     isFollowing: boolean;
@@ -157,9 +163,10 @@ export async function getChannelProfileView(
   const permission = await canViewProfile(viewerId, channel.userId);
   if (!permission.allowed) return { ok: false, reason: "blocked" };
 
-  const [relationship, messagePermission] = await Promise.all([
+  const [relationship, messagePermission, verifiedName] = await Promise.all([
     getRelationshipState(viewerId, channel.userId),
     canMessage(viewerId, channel.userId),
+    profileVerifiedName(channel.userId),
   ]);
 
   return {
@@ -174,6 +181,7 @@ export async function getChannelProfileView(
       followerCount: channel.followerCount,
       followingCount: channel.followingCount,
       videoCount: channel.videoCount,
+      verifiedName,
       relationship: {
         isSelf: relationship.isSelf,
         isFollowing: relationship.isFollowingTarget,

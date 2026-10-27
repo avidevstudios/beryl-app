@@ -162,6 +162,8 @@ export const sendDraftSchema = z
       z.object({ kind: z.literal("address"), value: z.string().trim().min(1).max(120) }).strict(),
       z.object({ kind: z.literal("username"), value: z.string().trim().regex(/^@?[A-Za-z0-9._]{3,24}$/, "Enter a valid @username.") }).strict(),
       z.object({ kind: z.literal("user"), userId: objectId }).strict(),
+      // Phase W-1: a Beryl name (name.beryl), resolved on Solana devnet.
+      z.object({ kind: z.literal("name"), value: z.string().trim().regex(/^[A-Za-z0-9-]{3,32}\.beryl$/i, "Enter a name like avidevstudios.beryl.") }).strict(),
     ]),
     amount: z.union([z.literal("max"), z.string().trim().regex(/^\d{1,30}(\.\d{1,18})?$/, "Enter an amount like 1.5.")]),
     btcSpeed: z.enum(["slow", "normal", "fast"]).optional(),
@@ -224,3 +226,18 @@ export const swapDraftSchema = z
   })
   .strict();
 export const swapApprovalSchema = z.object({ idempotencyKey, amount: swapAmount, linkedWalletId: objectId.optional() }).strict();
+
+// Phase W-1: Beryl Names (name.beryl) actions.
+const nameRecord = z.string().trim().max(200).optional();
+export const nameActionSchema = z
+  .object({
+    action: z.enum(["register", "transfer_name", "update_records", "set_primary", "clear_primary", "release"]),
+    name: z.string().trim().max(40),
+    wallet: z.string().trim().min(1).max(64),
+    newOwner: z.string().trim().max(64).optional(),
+    records: z.object({ evm: nameRecord, sol: nameRecord, btc: nameRecord, avatar: nameRecord }).strict().optional(),
+    idempotencyKey: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/).optional(),
+  })
+  .strict();
+
+export const nameRefreshSchema = z.object({ name: z.string().trim().max(40) }).strict();

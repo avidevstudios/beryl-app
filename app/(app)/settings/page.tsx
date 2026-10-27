@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Bell, ChevronRight, Lock, MonitorSmartphone, Palette, UserCircle, UserX } from "lucide-react";
+import { Bell, ChevronRight, KeyRound, Lock, MonitorSmartphone, Palette, UserCircle, UserX } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Settings",
@@ -11,6 +11,7 @@ const SECTIONS = [
   { href: "/settings/profile", icon: UserCircle, title: "Profile", description: "Name, bio and photos" },
   { href: "/settings/privacy", icon: Lock, title: "Privacy", description: "Who can message you, see you online, see your status, find you" },
   { href: "/settings/blocked", icon: UserX, title: "Blocked users", description: "People you've blocked" },
+  { href: "/settings/sign-in", icon: KeyRound, title: "Sign-in", description: "Your email and sign-in wallets" },
   { href: "/settings/devices", icon: MonitorSmartphone, title: "Devices", description: "Where you're signed in" },
   { href: "/settings/notifications", icon: Bell, title: "Notifications", description: "What you're notified about" },
   { href: "/settings/appearance", icon: Palette, title: "Appearance", description: "Theme, glass and grain" },

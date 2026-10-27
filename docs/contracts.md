@@ -154,3 +154,86 @@ This is a **pause point**. Before any real network:
 6. The app side: the key worker's swap checks (`lib/beryva/keys/sign.ts`), exact-amount approvals, deadlines, the relay that only accepts the approved transaction, and linked wallets sending exactly the reviewed call.
 7. Formal or symbolic checks of the k invariant (for example Halmos or Certora), on top of the fuzz and invariant tests here.
 8. Deployment: the deployer becomes irrelevant after deployment (no admin), but mainnet deployment needs a reviewed script, verified sources, and published addresses.
+
+---
+
+# Solana: Beryl Names (phase W-1)
+
+Beryl Names gives people usernames like `avidevstudios.beryl` as accounts on **Solana devnet only**. It is a Rust program written with Anchor. Mainnet is a pause point, like Beryva Swap.
+
+## Where things are
+
+| Path | What |
+|---|---|
+| `solana/programs/beryl-names/src/lib.rs` | The program: `initialize`, `set_authority`, `register`, `transfer_name`, `update_records`, `set_primary`, `clear_primary`, `release`, and their account checks and events. |
+| `solana/programs/beryl-names/src/name_rules.rs` | The name rules and the reserved list. `lib/beryva/names/rules.ts` and `config.ts` are the same rules in the app; a test compares the two lists. |
+| `solana/programs/beryl-names/src/state.rs` | The accounts: `Config` (`["config"]`), `NameRecord` (`["name", name]`) and `PrimaryName` (`["primary", wallet]`). |
+| `solana/programs/beryl-names/tests/` | LiteSVM tests of every instruction and failure path, and proptest fuzzing of the name rules. |
+| `solana/idl/beryl_names.json` | The IDL `anchor build` writes. `tests/beryva/names.test.ts` checks the app's hand-written client (`lib/beryva/names/program.ts`) against it: discriminators, account order and roles. |
+| `solana/scripts/` | `test.sh` (rustfmt, build, clippy, tests), `build.sh`, `fmt.sh`, `names-deploy.sh`, and `wsl-env.sh` (the shared setup). |
+| `lib/beryva/names/config.ts` | **The program ID (one place)**, the reserved list, cache time and the faucet link. |
+| `scripts/names-devnet.ts` | `npm run names:devnet -- init` (sets the reserved-names authority) and `-- demo` (the live run below). |
+
+## Tooling (owner decisions, 2026-10-27)
+
+- WSL Ubuntu 24.04. Rust **1.99.1** pinned in `solana/rust-toolchain.toml`, Agave (Solana CLI) **4.3.2**, Anchor **1.2.1** through avm (pinned in `solana/Anchor.toml`).
+- Tests: **LiteSVM 0.10** in Rust (`cargo test`), **proptest** for the name rules, then `cargo clippy -D warnings` and `cargo fmt --check`.
+- Built as **SBPF v2** (`SBPF_ARCH` in `solana/scripts/wsl-env.sh`), not Anchor 1.2.1's default v3. LiteSVM 0.10 can't load v3 programs yet, and the tests must run the same binary that is deployed. v2 is active on devnet (SIMD-0173 and SIMD-0174). Move to v3 when LiteSVM can load it.
+- Verifiable build: `anchor build --verifiable` (Docker), then `solana-verify` to submit it to the public registry.
+
+How to run the Rust checks yourself, from the repo in PowerShell:
+
+```
+wsl -d Ubuntu-24.04 -- bash solana/scripts/test.sh
+```
+
+Inside Ubuntu: `bash solana/scripts/test.sh`. Build output lives on Ubuntu's own disk (`~/.cache/beryl-solana-target`), because building on `/mnt/c` is many times slower.
+
+## What the program does
+
+- **register(name)**: makes the account at `["name", name]` for the signer. The name must be 3 to 32 characters of `a-z`, `0-9` and `-`, with no hyphen at either end. The program never normalises: the app sends the lowercase form. Reserved names (`admin`, `beryl`, `beryva`, `support` and the rest in `name_rules.rs`) can only be registered by the authority in `Config`. A name exists at most once, because its address comes from the name.
+- **transfer_name(new_owner)**: the owner only. Records are cleared, so a name never keeps pointing at its old owner's addresses. The new owner can't be the old one or the default key.
+- **update_records(records)**: the owner only. An Ethereum address (20 bytes), a Solana address, a Bitcoin signet or testnet address (26 to 90 characters: `tb1…` bech32, or base58 starting `m`, `n` or `2`; the app checks the checksum first) and an avatar link (`https://` or `ipfs://`, up to 200 characters).
+- **set_primary / clear_primary**: one primary name per wallet, at `["primary", wallet]`, for reverse lookup. It must point at a name that wallet owns. A primary left behind after a transfer is ignored by the app and can be closed or replaced.
+- **release**: the owner closes the name (and, if given, their primary pointing at it). The rent goes back to them, and anyone can claim the name again.
+- **initialize / set_authority**: only the program's **upgrade authority** can create the config, once. That makes the reserved-names authority whoever holds the upgrade key at setup, not whoever calls first.
+
+Every change emits an event (`NameRegistered`, `NameTransferred`, `RecordsUpdated`, `PrimarySet`, `PrimaryCleared`, `NameReleased`, `AuthoritySet`).
+
+## Security assumptions
+
+- Every instruction that changes a name checks its owner (`has_one = owner`) and its signer.
+- Every account is checked against its seeds and its stored bump. There are no unchecked accounts.
+- Space is fixed by the maximum lengths, so no maths on user input can overflow; timestamps come from the `Clock` sysvar.
+- **Upgrade authority**: the throwaway devnet deployer (`BERYL_NAMES_DEPLOYER_KEYPAIR` in `.env.local`, never committed; owner decision). Whoever holds it can replace the program, so it can change any name. That is acceptable on devnet only. Before any mainnet use the upgrade authority moves to a multisig or the program becomes immutable, as part of the independent review.
+- Beryl's server never holds a key that can change a name. People sign every change in their own wallet: the Beryva wallet (with the Beryva lock, and the key worker checks the exact action first) or a Solana wallet such as Phantom.
+
+## Test results (2026-10-27)
+
+`solana/scripts/test.sh`: rustfmt clean, build clean, clippy with `-D warnings` clean, **24 tests passed**: 4 unit tests of the name rules, 7 proptest properties (any string is accepted exactly when the model says so, near-misses of the alphabet, mixed case, canonical form, reserved names, PDA seeds), and 13 LiteSVM tests (every instruction; taken name, bad characters, reserved name, wrong owner, wrong PDA, initialize by someone other than the upgrade authority, a stale primary after a transfer, release with a primary that points elsewhere).
+
+## Deployment (Solana devnet)
+
+Program ID: [`92jgXoEDydnpZhUFbcqoFf7aPasLGPP1S2E7CcpLYuPR`](https://explorer.solana.com/address/92jgXoEDydnpZhUFbcqoFf7aPasLGPP1S2E7CcpLYuPR?cluster=devnet). Deployer and upgrade authority: `21FxQJZ4xA4jXf2gJ4WPzY3RgT3bbzW3t9qkkZstRrVe`.
+
+Status: **deployed on 2026-10-27** (slot 515781846, 290,832 bytes, SBPF v2, program hash `fde98d1b0702376cfe6a9252d8e3866f2a684447c5dc0098a4a362925abd0250`). ProgramData: `9N3RAXGcdbpYAVosYE1ejC3o8kbHdzM76Y7Tj11XhyfA`. Upgrade authority and reserved-names authority: the deployer.
+
+| Step | Transaction |
+|---|---|
+| Deploy | [`5PwBVMtvzfge4hmJ…`](https://explorer.solana.com/tx/5PwBVMtvzfge4hmJhrobuXoiyQeoTKdBo2nZYJnbKQsmhNDa1Mo7q7fUoYdJebvJMbqXGLZpzAqoNQNr4VVa7win?cluster=devnet) |
+| `initialize` (reserved-names authority) | [`4PrKs8ARnFHKQ5ob…`](https://explorer.solana.com/tx/4PrKs8ARnFHKQ5obJVZvY8bNY4sYNBwKouDpvDfKRrg9uXgWEyr4Bnvuarjo5wPaCrFm9Uf1Xsu41RpoYKUo3yj?cluster=devnet) |
+
+**Live run (`npm run names:devnet -- demo`, 2026-10-27).** Name `w1-demo-mvr0last.beryl`, held by the throwaway wallet `tpQVNrboaFrAXJDKQrYHQcERWq4mdo8m8sHnVjgddZK`, then transferred to `9U1rd2GVVQ2pPRUfEBh4wiXB7MTBuCGkgjoqRjX7JCph`.
+
+| Step | Transaction | Result |
+|---|---|---|
+| Fund the two test wallets | [`3BwBuNjehRapuCXK…`](https://explorer.solana.com/tx/3BwBuNjehRapuCXKv2GZprhmpMCUdLpC8BEXrGRGorCqwCcZbFsLVr9eBW68UJvRf8J21xLfDkWb3bNivMFitKz?cluster=devnet) | |
+| `register` | [`5YcX4kj3pzTgkPLv…`](https://explorer.solana.com/tx/5YcX4kj3pzTgkPLvjrqiiwKvygVpYVV1xJ4RKAGJjSZFP2fxifhGRmWhdydsSfFDykkP54GxGYYeFQfTxrgjz9w6?cluster=devnet) | |
+| `update_records` | [`2apCXwLCHmns9hXs…`](https://explorer.solana.com/tx/2apCXwLCHmns9hXswc3f27zoZpeSp7a6ZxwW3a7EkkuEkXoskCnRPYEn1GH7GtHKNsFwxQYoZ7xda4vitWKW8zM?cluster=devnet) | Ethereum, Bitcoin and avatar records |
+| `set_primary` | [`4oJj8iFYdsVKMRoT…`](https://explorer.solana.com/tx/4oJj8iFYdsVKMRoTTWnzxg4aCDn7tJzQXMHiDGPuMrQcKrNoxAYFXKYbKiz1JtYLWcPEX9TxqsKVcbRnLVjrUrAC?cluster=devnet) | |
+| Resolved by the app's server code | (read) | ETH `0xf39F…2266`, SOL the holder, BTC `tb1qquv9…7t8` |
+| `clear_primary` | [`3BMXYsBCnBRmrJun…`](https://explorer.solana.com/tx/3BMXYsBCnBRmrJunxSaetapSxEP3iSs9K6yySmw7xPdUjf35pix4UE1N4xpNiAZWPJrya2shwAyg1oTTFJupA5VE?cluster=devnet) | |
+| `transfer_name` | [`2qMjNqycErEGHYdZ…`](https://explorer.solana.com/tx/2qMjNqycErEGHYdZnEQNFYjzS7iaPuM9nwKtTzjJtBbgawHiVFcb8imC3KHbj7a3BDqnp6MrebAwzxSvHPA4iXcr?cluster=devnet) | new owner read back |
+| `release` | [`4jrwHrP2GnB9D6YJ…`](https://explorer.solana.com/tx/4jrwHrP2GnB9D6YJtnzksmisNoUZopEwWVgUQbmaf8WtCD9znXYqkwmH3F9pXiT4UDXVwzCZZedpF2bJvGZ4T97F?cluster=devnet) | the name is free again |
+
+**Verifiable build: not done yet.** `anchor build --verifiable` needs Docker inside WSL, and Docker Desktop's WSL integration isn't on for Ubuntu-24.04. The deployed binary is the normal build the Rust tests ran against. To finish: turn on Docker Desktop → Settings → Resources → WSL integration → Ubuntu-24.04, run `wsl -d Ubuntu-24.04 -- bash solana/scripts/names-deploy.sh verifiable` (an upgrade, same program ID), then `solana-verify` (`cargo install solana-verify`) to submit it to the public registry.

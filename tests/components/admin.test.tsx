@@ -132,7 +132,7 @@ describe("approvals", () => {
 describe("a person's page", () => {
   const view = (withMoney: boolean, frozen = false) => ({
     user: {
-      profile: { ...person("1"), email: "ada@example.test", phone: "•••• 4567", phoneVerified: true, bio: null, hasChannel: false, createdAt: new Date().toISOString(), lastSeenAt: null, restriction: null, adminRole: null },
+      profile: { ...person("1"), email: "ada@example.test", phone: "•••• 4567", phoneVerified: true, bio: null, hasChannel: false, createdAt: new Date().toISOString(), lastSeenAt: null, restriction: null, adminRole: null, signInWallets: [] },
       sessions: [{ sessionId: "e".repeat(24), label: "Chrome on Windows", createdAt: new Date().toISOString(), lastActiveAt: new Date().toISOString() }],
       reports: [],
       notes: [],

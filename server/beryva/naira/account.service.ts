@@ -115,6 +115,8 @@ export async function openNairaAccount(actor: KeyActor): Promise<{ ok: true; acc
   if (status.tier < NAIRA_MIN_TIER) return failNaira("tier_required", "Verify your phone number first (Settings, then Profile). Naira needs Tier 1.");
   const user = await User.findById(oid(actor.userId)).select("email name").lean();
   if (!user) return failNaira("not_found");
+  // Phase W-1: wallet-only accounts have no email yet, and the bank partner needs one for the account number.
+  if (!user.email) return failNaira("bad_input", "Add an email address first (Settings, then Sign-in). The bank partner needs one for your account number.");
 
   const provider = accountsProvider();
   const accountReference = accountReferenceFor(actor.userId);

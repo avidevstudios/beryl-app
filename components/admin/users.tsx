@@ -39,7 +39,7 @@ export function AdminUsers() {
                     {u.name} <span className="text-text-muted">@{u.username}</span>
                   </Link>
                 </Td>
-                <Td>{u.email}</Td>
+                <Td>{u.email ?? <span className="text-text-muted">Wallet only</span>}</Td>
                 <Td>{u.matchedBy}</Td>
                 <Td>
                   <When at={u.createdAt} />

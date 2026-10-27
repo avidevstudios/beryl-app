@@ -11,7 +11,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { PersonLine } from "@/components/beryva/send/parts";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { newIdempotencyKey, useChatMembers, useCreateDraft, useInviteToBeryva, useRecipientLookup, useSendLimits } from "@/hooks/beryva/use-send";
+import { newIdempotencyKey, useChatMembers, useCreateDraft, useInviteToBeryva, useNameRecipient, useRecipientLookup, useSendLimits } from "@/hooks/beryva/use-send";
+import { fullName, nameFromRecipient } from "@/lib/beryva/names/rules";
 import { ApiError } from "@/lib/api-client";
 import { checkRecipientAddress, guessAddressNetwork, parseUsername } from "@/lib/beryva/recipient-address";
 import { parseAssetAmount } from "@/lib/beryva/units";
@@ -103,10 +104,14 @@ export function SendForm({
   const member = memberList.find((m) => m.userId === v.memberId) ?? null;
 
   // A @username: look it up (debounced). An address: check it here first.
-  const username = chat ? null : parseUsername(v.recipient);
+  // Phase W-1: or a name.beryl, resolved on Solana devnet for this asset's network.
+  const beryName = chat ? null : nameFromRecipient(v.recipient);
+  const username = chat || beryName ? null : parseUsername(v.recipient);
   const debouncedUsername = useDebouncedValue(username, 400);
   const lookup = useRecipientLookup(debouncedUsername, v.asset);
-  const addressCheck = !chat && !username && v.recipient.trim() ? checkRecipientAddress(v.asset, v.recipient) : null;
+  const debouncedName = useDebouncedValue(beryName, 400);
+  const nameLookup = useNameRecipient(debouncedName, v.asset);
+  const addressCheck = !chat && !username && !beryName && v.recipient.trim() ? checkRecipientAddress(v.asset, v.recipient) : null;
   const otherNetwork = addressCheck && !addressCheck.ok && (addressCheck.reason === "other_network" || addressCheck.reason === "mainnet") ? addressCheck.message : null;
 
   const amountCheck = v.max || !v.amount.trim() ? null : parseAssetAmount(v.amount, meta.decimals);
@@ -121,7 +126,7 @@ export function SendForm({
         return;
       }
     } else if (!v.recipient.trim()) next.recipient = "Enter an address or a @username.";
-    else if (!username && addressCheck && !addressCheck.ok) next.recipient = addressCheck.message;
+    else if (!username && !beryName && addressCheck && !addressCheck.ok) next.recipient = addressCheck.message;
     if (!v.max) {
       if (!v.amount.trim()) next.amount = "Enter an amount, or use Max.";
       else if (amountCheck && !amountCheck.ok) next.amount = amountCheck.message;
@@ -135,7 +140,13 @@ export function SendForm({
         idempotencyKey,
         asset: v.asset,
         ...(fromLinked ? { linkedWalletId: v.from } : {}),
-        to: chat ? { kind: "user", userId: member!.userId } : username ? { kind: "username", value: username } : { kind: "address", value: v.recipient.trim() },
+        to: chat
+          ? { kind: "user", userId: member!.userId }
+          : beryName
+            ? { kind: "name", value: fullName(beryName) }
+            : username
+              ? { kind: "username", value: username }
+              : { kind: "address", value: v.recipient.trim() },
         amount: v.max ? "max" : v.amount.trim(),
         ...(v.asset === "BTC" ? { btcSpeed: v.speed } : {}),
         ...(chat ? { chat } : {}),
@@ -214,14 +225,19 @@ export function SendForm({
       ) : (
         <Field
           label="To"
-          hint={otherNetwork ? undefined : `A ${network.name.replace(" (test network)", "")} address, or a Beryl @username.`}
-          error={errors.recipient ?? otherNetwork ?? (username && lookup.error instanceof ApiError ? lookup.error.message : null)}
+          hint={otherNetwork ? undefined : `A ${network.name.replace(" (test network)", "")} address, a Beryl @username or a name.beryl.`}
+          error={
+            errors.recipient ??
+            otherNetwork ??
+            (username && lookup.error instanceof ApiError ? lookup.error.message : null) ??
+            (beryName && nameLookup.error instanceof ApiError ? nameLookup.error.message : null)
+          }
         >
           {(p) => (
             <div className="flex flex-col gap-2">
               <Input
                 {...p}
-                mono={!username}
+                mono={!username && !beryName}
                 value={v.recipient}
                 onChange={(e) => set({ recipient: e.target.value })}
                 placeholder={v.asset === "BTC" ? "tb1q… or @username" : v.asset === "SOL" ? "Address or @username" : "0x… or @username"}
@@ -236,7 +252,14 @@ export function SendForm({
                 </div>
               )}
               {username && lookup.isFetching && <p className="text-xs text-text-muted">Looking up @{username}…</p>}
-              {!username && v.recipient.trim() && guessAddressNetwork(v.recipient) === null && v.recipient.trim().length > 20 && !errors.recipient && (
+              {beryName && nameLookup.data && (
+                <div className="rounded-card border-hairline border-border bg-surface p-3 text-sm">
+                  <p className="font-medium text-text">{fullName(beryName)}</p>
+                  <code className="break-all font-mono text-xs text-text">{nameLookup.data.address}</code>
+                </div>
+              )}
+              {beryName && nameLookup.isFetching && <p className="text-xs text-text-muted">Looking up {fullName(beryName)}…</p>}
+              {!username && !beryName && v.recipient.trim() && guessAddressNetwork(v.recipient) === null && v.recipient.trim().length > 20 && !errors.recipient && (
                 <p className="text-xs text-text-muted">That doesn&apos;t look like an address yet.</p>
               )}
             </div>

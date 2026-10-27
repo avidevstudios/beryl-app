@@ -9,6 +9,7 @@ import { AdminUser } from "@/models/admin/AdminUser";
 import { AdminApproval } from "@/models/admin/AdminApproval";
 import { BeryvaWallet } from "@/models/beryva/BeryvaWallet";
 import { LinkedWallet } from "@/models/beryva/LinkedWallet";
+import { SignInWallet } from "@/models/SignInWallet";
 import { BeryvaSend } from "@/models/beryva/BeryvaSend";
 import { MoneyControl } from "@/models/beryva/MoneyControls";
 import { NairaOperation } from "@/models/beryva/naira/NairaOperation";
@@ -37,7 +38,8 @@ import { SESSION_LIFETIME_MS } from "@/server/services/session.service";
  */
 
 export interface UserSearchRow extends PersonRef {
-  email: string;
+  /** Phase W-1: null for wallet-only accounts. */
+  email: string | null;
   createdAt: string;
   restriction: "suspended" | "banned" | null;
   frozen: boolean;
@@ -63,6 +65,11 @@ export async function searchUsers(actor: AdminActor, raw: string): Promise<{ ok:
     ]);
     add([...wallets, ...linked].map((w) => w.userId), "wallet");
   }
+  // Phase W-1: a sign-in wallet is how someone signs in (like an email), so any role that sees people can search it.
+  if (/^(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/.test(q)) {
+    const signins = await SignInWallet.find({ address: { $in: [q, q.toLowerCase()] } }).select("userId").lean();
+    add(signins.map((w) => w.userId), "wallet");
+  }
   const phone = /^[+\d][\d\s()-]{6,}$/.test(q) ? normalizePhoneNumber(q) : null;
   if (phone) add((await User.find({ phoneNumber: phone }).select("_id").limit(5).lean()).map((u) => u._id), "phone");
   if (q.includes("@") && !q.startsWith("@")) add((await User.find({ email: q.toLowerCase() }).select("_id").limit(5).lean()).map((u) => u._id), "email");
@@ -87,7 +94,7 @@ export async function searchUsers(actor: AdminActor, raw: string): Promise<{ ok:
       name: u.name,
       username: u.username,
       avatarUrl: u.avatarUrl ?? null,
-      email: u.email,
+      email: u.email ?? null,
       createdAt: u.createdAt.toISOString(),
       restriction: activeRestriction(u)?.kind ?? null,
       frozen: frozen.has(u._id.toString()),
@@ -100,7 +107,7 @@ export async function searchUsers(actor: AdminActor, raw: string): Promise<{ ok:
 
 export interface AdminUserView {
   profile: PersonRef & {
-    email: string;
+    email: string | null;
     phone: string | null;
     phoneVerified: boolean;
     bio: string | null;
@@ -110,6 +117,8 @@ export interface AdminUserView {
     restriction: { kind: "suspended" | "banned"; until: string | null } | null;
     /** They're an admin themselves (their role). */
     adminRole: string | null;
+    /** Phase W-1: the wallets that sign them in (public addresses). */
+    signInWallets: { chain: "ethereum" | "solana"; address: string; addedAt: string; lastUsedAt: string | null }[];
   };
   sessions: { sessionId: string; label: string; createdAt: string; lastActiveAt: string }[];
   reports: { reportId: string; targetType: string; reason: string; status: string; createdAt: string; escalated: boolean }[];
@@ -162,7 +171,7 @@ export async function getUser(actor: AdminActor, userId: string): Promise<{ ok: 
       name: user.name,
       username: user.username,
       avatarUrl: user.avatarUrl ?? null,
-      email: user.email,
+      email: user.email ?? null,
       phone: maskPhone(user.phoneNumber),
       phoneVerified: Boolean(user.phoneVerified),
       bio: user.bio ?? null,
@@ -171,6 +180,12 @@ export async function getUser(actor: AdminActor, userId: string): Promise<{ ok: 
       lastSeenAt: user.lastSeenAt?.toISOString() ?? null,
       restriction: restriction ? { kind: restriction.kind, until: restriction.until?.toISOString() ?? null } : null,
       adminRole: adminRow?.role ?? null,
+      signInWallets: (await SignInWallet.find({ userId: user._id }).sort({ addedAt: 1 }).lean()).map((w) => ({
+        chain: w.chain,
+        address: w.address,
+        addedAt: w.addedAt.toISOString(),
+        lastUsedAt: w.lastUsedAt?.toISOString() ?? null,
+      })),
     },
     sessions: sessions.map((s) => ({
       sessionId: s._id.toString(),

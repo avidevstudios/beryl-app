@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownToLine, ArrowLeftRight, ArrowUpRight, ChevronRight, History, Lock, ShieldCheck } from "lucide-react";
+import { ArrowDownToLine, ArrowLeftRight, ArrowUpRight, AtSign, ChevronRight, History, Lock, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -37,6 +37,9 @@ export function InAppWallet({ assets, prices, currency }: { assets: ReturnType<t
         <span className="flex-1" />
         <a href="/wallet/swap" className="inline-flex min-h-tap items-center gap-1.5 rounded px-2 text-sm font-medium text-accent-text hover:underline">
           <ArrowLeftRight className="h-4 w-4" aria-hidden="true" /> Swap
+        </a>
+        <a href="/wallet/names" className="inline-flex min-h-tap items-center gap-1.5 rounded px-2 text-sm font-medium text-accent-text hover:underline">
+          <AtSign className="h-4 w-4" aria-hidden="true" /> Names
         </a>
         <a href="/wallet/history" className="inline-flex min-h-tap items-center gap-1.5 rounded px-2 text-sm font-medium text-accent-text hover:underline">
           <History className="h-4 w-4" aria-hidden="true" /> History

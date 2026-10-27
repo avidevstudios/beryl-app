@@ -334,3 +334,38 @@ The balance cap stops incoming Beryva transfers; a deposit from a bank is never 
 
 - **CSP:** no change. Monnify, prices and the networks are only called by the server; the naira key page is a key page and gets the stricter policy.
 - **New dependency:** `pdf-lib` 1.17.1 (MIT, no native code) for PDF statements, approved by the owner on 2026-10-23.
+
+## Phase W-1: wallet login and Beryl names (name.beryl)
+
+### Wallet login (`server/services/wallet-auth.service.ts`)
+
+- **Sign in with a wallet, no email.** The login page offers "Sign in with a wallet": Ethereum browser wallets (MetaMask and others, found with EIP-6963) use Sign-In with Ethereum on Sepolia; Solana wallets (Phantom and others, found with the Wallet Standard's window events, no npm package) use Sign-In with Solana (`lib/wallet-auth/siws.ts`, EIP-4361's layout with "your Solana account" and `Chain ID: devnet`).
+- **The I-3 rules.** The server builds the exact message and stores it with its nonce (`models/SignInWallet.ts`, `WalletAuthNonce`): 10 minutes, used once in the same atomic update that accepts it, bound to one purpose (`signin` or `link`), one chain, one address and, for `link`, one account. Domain, URI, chain, times and the exact text are checked; Ethereum signatures with viem (plain wallets) or on chain (EIP-1271 and ERC-6492 smart wallets); Solana signatures with ed25519 (`@noble/curves`).
+- **New accounts.** A wallet nobody uses yet gets a 15-minute pending token (a cookie, never a session) and goes through the normal profile step; `complete-profile` makes the account and attaches the wallet. If the wallet was taken meanwhile, the new account is removed again. A wallet signs in to one account only.
+- **The Beryva wallet can't sign you in.** Its keys only open inside a signed-in session with the Beryva lock (`docs/beryva-key-design.md`), so it can't be the way in. Use MetaMask, Phantom or another outside wallet.
+- **Settings → Sign-in.** An email account can add up to five sign-in wallets (Ethereum or Solana); a wallet-only account can add an email (proved with a 6-digit code) for recovery and notifications. The last way in can't be removed. Every sign-in, link, removal and added email is in the audit log (`signin_wallet`, `signin_wallet_linked`, `signin_wallet_removed`, `account_created_by_wallet`, `account_email_added`).
+- **Warnings.** "An account made with a wallet can only be recovered with that wallet" shows on the profile step and in Settings while there's no email.
+- **The same as email sign-in.** The same sessions and device list, sign-in refusals for suspended and banned accounts, per-IP and per-address rate limits (`WALLET_AUTH_RATE_LIMITS`). The admin console finds people by sign-in wallet and shows their sign-in wallets.
+- **Database change.** `User.email` is optional now (unique and sparse). Run `npm run db:migrate-w1` once per database to rebuild the old index.
+
+### Beryl names (`server/beryva/names/`, `lib/beryva/names/`)
+
+- **Wallet → Names.** Search a name and see if it's free, reserved or taken; claim it; set it as primary; set its records (Ethereum, Solana and Bitcoin addresses and an avatar link); transfer it; release it. Transfer and release ask first. When the wallet can't pay rent and fees, the screen links the Solana faucet.
+- **Which wallet.** The in-app Beryva wallet, or a Solana sign-in wallet such as Phantom. With the Beryva wallet, a name change is a send of kind `name`: the review, the confirm key page with the Beryva lock bound to the exact transaction, and the key worker reading the transaction back before it signs (`lib/beryva/names/tx.ts` `checkNameMessage`: one Beryl Names instruction, that name's account, this wallet alone, the reviewed new owner or records). With Phantom, the server builds the transaction and Phantom signs and sends it. Either way the server checks the chain first (free, or held by that wallet; enough SOL).
+- **Verified badge.** Profiles show `name.beryl` with a check when the person's primary name, read on the server, is held by one of their own Solana wallets (Beryva or sign-in). Cached for a minute (`NameCache`), and a profile never waits more than 1.5 seconds for devnet.
+- **Sending to a name.** In Send, typing `name.beryl` resolves it on devnet for the chosen asset: ETH and USDC use its Ethereum record, BTC its Bitcoin record, SOL its Solana record or else the wallet that holds it. The review shows the name and the address. The name is read fresh right before the review.
+- **Admin console.** Names (read only): every name with its owner, the Beryl person behind that wallet, its records, the reserved list and the reserved-names authority.
+
+### Routes
+
+`POST /api/auth/wallet/message`, `POST /api/auth/wallet/verify`; `GET /api/settings/sign-in`, `POST /api/settings/sign-in/wallets/message`, `POST /api/settings/sign-in/wallets`, `DELETE /api/settings/sign-in/wallets/[walletId]`, `POST /api/settings/sign-in/email/code`, `POST /api/settings/sign-in/email`; `GET /api/beryva/names/lookup`, `GET /api/beryva/names/mine` (Beryva lock), `POST /api/beryva/names/actions`, `POST /api/beryva/names/refresh`, `GET /api/beryva/names/resolve`; `GET /api/admin/names`.
+
+### Env vars added in W-1 (server-only)
+
+| Var | What |
+|---|---|
+| `BERYL_NAMES_DEPLOYER_KEYPAIR` | The throwaway Solana devnet deployer and upgrade authority of Beryl Names (a JSON byte array). Only the deploy and `npm run names:devnet` read it; the app never does. |
+
+### CSP and dependencies
+
+No new browser origins (wallets talk to the page through window events, and explorer and faucet links are plain links). No new npm dependencies: Sign-In with Solana uses `@noble/curves`, the program client is hand-written on `@solana/kit`. Rust dependencies live in `solana/` (Anchor 1.2.1, LiteSVM 0.10, proptest 1).

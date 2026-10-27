@@ -1,4 +1,6 @@
 import { moneyBlock, type MoneyFeature } from "@/server/beryva/controls";
+import { resolveNameForAsset, type NameAsset } from "@/server/beryva/names/names.service";
+import { fullName, nameFromRecipient } from "@/lib/beryva/names/rules";
 import { Types } from "mongoose";
 import { parseUnits, type Hex } from "viem";
 import { connectToDatabase } from "@/lib/mongodb";
@@ -140,7 +142,7 @@ export async function sentToday(userId: Types.ObjectId, asset: WalletAssetKey, e
     userId,
     asset,
     // Phase I-6: swaps have their own limits, and an approval moves nothing.
-    kind: { $nin: ["swap", "approve"] },
+    kind: { $nin: ["swap", "approve", "name"] },
     status: { $in: ["broadcasting", "pending", "confirmed"] },
     broadcastAt: { $gte: since },
     ...(excludeId ? { _id: { $ne: excludeId } } : {}),
@@ -179,7 +181,7 @@ export interface DraftInput {
   asset: WalletAssetKey;
   /** Omitted = the Beryva wallet; otherwise a linked outside wallet (ETH and USDC only). */
   linkedWalletId?: string;
-  to: { kind: "address"; value: string } | { kind: "username"; value: string } | { kind: "user"; userId: string };
+  to: { kind: "address"; value: string } | { kind: "username"; value: string } | { kind: "user"; userId: string } | { kind: "name"; value: string };
   amount: string | "max";
   btcSpeed?: BtcSpeed;
   chat?: ChatContext;
@@ -222,8 +224,20 @@ export async function createDraft(actor: KeyActor, input: DraftInput): Promise<D
   // To: an address, a @username, or a member of the chat it started from.
   let toAddress: string;
   let recipient: RecipientView | null = null;
-  let via: "address" | "username" | "chat" = "address";
-  if (input.to.kind === "address") {
+  let via: "address" | "username" | "chat" | "name" = "address";
+  let viaName: string | null = null;
+  if (input.to.kind === "name") {
+    // Phase W-1: a name.beryl, read fresh from Solana devnet: its record for this asset's network.
+    const name = nameFromRecipient(input.to.value);
+    if (!name) return failSend("invalid_address", "Enter a name like avidevstudios.beryl.");
+    const resolved = await resolveNameForAsset(name, asset as NameAsset);
+    if (!resolved.ok) return failSend(resolved.reason === "unavailable" ? "chain_unavailable" : "recipient_not_found", resolved.message);
+    const check = checkRecipientAddress(asset, resolved.address);
+    if (!check.ok) return failSend("invalid_address", `${fullName(name)} points to an address that can't receive ${asset} here. ${check.message}`);
+    toAddress = check.address;
+    via = "name";
+    viaName = name;
+  } else if (input.to.kind === "address") {
     const check = checkRecipientAddress(asset, input.to.value);
     if (!check.ok) return failSend("invalid_address", check.message);
     toAddress = check.address;
@@ -314,7 +328,7 @@ export async function createDraft(actor: KeyActor, input: DraftInput): Promise<D
       network: networkOf(asset),
       fromAddress,
       toAddress,
-      recipient: { via, userId: recipient ? oid(recipient.userId) : null },
+      recipient: { via, userId: recipient ? oid(recipient.userId) : null, name: viaName },
       amount: quote.amount.toString(),
       max: amount === "max",
       fee: { estimated: quote.fee.estimated.toString(), max: quote.fee.max.toString(), speed: quote.fee.speed, rate: quote.fee.rate },
@@ -380,6 +394,20 @@ export async function prepareSend(actor: KeyActor, sendId: string): Promise<{ ok
   if (!wallet) return failSend("no_wallet");
 
   const stale = !send.unsigned || send.asset === "SOL" || Date.now() - send.unsigned.preparedAt.getTime() > PREPARE_FRESH_SECONDS * 1000;
+  // Phase W-1: a Beryl Names action gets a fresh blockhash; the action stays as reviewed.
+  if (stale && send.kind === "name") {
+    const { rebuildNameStep } = await import("@/server/beryva/names/actions.service");
+    let rebuilt;
+    try {
+      rebuilt = await rebuildNameStep(send);
+    } catch (err) {
+      if (err instanceof ChainUnavailableError) return failSend("chain_unavailable", err.message);
+      throw err;
+    }
+    const updated = await BeryvaSend.findOneAndUpdate({ _id: send._id, status: "draft" }, { $set: { unsigned: rebuilt } }, { new: true });
+    if (!updated) return failSend("not_draft");
+    return { ok: true, prepared: await preparedView(updated, wallet.addresses.btc, wallet.btcChange ?? null) };
+  }
   // Phase I-6: a swap or its approval gets fresh fees, nonce and deadline; its amounts stay as reviewed.
   if (stale && (send.kind === "swap" || send.kind === "approve")) {
     let rebuilt;
@@ -560,7 +588,7 @@ export async function submitSend(actor: KeyActor, sendId: string, signed: string
       await auditSend({ userId: actor.userId, action: "send_failed", context: actor.context, send: claimed, detail: "limit_daily" });
       return failSend("limit_daily_swap", swapLimitMessage(from, "daily", swapped));
     }
-  } else if (claimed.kind !== "approve") {
+  } else if (claimed.kind !== "approve" && claimed.kind !== "name") {
     const used = await sentToday(claimed.userId, claimed.asset, claimed._id);
     if (used + BigInt(claimed.amount) > limitsFor(claimed.asset).daily) {
       await BeryvaSend.updateOne({ _id: claimed._id }, { $set: { status: "failed", failureReason: "limit_daily" } });
@@ -606,6 +634,8 @@ export async function recordSendTransfers(send: IBeryvaSend): Promise<void> {
   const at = send.broadcastAt ?? new Date();
   const status = send.status === "confirmed" ? "confirmed" : send.status === "failed" ? "failed" : "pending";
   if (send.kind === "swap" || send.kind === "approve") return recordSwapTransfers(send, at, status);
+  // Phase W-1: a name action moves no coins, so it has no history row (the Names screen lists it).
+  if (send.kind === "name") return;
   const base = { network: send.network, asset: send.asset, hash: send.hash, fromAddress: send.fromAddress, toAddress: send.toAddress, amount: send.amount, sendId: send._id };
   const owner = await beryvaOwnerOf(send.asset, send.toAddress);
   const counterparty = send.recipient.userId ?? (owner?.showName ? owner.userId : null);

@@ -78,8 +78,8 @@ describe("granting and revoking (command line only)", () => {
   it("needs an existing account and a real role, and prints a setup code only while there's no factor", async () => {
     expect(await grantAdmin("nobody@example.test", "owner")).toMatchObject({ ok: false });
     const u = await person("g");
-    expect(await grantAdmin(u.email, "superuser")).toMatchObject({ ok: false });
-    const first = await grantAdmin(u.email, "support");
+    expect(await grantAdmin(u.email!, "superuser")).toMatchObject({ ok: false });
+    const first = await grantAdmin(u.email!, "support");
     expect(first).toMatchObject({ ok: true, role: "support" });
     expect(first.ok && first.setupCode).toMatch(/^[A-Z2-9]{5}-[A-Z2-9]{5}$/);
     // Only the hash is stored.
@@ -95,18 +95,18 @@ describe("granting and revoking (command line only)", () => {
     const a = await makeAdmin("compliance");
     expect(await checkAdminSession(a.userId, a.sessionId, a.token)).toMatchObject({ ok: true });
     const user = await (await import("@/models/User")).User.findById(a.userId).lean();
-    expect(await revokeAdmin(user!.email)).toEqual({ ok: true });
+    expect(await revokeAdmin(user!.email!)).toEqual({ ok: true });
     expect(await checkAdminSession(a.userId, a.sessionId, a.token)).toEqual({ ok: false, reason: "not_admin" });
     expect(await AdminCredential.countDocuments({ userId: a.userId })).toBe(0);
     expect(await AdminSession.countDocuments({ userId: a.userId, endedAt: null })).toBe(0);
-    expect(await revokeAdmin(user!.email)).toMatchObject({ ok: false });
+    expect(await revokeAdmin(user!.email!)).toMatchObject({ ok: false });
   });
 });
 
 describe("the setup code and the first factor", () => {
   it("a wrong setup code is refused and logged; after 5 tries even the right one stops working", async () => {
     const u = await person("s");
-    const g = await grantAdmin(u.email, "moderator");
+    const g = await grantAdmin(u.email!, "moderator");
     const sessionId = await sessionFor(u._id.toString());
     const who = { userId: u._id.toString(), sessionId, info: {} };
     for (let i = 0; i < 5; i++) expect(await startTotpEnrol(who, { setupCode: "AAAAA-AAAAA" })).toMatchObject({ ok: false, reason: "setup_code_invalid" });
@@ -116,7 +116,7 @@ describe("the setup code and the first factor", () => {
 
   it("works once: after the first factor, another session can't use it to add its own", async () => {
     const u = await person("o");
-    const g = await grantAdmin(u.email, "owner");
+    const g = await grantAdmin(u.email!, "owner");
     const code = g.ok ? g.setupCode! : "";
     const s1 = await sessionFor(u._id.toString());
     const who = { userId: u._id.toString(), sessionId: s1, info: {} };
@@ -137,7 +137,7 @@ describe("the setup code and the first factor", () => {
 
   it("a challenge only finishes from the Beryl session that started it", async () => {
     const u = await person("c");
-    const g = await grantAdmin(u.email, "owner");
+    const g = await grantAdmin(u.email!, "owner");
     const s1 = await sessionFor(u._id.toString());
     const s2 = await sessionFor(u._id.toString());
     const started = await startTotpEnrol({ userId: u._id.toString(), sessionId: s1, info: {} }, { setupCode: g.ok ? g.setupCode! : "" });
@@ -147,7 +147,7 @@ describe("the setup code and the first factor", () => {
 
   it("passkeys: set up with the setup code, then step up with them", async () => {
     const u = await person("p");
-    const g = await grantAdmin(u.email, "compliance");
+    const g = await grantAdmin(u.email!, "compliance");
     const sessionId = await sessionFor(u._id.toString());
     const who = { userId: u._id.toString(), sessionId, info: { device: "Chrome on Mac" } };
     const auth = new SoftAuthenticator("localhost", "http://localhost:3000");

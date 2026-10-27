@@ -2,7 +2,7 @@ import { Types } from "mongoose";
 import { connectToDatabase } from "@/lib/mongodb";
 import { User } from "@/models/User";
 import { BeryvaTransfer, type IBeryvaTransfer } from "@/models/beryva/BeryvaTransfer";
-import type { IBeryvaSend } from "@/models/beryva/BeryvaSend";
+import type { IBeryvaSend, SendNameDetails } from "@/models/beryva/BeryvaSend";
 import { formatAmount } from "@/lib/beryva/units";
 import { WALLET_NETWORKS, walletAsset, type WalletAssetKey } from "@/lib/beryva/networks";
 import { BTC_SPEEDS, ESTIMATED_TIME } from "@/lib/beryva/send-config";
@@ -37,8 +37,10 @@ export interface SwapDetailsView {
 export interface SendView {
   sendId: string;
   /** Phase I-6: "transfer", or a Beryva Swap step ("swap", "approve"). */
-  kind: "transfer" | "swap" | "approve";
+  kind: "transfer" | "swap" | "approve" | "name";
   swap: SwapDetailsView | null;
+  /** Phase W-1: the Beryl Names action a "name" step does. */
+  names: SendNameDetails | null;
   /** Phase I-6: the exact call a linked wallet must send for a swap step. */
   call: { to: string; data: string; value: string } | null;
   status: IBeryvaSend["status"];
@@ -52,6 +54,8 @@ export interface SendView {
   from: string;
   to: string;
   recipient: PersonView | null;
+  /** Phase W-1: the name.beryl it was sent to, with ".beryl". */
+  recipientName: string | null;
   amount: string;
   amountFormatted: string;
   fee: { estimated: string; max: string; estimatedFormatted: string; maxFormatted: string; symbol: string; speed: "slow" | "normal" | "fast" | null; rate: number | null };
@@ -149,6 +153,17 @@ export async function toSendView(send: IBeryvaSend, opts: { recipient?: PersonVi
         }
       : null,
     call: send.call ? { to: send.call.to, data: send.call.data, value: send.call.value } : null,
+    recipientName: send.recipient.name ? `${send.recipient.name}.beryl` : null,
+    names: send.names
+      ? {
+          action: send.names.action,
+          name: send.names.name,
+          owner: send.names.owner,
+          newOwner: send.names.newOwner ?? null,
+          records: send.names.records ? { evm: send.names.records.evm ?? null, sol: send.names.records.sol ?? null, btc: send.names.records.btc ?? null, avatar: send.names.records.avatar ?? null } : null,
+          withPrimary: Boolean(send.names.withPrimary),
+        }
+      : null,
     status: send.status,
     source: send.source,
     linkedWalletId: send.linkedWalletId ? send.linkedWalletId.toString() : null,

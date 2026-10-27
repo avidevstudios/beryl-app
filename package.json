@@ -21,7 +21,9 @@
     "naira:reconcile": "tsx scripts/naira-reconcile.ts",
     "admin:grant": "tsx scripts/admin.ts grant",
     "admin:revoke": "tsx scripts/admin.ts revoke",
-    "admin:list": "tsx scripts/admin.ts list"
+    "admin:list": "tsx scripts/admin.ts list",
+    "db:migrate-w1": "tsx scripts/migrate-w1.ts",
+    "names:devnet": "tsx scripts/names-devnet.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "3.9.0",

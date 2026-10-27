@@ -70,6 +70,12 @@ export const WALLET_AUDIT_ACTIONS = [
   "money_unfrozen",
   "naira_limits_raised",
   "naira_adjustment",
+  // Phase W-1: signing in to Beryl with a wallet, and managing sign-in wallets and the account email.
+  "signin_wallet",
+  "signin_wallet_linked",
+  "signin_wallet_removed",
+  "account_created_by_wallet",
+  "account_email_added",
 ] as const;
 export type WalletAuditAction = (typeof WALLET_AUDIT_ACTIONS)[number];
 

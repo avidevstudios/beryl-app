@@ -134,7 +134,7 @@ export async function grantAdmin(email: string, role: string): Promise<GrantResu
     targetId: user._id,
     detail: `${before && !before.revokedAt ? `${before.role} to ` : ""}${role} (command line)${setupCode ? ", setup code issued" : ""}`,
   });
-  return { ok: true, email: user.email, role: role as AdminRole, setupCode };
+  return { ok: true, email: user.email ?? email, role: role as AdminRole, setupCode };
 }
 
 /** `npm run admin:revoke <email>`: the role, its factors and every admin session go at once. */

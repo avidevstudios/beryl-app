@@ -19,7 +19,7 @@ export interface DraftRequest {
   idempotencyKey: string;
   asset: WalletAssetKeyView;
   linkedWalletId?: string;
-  to: { kind: "address"; value: string } | { kind: "username"; value: string } | { kind: "user"; userId: string };
+  to: { kind: "address"; value: string } | { kind: "username"; value: string } | { kind: "user"; userId: string } | { kind: "name"; value: string };
   amount: string;
   btcSpeed?: "slow" | "normal" | "fast";
   chat?: { chatId?: string; groupId?: string };
@@ -45,6 +45,17 @@ export function useRecipientLookup(username: string | null, asset: WalletAssetKe
     enabled: Boolean(username),
     retry: false,
     staleTime: 60_000,
+  });
+}
+
+/** Phase W-1: where a name.beryl pays for this asset, read from Solana devnet. */
+export function useNameRecipient(name: string | null, asset: WalletAssetKeyView) {
+  return useQuery({
+    queryKey: ["beryva", "name-recipient", name, asset],
+    queryFn: () => api.get<{ name: string; address: string }>(`/api/beryva/names/resolve?name=${encodeURIComponent(name!)}&asset=${asset}`),
+    enabled: Boolean(name),
+    retry: false,
+    staleTime: 30_000,
   });
 }
 

@@ -121,6 +121,8 @@ These replace the parts of sections 4, 7, 8, 9 and 10 they contradict.
 
 ### Phase order
 
+**Replaced on 2026-10-27 by section 14** (I-4 to I-7 and A-1 were built in this order).
+
 | Order | Phase | Scope |
 |---|---|---|
 | 1 | I-4 | Beryva in-app wallet (non-custodial, one recovery phrase for all four assets) and the Beryva lock (passkey, PIN as fallback). Design: `docs/beryva-key-design.md` |
@@ -189,3 +191,32 @@ This replaces "EVM only, no Solana" (section 4). Linked outside wallets (I-3) st
 - Owner decision (2026-10-27): TOTP is written on Node's own crypto (no library), tested against the RFC 6238 and RFC 4226 vectors.
 - Changed: Tier 3 KYC now waits for an admin; suspended and banned accounts can't sign in; community moderators can send a report to Beryl.
 - Before real money: the console moves to its own subdomain with the money area, `ADMIN_SECRET_KEY` is set, and the first owner is granted from a trusted machine.
+
+## 14. Beryva as a public Web3 showcase (owner decisions, 2026-10-27)
+
+This replaces the phase order in section 13. The pause points in section 13 still hold.
+
+### The goal
+
+Beryva must show real Web3 engineering across Solidity and the EVM, Rust and Solana, and be **launched publicly on test networks** so Web3 engineers and recruiters can use it, read its contracts and programs, and see how it's built. Everything stays on test networks (Ethereum Sepolia, Solana devnet, Bitcoin signet) until the real-money pause points.
+
+### New phase order
+
+| Order | Phase | Scope |
+|---|---|---|
+| 1 | W-1 | Wallet login (Sign-In with Ethereum and Sign-In with Solana, no email needed) and on-chain usernames (name.beryl), a Rust/Anchor program on Solana devnet |
+| 2 | W-2 | Creator tips and paid posts, as a Rust/Anchor program on Solana devnet and a Solidity contract on Sepolia, with posts stored on decentralised storage (IPFS) |
+| 3 | I-8 | P2P marketplace with escrow written twice: Rust/Anchor on Solana devnet and Solidity on Sepolia |
+| 4 | S-1 | Beryva split into its own app with a new name and launched publicly on test networks: a live link, open-source contracts and programs, public docs |
+| 5 | DEMO | Demo mode with seeded demo accounts, and an automated walkthrough video of the whole product |
+| 6 | D-2 | Redesign of all remaining screens, plus confirm steps for destructive actions |
+| 7 | I-9 | Futures and leverage as Beryva's own on-chain protocol |
+| 8 | Launch prep | Phase 16 hardening, mainnet review, independent security reviews, legal review |
+| 9 | Pause points | Real money (naira, P2P, futures, any mainnet wallet), each only with the owner's written go-ahead |
+
+### What changes
+
+- **Solana programs in Rust (Anchor)** join the Solidity contracts. They live in their own workspace (`solana/`), with their own tests, and are deployed to Solana devnet. Their addresses go in `docs/contracts.md` next to Beryva Swap's.
+- **Wallet login (W-1):** Beryl's email code stops being the only way in. A person can sign in with an Ethereum or Solana wallet alone. This changes the "sign-in is Beryl's email code for everyone" rule (section 13 and `CLAUDE.md`): email stays available, and can be added to a wallet-only account for recovery and notifications.
+- **S-1 splits Beryva out** into its own app with a new name. Until then the "one app" rule holds, and money code stays in its own route groups and folders so the split is a move, not a rewrite. The admin console (A-1) moves with it.
+- **DEMO** gives visitors seeded demo accounts so they can try everything without signing up, and an automated walkthrough video.

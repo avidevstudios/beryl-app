@@ -25,13 +25,14 @@ export async function findUserByEmail(email: string): Promise<(IUser & { _id: Ty
 }
 
 export async function createUser(params: {
-  email: string;
+  /** Phase W-1: none for an account made with a wallet. */
+  email?: string;
   name: string;
   username: string;
 }): Promise<IUser & { _id: Types.ObjectId }> {
   await connectToDatabase();
   return User.create({
-    email: params.email.toLowerCase(),
+    ...(params.email ? { email: params.email.toLowerCase() } : {}),
     name: params.name,
     username: params.username.toLowerCase(),
   });

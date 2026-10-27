@@ -1,5 +1,6 @@
 "use client";
 
+import { VerifiedNameBadge } from "@/components/profile/verified-name-badge";
 import { use } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -43,6 +44,7 @@ export default function PersonalProfilePage(props: { params: Promise<{ userId: s
       <div>
         <h1 className="text-xl font-semibold text-text">{profile.name}</h1>
         <p className="text-text-muted">@{profile.username}</p>
+        {profile.verifiedName && <VerifiedNameBadge name={profile.verifiedName} />}
       </div>
       {profile.bio && <p className="max-w-sm text-sm text-text">{profile.bio}</p>}
       {profile.lastSeenAt && (

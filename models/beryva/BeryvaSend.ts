@@ -23,7 +23,24 @@ import { Schema, model, models, Types, type Document, type Model } from "mongoos
  * steps as a send. `swap` holds the reviewed quote; `call` the exact call a
  * linked wallet must send.
  */
-export type SendKind = "transfer" | "swap" | "approve";
+export type SendKind = "transfer" | "swap" | "approve" | "name";
+
+/**
+ * Phase W-1: kind "name" is a Beryl Names action (claim, records, primary,
+ * transfer, release) from the in-app Solana wallet, through the same
+ * review, Beryva lock, key worker checks and relay as a send. It moves no
+ * coins (amount "0"; a claim locks a little SOL as rent, which comes back
+ * on release). `toAddress` is the new owner for a transfer, otherwise the
+ * Beryl Names program.
+ */
+export interface SendNameDetails {
+  action: "register" | "transfer_name" | "update_records" | "set_primary" | "clear_primary" | "release";
+  name: string;
+  owner: string;
+  newOwner?: string | null;
+  records?: { evm: string | null; sol: string | null; btc: string | null; avatar: string | null } | null;
+  withPrimary?: boolean;
+}
 
 export interface SendSwapDetails {
   from: "ETH" | "USDC";
@@ -51,6 +68,7 @@ export interface IBeryvaSend extends Document {
   kind?: SendKind;
   swap?: SendSwapDetails | null;
   call?: { to: string; data: string; value: string } | null;
+  names?: SendNameDetails | null;
   source: "beryva" | "linked";
   linkedWalletId?: Types.ObjectId | null;
   asset: SendAsset;
@@ -58,7 +76,7 @@ export interface IBeryvaSend extends Document {
   fromAddress: string;
   toAddress: string;
   /** How the recipient was chosen, and who they are when they're on Beryl. */
-  recipient: { via: "address" | "username" | "chat"; userId?: Types.ObjectId | null };
+  recipient: { via: "address" | "username" | "chat" | "name"; userId?: Types.ObjectId | null; /** Phase W-1: the name.beryl it was sent to (canonical, without ".beryl"). */ name?: string | null };
   /** Base units, decimal string. */
   amount: string;
   max: boolean;
@@ -107,7 +125,7 @@ const beryvaSendSchema = new Schema<IBeryvaSend>(
   {
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     idempotencyKey: { type: String, required: true, maxlength: 64 },
-    kind: { type: String, enum: ["transfer", "swap", "approve"], default: "transfer" },
+    kind: { type: String, enum: ["transfer", "swap", "approve", "name"], default: "transfer" },
     swap: {
       type: new Schema(
         {
@@ -127,6 +145,20 @@ const beryvaSendSchema = new Schema<IBeryvaSend>(
       default: null,
     },
     call: { type: new Schema({ to: String, data: String, value: String }, { _id: false }), default: null },
+    names: {
+      type: new Schema(
+        {
+          action: { type: String, enum: ["register", "transfer_name", "update_records", "set_primary", "clear_primary", "release"], required: true },
+          name: { type: String, required: true, maxlength: 32 },
+          owner: { type: String, required: true, maxlength: 64 },
+          newOwner: { type: String, default: null, maxlength: 64 },
+          records: { type: new Schema({ evm: String, sol: String, btc: String, avatar: String }, { _id: false }), default: null },
+          withPrimary: { type: Boolean, default: false },
+        },
+        { _id: false }
+      ),
+      default: null,
+    },
     source: { type: String, enum: ["beryva", "linked"], required: true },
     linkedWalletId: { type: Schema.Types.ObjectId, ref: "LinkedWallet", default: null },
     asset: { type: String, enum: ["ETH", "USDC", "SOL", "BTC"], required: true },
@@ -134,7 +166,14 @@ const beryvaSendSchema = new Schema<IBeryvaSend>(
     fromAddress: { type: String, required: true },
     toAddress: { type: String, required: true },
     recipient: {
-      type: new Schema({ via: { type: String, enum: ["address", "username", "chat"], required: true }, userId: { type: Schema.Types.ObjectId, ref: "User", default: null } }, { _id: false }),
+      type: new Schema(
+        {
+          via: { type: String, enum: ["address", "username", "chat", "name"], required: true },
+          userId: { type: Schema.Types.ObjectId, ref: "User", default: null },
+          name: { type: String, default: null, maxlength: 32 },
+        },
+        { _id: false }
+      ),
       required: true,
     },
     amount: { type: String, required: true },

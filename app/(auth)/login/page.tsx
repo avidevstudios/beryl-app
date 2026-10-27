@@ -11,8 +11,10 @@ import { useUsernameAvailability } from "@/hooks/use-username-availability";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { ApiError } from "@/lib/api-client";
 import { nextPathFromLocation } from "@/lib/safe-next";
+import { WalletSignIn, WALLET_ONLY_WARNING } from "@/components/auth/wallet-sign-in";
+import { Notice } from "@/components/ui/notice";
 
-type Step = "email" | "code" | "profile";
+type Step = "email" | "code" | "wallet" | "profile";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -22,6 +24,8 @@ export default function LoginPage() {
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+  // Phase W-1: a new account started with a wallet, not an email.
+  const [viaWallet, setViaWallet] = useState(false);
 
   const requestOtp = useRequestOtp();
   const verifyOtp = useVerifyOtp();
@@ -95,7 +99,33 @@ export default function LoginPage() {
             {requestOtp.isPending && <Spinner />}
             Send code
           </Button>
+          <div className="my-2 flex items-center gap-3 text-xs text-text-muted" aria-hidden="true">
+            <span className="h-px flex-1 bg-border" />
+            or
+            <span className="h-px flex-1 bg-border" />
+          </div>
+          <Button type="button" variant="secondary" onClick={() => setStep("wallet")}>
+            Sign in with a wallet
+          </Button>
         </form>
+      )}
+
+      {step === "wallet" && (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-text">Use an Ethereum or Solana wallet. No email needed.</p>
+          <WalletSignIn
+            purpose="signin"
+            onDone={(result) => {
+              if (result.newUser) {
+                setViaWallet(true);
+                setStep("profile");
+              } else router.push(nextPathFromLocation() ?? "/chat");
+            }}
+          />
+          <button type="button" className="self-start text-sm text-text-muted underline" onClick={() => setStep("email")}>
+            Use email instead
+          </button>
+        </div>
       )}
 
       {step === "code" && (
@@ -135,6 +165,11 @@ export default function LoginPage() {
       {step === "profile" && (
         <form onSubmit={handleCompleteProfile} className="flex flex-col gap-3">
           <p className="text-sm text-text-muted">Almost there. Set up your profile.</p>
+          {viaWallet && (
+            <Notice tone="warning" title="Only your wallet can get you back in">
+              {WALLET_ONLY_WARNING}
+            </Notice>
+          )}
           <label htmlFor="name" className="text-sm font-medium text-text">
             Your name
           </label>

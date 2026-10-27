@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { VerifiedNameBadge } from "@/components/profile/verified-name-badge";
 import { Avatar } from "@/components/ui/avatar";
 import { FollowButton } from "@/components/follow/follow-button";
 import type { ChannelProfileSummary } from "@/types/api";
@@ -61,6 +62,7 @@ export function ChannelProfileCard({
       <div className="z-10">
         <h1 className="text-xl font-semibold text-text">{channel.displayName}</h1>
         <p className="text-text-muted">@{channel.username}</p>
+        {channel.verifiedName && <VerifiedNameBadge name={channel.verifiedName} />}
       </div>
       {channel.bio && <p className="z-10 max-w-sm text-sm text-text">{channel.bio}</p>}
       <div className="z-10 flex gap-6 text-sm">

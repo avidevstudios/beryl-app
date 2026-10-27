@@ -16,7 +16,7 @@ const detail = (event: string, asset: IBeryvaSend["asset"], amount: string) => `
 
 export async function notifyPayment(send: IBeryvaSend, event: "sent" | "confirmed" | "failed"): Promise<void> {
   // Phase I-6: an approval is a step of a swap (its screen shows it live); a swap has its own wording.
-  if (send.kind === "approve") return;
+  if (send.kind === "approve" || send.kind === "name") return;
   // Phase I-7: a delivery from Beryva's test treasury is announced by its naira buy instead.
   if (send.naira?.role === "buy") return;
   if (send.kind === "swap") return notifySwap(send, event);

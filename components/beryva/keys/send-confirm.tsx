@@ -22,8 +22,10 @@ import { formatAmount } from "@/lib/beryva/units";
 import { WALLET_NETWORKS, walletAsset } from "@/lib/beryva/networks";
 import { PIN_LENGTH } from "@/lib/beryva/keys/slots";
 import { PIN_LIMITS } from "@/lib/beryva/limits";
-import { PREPARE_FRESH_SECONDS } from "@/lib/beryva/send-config";
-import type { PreparedSendView, SendView } from "@/types/beryva";
+import { PREPARE_FRESH_SECONDS, SOL_SIGNATURE_FEE } from "@/lib/beryva/send-config";
+import { checkNameMessage, type NameIntent } from "@/lib/beryva/names/tx";
+import { fullName } from "@/lib/beryva/names/rules";
+import type { NameStepView, PreparedSendView, SendView } from "@/types/beryva";
 
 /**
  * Phase I-5: the confirm key page (docs/beryva-key-design.md 6.3). It
@@ -44,15 +46,33 @@ import type { PreparedSendView, SendView } from "@/types/beryva";
  *
  * Phase I-7: selling crypto for naira sends it to Beryva's test treasury
  * through this page; it says so, and goes back to the naira receipt.
+ *
+ * Phase W-1: Beryl Names actions too. The page reads the transaction back
+ * (lib/beryva/names/tx.ts: one Beryl Names instruction, that name, this
+ * wallet, the reviewed new owner or records) before it offers the lock.
  */
 interface Decoded {
-  kind: "transfer" | "approve" | "swap";
+  kind: "transfer" | "approve" | "swap" | "name";
   to: string;
   amount: bigint;
   fee: bigint;
   minOut?: bigint;
   recipient?: string;
   deadline?: number;
+  intent?: NameIntent;
+}
+
+function nameIntent(n: NameStepView): NameIntent {
+  return { action: n.action, name: n.name, owner: n.owner, newOwner: n.newOwner ?? null, records: n.records ?? null, withPrimary: Boolean(n.withPrimary) };
+}
+
+/** Phase W-1: a Beryl Names step, read back from its bytes. Null when it isn't exactly the reviewed action. */
+async function decodeName(p: PreparedSendView): Promise<Decoded | null> {
+  if (p.send.asset !== "SOL" || !p.send.names) return null;
+  const intent = nameIntent(p.send.names);
+  const check = await checkNameMessage(decodeSolMessage(p.unsigned.payload), intent);
+  if (!check.ok || check.from !== p.send.from) return null;
+  return { kind: "name", to: p.send.to, amount: 0n, fee: SOL_SIGNATURE_FEE, intent };
 }
 
 function decode(p: PreparedSendView): Decoded {
@@ -84,6 +104,7 @@ const AFTER: Record<Decoded["kind"], { button: string; again: string; againHref:
   transfer: { button: "Confirm and send", again: "Start a new send", againHref: "/wallet/send", cancel: "Cancel send" },
   swap: { button: "Confirm and swap", again: "Start a new swap", againHref: "/wallet/swap", cancel: "Cancel swap" },
   approve: { button: "Confirm approval", again: "Back to Swap", againHref: "/wallet/swap?from=usdc", cancel: "Cancel approval" },
+  name: { button: "Confirm", again: "Back to Names", againHref: "/wallet/names", cancel: "Cancel" },
 };
 
 type Stage = { kind: "loading" } | { kind: "ready" } | { kind: "sending" } | { kind: "done"; send: SendView } | { kind: "blocked"; message: string; sendKind?: SendView["kind"] };
@@ -99,14 +120,17 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
   const prepare = useCallback(async (): Promise<{ view: PreparedSendView; decoded: Decoded; at: number } | null> => {
     try {
       const view = await api.post<PreparedSendView>(`/api/beryva/sends/${sendId}/prepare`);
-      let decoded: Decoded;
+      let decoded: Decoded | null;
       try {
-        decoded = decode(view);
+        decoded = view.send.kind === "name" ? await decodeName(view) : decode(view);
       } catch {
+        decoded = null;
+      }
+      if (!decoded) {
         setStage({ kind: "blocked", message: "This transaction isn't one Beryva can show you clearly, so it won't be signed. Start again.", sendKind: view.send.kind });
         return null;
       }
-      if (!matches(view, decoded)) {
+      if (decoded.kind !== "name" && !matches(view, decoded)) {
         setStage({ kind: "blocked", message: "The transaction doesn't match the send you reviewed, so it won't be signed. Start again.", sendKind: view.send.kind });
         return null;
       }
@@ -162,14 +186,18 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
       expect:
         current.view.send.kind === "transfer"
           ? { to: current.view.send.to, amount: current.view.send.amount }
-          : { to: current.view.send.to, amount: current.view.send.amount, kind: current.view.send.kind, minOut: current.view.send.swap?.minOut },
+          : current.view.send.kind === "name" && current.view.send.names
+            ? { to: current.view.send.to, amount: "0", kind: "name", name: nameIntent(current.view.send.names) }
+            : { to: current.view.send.to, amount: current.view.send.amount, kind: current.view.send.kind, minOut: current.view.send.swap?.minOut },
     });
     if (res.send.status === "failed") {
       setStage({ kind: "done", send: res.send });
       return;
     }
+    // Phase W-1: back to Names, which follows the change until it confirms.
+    if (res.send.kind === "name") window.location.assign(`/wallet/names?step=${res.send.sendId}`);
     // Phase I-6: after an approval, back to the swap (which follows it until it confirms).
-    if (res.send.kind === "approve") window.location.assign(`/wallet/swap?approval=${res.send.sendId}`);
+    else if (res.send.kind === "approve") window.location.assign(`/wallet/swap?approval=${res.send.sendId}`);
     // Phase I-7: a sale for naira goes back to its naira receipt.
     else if (res.send.naira) window.location.assign(`/wallet/naira/op/${res.send.naira.opId}?done=1`);
     else window.location.assign(res.send.transferId ? `/wallet/tx/${res.send.transferId}?sent=1` : "/wallet/history");
@@ -280,7 +308,9 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-text">This is what your Beryva wallet will sign.</p>
-      {kind === "swap" ? (
+      {kind === "name" && prepared.decoded.intent ? (
+        <NameRows intent={prepared.decoded.intent} network={s.network} feeText={feeText} />
+      ) : kind === "swap" ? (
         <SwapRows decoded={prepared.decoded} send={s} feeText={feeText} />
       ) : kind === "approve" ? (
         <ReviewList>
@@ -302,6 +332,7 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
         <ReviewRow label="To">
           <span className="flex flex-col gap-2">
             {s.naira?.role === "sell" && <span className="font-medium">Beryva&apos;s test treasury, for your naira sale</span>}
+            {s.recipientName && <span className="font-medium">{s.recipientName}</span>}
             {s.recipient && (
               <span className="flex items-center gap-2">
                 <Avatar src={null} name={s.recipient.name} size="md" />
@@ -326,8 +357,14 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
       </ReviewList>
       )}
       <Notice tone="warning" title="Check before you confirm">
-        {kind === "transfer" ? IRREVERSIBLE : kind === "swap" ? "Swaps can't be reversed." : "Approvals stay until they're used by a swap."} This is a test network: nothing here has
-        real money value.
+        {kind === "transfer"
+          ? IRREVERSIBLE
+          : kind === "swap"
+            ? "Swaps can't be reversed."
+            : kind === "name"
+              ? NAME_WARNING[prepared.decoded.intent?.action ?? "register"]
+              : "Approvals stay until they're used by a swap."}{" "}
+        This is a test network: nothing here has real money value.
       </Notice>
 
       <Card className="flex flex-col gap-3">
@@ -385,7 +422,7 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
                 .catch(() => undefined)
                 .finally(() =>
                   window.location.assign(
-                    kind !== "transfer" ? "/wallet/swap" : s.naira ? "/wallet/naira/trade" : s.chat?.chatId ? `/chat/${s.chat.chatId}` : s.chat?.groupId ? `/groups/${s.chat.groupId}` : "/wallet"
+                    kind === "name" ? "/wallet/names" : kind !== "transfer" ? "/wallet/swap" : s.naira ? "/wallet/naira/trade" : s.chat?.chatId ? `/chat/${s.chat.chatId}` : s.chat?.groupId ? `/groups/${s.chat.groupId}` : "/wallet"
                   )
                 );
             }}
@@ -430,6 +467,59 @@ function SwapRows({ decoded, send, feeText }: { decoded: Decoded; send: SendView
       {decoded.deadline !== undefined && (
         <ReviewRow label="Runs until">{new Date(decoded.deadline * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}, then it can&apos;t run</ReviewRow>
       )}
+    </ReviewList>
+  );
+}
+
+/** Phase W-1: what each Beryl Names action can't undo. */
+const NAME_WARNING: Record<NameIntent["action"], string> = {
+  register: "Claiming locks a little test SOL as rent, which comes back if you release the name.",
+  transfer_name: "Once transferred, only the new owner can give the name back. Its records are cleared.",
+  update_records: "Anyone can read a name's records on the network.",
+  set_primary: "Your primary name is public and shows on your profile when it's verified.",
+  clear_primary: "Your profile stops showing a verified name until you set a primary name again.",
+  release: "Once released, anyone can claim this name.",
+};
+
+const NAME_TITLE: Record<NameIntent["action"], string> = {
+  register: "Claim",
+  transfer_name: "Transfer",
+  update_records: "Update records of",
+  set_primary: "Set as primary name",
+  clear_primary: "Stop using as primary name",
+  release: "Release",
+};
+
+/** Phase W-1: a Beryl Names action as the key page reads it from the transaction. */
+function NameRows({ intent, network, feeText }: { intent: NameIntent; network: string; feeText: string }) {
+  const r = intent.records;
+  return (
+    <ReviewList>
+      <ReviewRow label={NAME_TITLE[intent.action]} large>
+        {fullName(intent.name)}
+      </ReviewRow>
+      {intent.action === "transfer_name" && (
+        <ReviewRow label="New owner">
+          <code className="break-all font-mono text-sm">{intent.newOwner}</code>
+        </ReviewRow>
+      )}
+      {intent.action === "update_records" && r && (
+        <>
+          <ReviewRow label="Ethereum address">{r.evm ? <code className="break-all font-mono text-sm">{r.evm}</code> : "None"}</ReviewRow>
+          <ReviewRow label="Solana address">{r.sol ? <code className="break-all font-mono text-sm">{r.sol}</code> : "The wallet that holds the name"}</ReviewRow>
+          <ReviewRow label="Bitcoin address">{r.btc ? <code className="break-all font-mono text-sm">{r.btc}</code> : "None"}</ReviewRow>
+          <ReviewRow label="Avatar link">{r.avatar ? <span className="break-all text-sm">{r.avatar}</span> : "None"}</ReviewRow>
+        </>
+      )}
+      {intent.action === "release" && intent.withPrimary && <ReviewRow label="Also">Stops being your primary name</ReviewRow>}
+      <ReviewRow label="From">
+        <span className="flex flex-col gap-1">
+          <span>Your Beryva wallet</span>
+          <code className="break-all font-mono text-sm">{intent.owner}</code>
+        </span>
+      </ReviewRow>
+      <ReviewRow label="Network">{network}</ReviewRow>
+      <ReviewRow label="Network fee">{feeText}</ReviewRow>
     </ReviewList>
   );
 }
