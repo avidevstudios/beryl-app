@@ -15,6 +15,7 @@ import { walletAsset } from "@/lib/beryva/networks";
 import { swapContracts, type SwapAsset } from "@/lib/beryva/swap-config";
 import { describeSwapCall } from "@/lib/beryva/tx/swap";
 import { isCreatorCallTarget } from "@/lib/beryva/creator/evm";
+import { isEscrowCallTarget } from "@/lib/beryva/p2p/evm";
 
 /**
  * Phase I-5: ETH and USDC sends on Sepolia as EIP-1559 (type 2)
@@ -80,7 +81,9 @@ export type EvmDescription =
    * one of them. Only the raw call is described here; the key worker and the
    * server compare it byte for byte with the reviewed intent (sameCreatorCall).
    */
-  | (EvmBase & { kind: "creator"; asset: "ETH" | "USDC"; to: string; amount: bigint; call: { to: string; data: Hex; value: bigint } });
+  | (EvmBase & { kind: "creator"; asset: "ETH" | "USDC"; to: string; amount: bigint; call: { to: string; data: Hex; value: bigint } })
+  /** Phase I-8: a call to BerylEscrow, or a USDC approval for it; compared with the reviewed intent (sameEscrowCall). */
+  | (EvmBase & { kind: "p2p"; asset: "ETH" | "USDC"; to: string; amount: bigint; call: { to: string; data: Hex; value: bigint } });
 
 /**
  * What an unsigned transaction does, read from its bytes. Throws when it's
@@ -97,6 +100,11 @@ export function describeEvm(unsigned: Hex): EvmDescription {
   const maxFee = tx.gas * tx.maxFeePerGas;
   const base = { maxFee, nonce: tx.nonce };
   const swap = swapContracts();
+  // Phase I-8: the P2P escrow (and USDC approvals for it).
+  if (isEscrowCallTarget(tx.to, tx.data)) {
+    const value = tx.value ?? 0n;
+    return { ...base, kind: "p2p", asset: value > 0n ? "ETH" : "USDC", to: getAddress(tx.to), amount: value, call: { to: getAddress(tx.to), data: tx.data ?? "0x", value } };
+  }
   // Phase W-2: the creator contracts (and USDC approvals for them).
   if (isCreatorCallTarget(tx.to, tx.data)) {
     const value = tx.value ?? 0n;

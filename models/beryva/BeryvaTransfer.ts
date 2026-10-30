@@ -41,7 +41,9 @@ export interface IBeryvaTransfer extends Document {
   counterpartyUserId?: Types.ObjectId | null;
   source: "beryva" | "linked" | "chain";
   /** Phase I-6. Missing on I-5 rows, which are transfers. */
-  kind?: "transfer" | "swap" | "approve" | "tip" | "purchase";
+  kind?: "transfer" | "swap" | "approve" | "tip" | "purchase" | "p2p";
+  /** Phase I-8: a P2P order this row belongs to (crypto locked in escrow, released, refunded). */
+  p2p?: { orderId: Types.ObjectId; ref: string; label: string } | null;
   /** Phase W-2: a tip or paid-post purchase (`kind` "tip" or "purchase"): its payment and what it was for. */
   creator?: { paymentId: Types.ObjectId; label: string } | null;
   swap?: { from: "ETH" | "USDC"; to: "ETH" | "USDC"; amountIn: string; amountOut: string; final: boolean } | null;
@@ -70,7 +72,8 @@ const beryvaTransferSchema = new Schema<IBeryvaTransfer>(
     sendId: { type: Schema.Types.ObjectId, ref: "BeryvaSend", default: null },
     counterpartyUserId: { type: Schema.Types.ObjectId, ref: "User", default: null },
     source: { type: String, enum: ["beryva", "linked", "chain"], required: true },
-    kind: { type: String, enum: ["transfer", "swap", "approve", "tip", "purchase"], default: "transfer" },
+    kind: { type: String, enum: ["transfer", "swap", "approve", "tip", "purchase", "p2p"], default: "transfer" },
+    p2p: { type: new Schema({ orderId: { type: Schema.Types.ObjectId, required: true }, ref: String, label: String }, { _id: false }), default: null },
     creator: { type: new Schema({ paymentId: { type: Schema.Types.ObjectId, required: true }, label: { type: String, maxlength: 80 } }, { _id: false }), default: null },
     swap: {
       type: new Schema(

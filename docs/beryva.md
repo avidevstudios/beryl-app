@@ -442,3 +442,60 @@ At most one run per chain every 30 seconds, triggered by the dashboard. Price an
 
 - **CSP: no change.** The browser never talks to Pinata or a gateway: uploads and decryption happen on the server, "Stored on IPFS" links are plain navigation (not governed by CSP), and paid media comes from Beryl's own route. The server's IPFS origins are recorded with reasons in `lib/security/allowed-origins.ts` (`IPFS_SERVER_ORIGINS`), deliberately outside the CSP lists.
 - **No new npm dependencies.** Rust crates in `solana/` only (`anchor-spl`, `litesvm-token`, owner decision). Solidity uses the existing OpenZeppelin Contracts v5.7.0.
+
+## Phase I-8: the P2P marketplace
+
+People buy and sell test crypto with each other for naira. The seller's coins sit in Beryl's own escrow (a Rust/Anchor program on Solana devnet, a Solidity contract on Sepolia) until the seller releases them; Beryl admins decide disputes, and the server's arbiter key signs their decision on chain. The escrows, their tests and deployments: `docs/contracts.md`, "P2P escrow".
+
+### What a person sees
+
+- **Wallet → P2P** (`/wallet/p2p`): Buy, Sell and My orders tabs. Filters: network, coin, how to pay, an amount in naira; sort by best price, completion or fastest release. Each ad shows the merchant's name, orders, completion rate and average release time, the price per coin (fixed, or "market +x%"), the order range, payment methods, the payment window and their terms. "The crypto is locked in escrow on chain before you pay" is always on the page.
+- **My ads** (`/wallet/p2p/ads`, Tier 2): buy or sell ads with a fixed price or a margin on CoinGecko's NGN price (up to 20% either way), a naira range, payment methods (bank transfer to the seller's own verified bank account, or the Beryva naira balance), a 15, 30 or 60 minute payment window and terms. Pause, resume, edit, delete.
+- **An order** (`/wallet/p2p/order/[id]`): the status and a live timer at every step, the next action for this side only, the seller's bank details once the coins are locked (the account name is the verified one), the escrow's transactions with explorer links, proof of payment (only the two sides and, in a dispute, Beryl's reviewers), the order chat with a system message for every step, and a rating at the end. Releasing, marking paid, cancelling and opening a dispute each ask first, and the seller sees "Never release before the money is in your account. Check your bank or naira balance yourself, not a screenshot." whenever the buyer says they've paid.
+- **Notifications** (`beryva_payment`) for every step, and P2P rows in the wallet history with receipts ("Locked in P2P escrow", "From P2P escrow", "Back from P2P escrow").
+
+### How an order works (`server/beryva/p2p/orders.service.ts`)
+
+1. **Open** (`POST /api/beryva/p2p/orders`, idempotency key). On the server: the ad is live and not yours; nobody blocked anybody; neither side is suspended, banned or frozen; the **P2P kill switch** and the whole-money switch are off; the taker is at least Tier 1 and the ad's owner Tier 2; the amount is within the ad's range, the tier's per-order and 24-hour limits (`P2P_LIMITS`), the new-account cap (₦20,000 per order until 3 completed orders and 7 days) and at most 3 open orders per person. The price is fixed for the order when it opens.
+2. **Fund.** The seller locks the coins within 15 minutes or the order expires. From the Beryva wallet the step is a `BeryvaSend` of kind `p2p`: the key page and the **key worker** rebuild the step from its reviewed intent and compare it byte for byte (Solana: `checkEscrowMessage`, only those instructions, accounts and bytes, from this wallet; Sepolia: `sameEscrowCall`, that contract, that calldata, that ETH), and the Beryva lock is bound to that exact transaction. A USDC funding on Sepolia first approves exactly its amount. From Phantom or MetaMask: the exact transaction, then its hash (`POST …/orders/[id]/external`). **The order is active only when the escrow's own `EscrowFunded` event** names this escrow, seller, buyer, coin and amount. The on-chain deadline is the payment window plus 5 minutes.
+3. **Pay.** By bank transfer outside the app, or from the Beryva naira balance through the I-7 ledger (`POST …/pay-naira`, confirmed with the Beryva lock, a ledger transfer to the seller). The buyer then taps "I've paid", which is signed on chain (`mark_paid`); with the naira balance only after the ledger payment went through. Proof: PNG, JPEG, WebP or PDF up to 2 MB, checked by its bytes.
+4. **Release, refund or dispute.** The seller releases (signed). If the deadline passes and the buyer never marked paid, the seller takes the coins back. The buyer can cancel before paying. After "paid" either side can open a dispute on chain; the event opens an **A-1 dispute case** with the order, the chat and the proof.
+5. **Every step moves the order only from the escrow's own event** in that transaction (or the index, which also catches a step taken outside Beryl). Then history rows, notifications, a system message and the **audit log** (`p2p_ad`, `p2p_order_opened`, `p2p_step`, `p2p_step_confirmed`, `p2p_step_failed`, `p2p_naira_paid`, `p2p_evidence`, `p2p_dispute`, `p2p_resolved`, `p2p_expired`).
+
+**Auto-pause:** a merchant's ads pause themselves after 10 orders below 80% completion, or 2 disputes lost in 30 days.
+
+**The kill switch** (`p2p`) stops new ads, new orders, funding, marking paid and disputes, but never a release, a refund, a cancel or an admin's resolution: coins already in escrow can always leave.
+
+**The order chat** is its own private thread per order (`P2pMessage`), not a DM in the inbox: it belongs to the order, carries the system messages, and admins read it only through a dispute case (audited).
+
+### Disputes (A-1 Disputes, `server/admin/disputes.service.ts`, `server/beryva/p2p/arbiter.ts`)
+
+- The case shows the order, the whole chat (system messages included), the proof, the escrow's transactions and the escrow as it is on chain now (`GET /api/admin/disputes/[id]/order`, audited). Admins with `disputes.resolve` (owner, compliance) decide for the buyer or the seller; an admin who is one of the two sides can't.
+- Deciding signs the escrow's `resolve` with the **arbiter key** (`P2P_ARBITER_SOLANA_KEYPAIR`, `P2P_ARBITER_EVM_PRIVATE_KEY`), built from the same intent rules and read back before it's signed, and the case closes with the decision; the escrow's event settles the order. Both people are notified.
+- **Four-eyes above ₦200,000** (`FOUR_EYES_RESOLVE_KOBO`): the first admin asks (`POST /api/admin/disputes/[id]/resolve-request`, approval kind `resolve_p2p`), a second admin approves, then the arbiter key signs.
+- The arbiter keys are dedicated throwaway test-network keys, separate from the deployers (owner decision, 2026-10-30). The deployers stay the escrows' owners; the running app never reads a deployer key. Mainnet needs a multisig arbiter.
+
+### The event index (`server/beryva/p2p/indexer.ts`)
+
+The same gap-free indexers as W-2: Solana pages back to its cursor and reads the oldest first (40 transactions per run), Sepolia reads 10-block log ranges several at a time (up to 300 per run) from the escrow's deploy block. Each cursor moves only past what was applied. Runs on order reads, at most once per chain every 30 seconds.
+
+### Routes (behind `BERYVA_ENABLED`, sign-in, the Wallet area's lock gate and per-user rate limits, `P2P_RATE_LIMITS`)
+
+`GET /api/beryva/p2p/market`, `GET|POST /api/beryva/p2p/ads`, `PATCH /api/beryva/p2p/ads/[id]`, `GET /api/beryva/p2p/wallets`, `GET|POST /api/beryva/p2p/orders`, `GET /api/beryva/p2p/orders/[id]`, `POST …/[id]/step`, `POST …/[id]/external`, `POST …/[id]/cancel`, `POST …/[id]/pay-naira`, `GET|POST …/[id]/chat`, `GET|POST …/[id]/proof`, `GET …/[id]/proof/[proofId]`, `POST …/[id]/rate`; `GET /api/admin/disputes/[id]/order`, `POST /api/admin/disputes/[id]/resolve-request`.
+
+### Data
+
+- **New** (`models/beryva/p2p/`): `P2pAd`, `P2pOrder`, `P2pMessage` (the order chat), `P2pEvidence` (proof files, private), `P2pIndexCursor`.
+- **Changed:** `BeryvaSend.kind` `p2p` with `p2p` (chain, action, the reviewed intent, the order); `BeryvaTransfer.kind` `p2p` with `p2p` (order, ref, label); `WalletAuditLog` actions `p2p_*`; kill switch `p2p`; approval kind `resolve_p2p` (target type `dispute`); `beryva_payment` events `p2p_*`.
+
+### Env vars added in I-8 (server-only)
+
+| Name | What it is | What to do |
+|---|---|---|
+| `P2P_ARBITER_SOLANA_KEYPAIR` | The Solana arbiter key (a keypair's JSON array). A secret. | Generated into `.env.local` on 2026-10-30 (`AX7g9Ss8skUrArhx2G3iLewLTDUYjXA3bgrAJLvEczzf`). Keep a little devnet SOL on it for fees. |
+| `P2P_ARBITER_EVM_PRIVATE_KEY` | The Sepolia arbiter key. A secret. | Generated into `.env.local` on 2026-10-30 (`0x8Fb8C19A4DeCf7500f6BE7f56522d568e19bFEf5`). Keep a little Sepolia ETH on it for gas. |
+
+### CSP and dependencies
+
+- **CSP: no change.** The pages talk only to Beryl's API; Phantom and MetaMask are reached through their injected providers, as in W-2.
+- **No new npm dependencies.** Rust crates as W-2 (`anchor-spl`, `litesvm-token`). Solidity uses OpenZeppelin Contracts v5.7.0 (`Ownable2Step`, `ReentrancyGuard`, `SafeERC20`).

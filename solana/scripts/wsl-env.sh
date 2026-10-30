@@ -20,7 +20,7 @@ cd "$SOLANA_DIR"
 if [ ! -e target ]; then ln -s "$CARGO_TARGET_DIR" target; fi
 mkdir -p "$CARGO_TARGET_DIR/deploy"
 # Each program's own keypair (its address) is kept outside the repo.
-for PROGRAM in beryl_names beryl_tips; do
+for PROGRAM in beryl_names beryl_tips beryl_escrow; do
   PROGRAM_KEY="$HOME/.config/beryl/$PROGRAM-program-keypair.json"
   if [ -f "$PROGRAM_KEY" ] && [ ! -f "$CARGO_TARGET_DIR/deploy/$PROGRAM-keypair.json" ]; then
     cp "$PROGRAM_KEY" "$CARGO_TARGET_DIR/deploy/$PROGRAM-keypair.json"

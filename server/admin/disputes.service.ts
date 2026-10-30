@@ -7,6 +7,7 @@ import { Dispute, DisputeEvidence, type IDispute } from "@/models/admin/Dispute"
 import { audit, adminFail, need, oid, reasonOf, validId, type AdminActor, type AdminFailure } from "@/server/admin/audit";
 import { peopleById, type PersonRef } from "@/server/admin/views";
 import { DISPUTE_CLOSED, DISPUTE_STATES, EVIDENCE, type DisputeState } from "@/lib/admin/config";
+import { FOUR_EYES_RESOLVE_KOBO } from "@/lib/beryva/p2p/config";
 
 /**
  * Phase A-1: the disputes framework for I-8 (P2P). Cases with states,
@@ -168,10 +169,22 @@ export async function moveDispute(actor: AdminActor, disputeId: string, input: {
   if (typeof reason !== "string") return reason;
   if (!validId(disputeId)) return adminFail("not_found", "That case doesn't exist.");
   await connectToDatabase();
-  const d = await Dispute.findById(disputeId).select("state ref buyerId sellerId").lean();
+  const d = await Dispute.findById(disputeId).select("state ref buyerId sellerId orderRef").lean();
   if (!d) return adminFail("not_found", "That case doesn't exist.");
   if (d.buyerId.toString() === actor.userId || d.sellerId.toString() === actor.userId) return adminFail("forbidden", "You're one of the two sides of this case, so another admin has to handle it.");
   if (!DISPUTE_MOVES[d.state].includes(to)) return adminFail("conflict", "A case can't move to that state from where it is now.");
+  // Phase I-8: a P2P case is resolved on chain by the arbiter key; large ones need a second admin (four-eyes).
+  if (resolving) {
+    const { orderOfCase } = await import("@/server/beryva/p2p/arbiter");
+    const order = await orderOfCase(d.orderRef);
+    if (order) {
+      if (order.naira > FOUR_EYES_RESOLVE_KOBO) return adminFail("four_eyes", "This order is large: ask for a second admin's approval (Request four-eyes resolution).");
+      const r = await resolveCaseOnChain(disputeId, to === "resolved_buyer", actor.userId, reason);
+      if (!r.ok) return adminFail("failed", r.message);
+      await audit(actor, { action: "move_dispute", targetType: "dispute", targetId: disputeId, reason, detail: `${d.ref}: resolved on chain for the ${to === "resolved_buyer" ? "buyer" : "seller"}, ${r.hash}` });
+      return { ok: true };
+    }
+  }
   const closing = DISPUTE_CLOSED.includes(to);
   // Atomic on the state it was read in: two admins moving it at once can't both win.
   const res = await Dispute.updateOne(
@@ -181,6 +194,108 @@ export async function moveDispute(actor: AdminActor, disputeId: string, input: {
   if (res.modifiedCount === 0) return adminFail("conflict", "Someone else changed this case. Reload it.");
   await audit(actor, { action: "move_dispute", targetType: "dispute", targetId: disputeId, reason, detail: `${d.ref}: ${d.state} to ${to}` });
   return { ok: true };
+}
+
+/**
+ * Phase I-8: the arbiter key settles a P2P case's escrow on chain, then the
+ * case closes with the decision (the escrow's own event also closes it).
+ * Used directly for normal orders and by four-eyes for large ones.
+ */
+export async function resolveCaseOnChain(disputeId: string, toBuyer: boolean, adminUserId: string, reason: string): Promise<{ ok: true; hash: string } | { ok: false; message: string }> {
+  await connectToDatabase();
+  const d = await Dispute.findById(disputeId);
+  const { orderOfCase, arbiterResolve } = await import("@/server/beryva/p2p/arbiter");
+  const order = d ? await orderOfCase(d.orderRef) : null;
+  if (!d || !order) return { ok: false, message: "That case isn't about a P2P order." };
+  const r = await arbiterResolve(order, toBuyer, { adminUserId, disputeRef: d.ref });
+  if (!r.ok) return { ok: false, message: r.message };
+  const state: DisputeState = toBuyer ? "resolved_buyer" : "resolved_seller";
+  await Dispute.updateOne(
+    { _id: d._id },
+    { $set: { state, closedAt: d.closedAt ?? new Date() }, $push: { timeline: { at: new Date(), by: oid(adminUserId), kind: "state", state, text: `${reason} (on chain: ${r.hash})`.slice(0, 2000) } } }
+  );
+  return { ok: true, hash: r.hash };
+}
+
+/**
+ * Phase I-8: the P2P order behind a case, for the admin deciding it: the
+ * order, its chat (system messages included), its transactions and the
+ * escrow as it stands on chain now. Every read is in the admin audit log.
+ */
+export interface CaseOrderView {
+  ref: string;
+  status: string;
+  chain: "solana" | "sepolia";
+  asset: string;
+  amountText: string;
+  nairaText: string;
+  method: string;
+  bank: { bankName: string; accountNumber: string; accountName: string } | null;
+  buyerAddress: string;
+  sellerAddress: string;
+  deadline: string | null;
+  nairaPaid: boolean;
+  fourEyes: boolean;
+  onChain: { state: string; amount: string; feeBps: number; deadline: string | null } | null;
+  txs: { step: string; hash: string; url: string; at: string }[];
+  chat: { id: string; from: "buyer" | "seller" | "system"; text: string; at: string }[];
+}
+
+export async function caseOrder(actor: AdminActor, disputeId: string): Promise<{ ok: true; order: CaseOrderView | null } | AdminFailure> {
+  const denied = await need(actor, "disputes.view", "view_case_order", { type: "dispute", id: disputeId });
+  if (denied) return denied;
+  if (!validId(disputeId)) return adminFail("not_found", "That case doesn't exist.");
+  await connectToDatabase();
+  const d = await Dispute.findById(disputeId).select("ref orderRef").lean();
+  if (!d) return adminFail("not_found", "That case doesn't exist.");
+  const { orderOfCase } = await import("@/server/beryva/p2p/arbiter");
+  const o = await orderOfCase(d.orderRef);
+  if (!o) return { ok: true, order: null };
+  const [{ P2pMessage }, { p2pChain }, { decodeEscrowAccount }, { EVM_STATES }, { txExplorerUrl }, { formatUnitsDown }, { nairaText }] = await Promise.all([
+    import("@/models/beryva/p2p/P2pOrder"),
+    import("@/server/beryva/p2p/chain"),
+    import("@/lib/beryva/p2p/solana"),
+    import("@/lib/beryva/p2p/evm"),
+    import("@/lib/beryva/creator/config"),
+    import("@/lib/beryva/creator/amounts"),
+    import("@/server/beryva/p2p/common"),
+  ]);
+  let onChain: CaseOrderView["onChain"] = null;
+  try {
+    if (o.chain === "solana") {
+      const raw = await p2pChain().sol.account(o.escrowKey);
+      const e = raw ? decodeEscrowAccount(raw) : null;
+      onChain = e ? { state: e.state, amount: e.amount.toString(), feeBps: e.feeBps, deadline: new Date(e.deadline * 1000).toISOString() } : { state: "closed (settled or never funded)", amount: "0", feeBps: 0, deadline: null };
+    } else {
+      const e = await p2pChain().evm.escrow(o.escrowKey as `0x${string}`);
+      onChain = { state: EVM_STATES[e.state] ?? String(e.state), amount: e.amount.toString(), feeBps: e.feeBps, deadline: e.deadline ? new Date(e.deadline * 1000).toISOString() : null };
+    }
+  } catch {
+    onChain = null;
+  }
+  const messages = await P2pMessage.find({ orderId: o._id }).sort({ createdAt: 1 }).limit(500).lean();
+  await audit(actor, { action: "view_case_order", targetType: "dispute", targetId: disputeId, detail: `${d.ref}: order ${o.ref}, chat and escrow read` });
+  return {
+    ok: true,
+    order: {
+      ref: o.ref,
+      status: o.status,
+      chain: o.chain,
+      asset: o.asset,
+      amountText: `${formatUnitsDown(BigInt(o.amount), o.asset)} ${o.asset}`,
+      nairaText: nairaText(o.naira),
+      method: o.method,
+      bank: o.bank ?? null,
+      buyerAddress: o.buyer.address,
+      sellerAddress: o.seller.address,
+      deadline: o.deadline ? new Date(o.deadline * 1000).toISOString() : null,
+      nairaPaid: Boolean(o.nairaPaidAt),
+      fourEyes: o.naira > FOUR_EYES_RESOLVE_KOBO,
+      onChain,
+      txs: o.txs.map((t) => ({ step: t.step, hash: t.hash, url: txExplorerUrl(o.chain, t.hash), at: t.at.toISOString() })),
+      chat: messages.map((m) => ({ id: m._id.toString(), from: !m.senderId ? "system" : m.senderId.equals(o.buyerId) ? "buyer" : "seller", text: m.text, at: m.createdAt.toISOString() })),
+    },
+  };
 }
 
 export async function noteDispute(actor: AdminActor, disputeId: string, input: { text: unknown }): Promise<{ ok: true } | AdminFailure> {
@@ -215,7 +330,8 @@ export async function assignDispute(actor: AdminActor, disputeId: string, input:
 }
 
 /** Magic bytes of the allowed types: the file must be what it says it is. */
-function sniff(bytes: Buffer): string | null {
+/** Phase I-8: also used for P2P payment proof. */
+export function sniff(bytes: Buffer): string | null {
   if (bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
   if (bytes.subarray(0, 4).toString("latin1") === "RIFF" && bytes.subarray(8, 12).toString("latin1") === "WEBP") return "image/webp";

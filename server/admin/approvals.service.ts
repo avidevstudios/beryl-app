@@ -45,7 +45,7 @@ export interface ApprovalView {
   summary: string;
   reason: string;
   status: IAdminApproval["status"];
-  targetType: "user" | "switch";
+  targetType: "user" | "switch" | "dispute";
   targetId: string;
   requestedBy: { userId: string; name: string };
   requestedAt: string;
@@ -92,7 +92,9 @@ export type RequestInput =
   | { kind: "ledger_adjustment"; userId: string; direction: "credit" | "debit"; amount: number; reason: unknown }
   | { kind: "unfreeze_money"; userId: string; reason: unknown }
   | { kind: "raise_limits"; userId: string; perTransfer?: number | null; dailyOut?: number | null; tradePerOrder?: number | null; tradeDaily?: number | null; untilDays: number; reason: unknown }
-  | { kind: "resume_switch"; key: KillSwitchKey; reason: unknown };
+  | { kind: "resume_switch"; key: KillSwitchKey; reason: unknown }
+  /** Phase I-8: resolving a P2P dispute above FOUR_EYES_RESOLVE_KOBO. */
+  | { kind: "resolve_p2p"; disputeId: string; toBuyer: boolean; reason: unknown };
 
 const positiveKobo = (v: unknown) => typeof v === "number" && Number.isSafeInteger(v) && v > 0;
 
@@ -102,7 +104,17 @@ async function userLabel(userId: Types.ObjectId): Promise<string | null> {
 }
 
 /** Checks a request and works out what will run, without running it. */
-async function plan(input: RequestInput): Promise<{ targetType: "user" | "switch"; targetId: string; payload: Record<string, unknown>; summary: string } | AdminFailure> {
+async function plan(input: RequestInput): Promise<{ targetType: "user" | "switch" | "dispute"; targetId: string; payload: Record<string, unknown>; summary: string } | AdminFailure> {
+  if (input.kind === "resolve_p2p") {
+    if (!validId(input.disputeId)) return adminFail("bad_input", "Pick a case.");
+    const { Dispute } = await import("@/models/admin/Dispute");
+    const { orderOfCase } = await import("@/server/beryva/p2p/arbiter");
+    const d = await Dispute.findById(input.disputeId).select("ref orderRef state").lean();
+    const order = d ? await orderOfCase(d.orderRef) : null;
+    if (!d || !order) return adminFail("not_found", "That case isn't about a P2P order.");
+    if (order.status !== "disputed") return adminFail("conflict", "That order isn't in dispute on chain.");
+    return { targetType: "dispute", targetId: input.disputeId, payload: { disputeId: input.disputeId, toBuyer: Boolean(input.toBuyer) }, summary: `Resolve ${d.ref} (order ${order.ref}) for the ${input.toBuyer ? "buyer" : "seller"}` };
+  }
   if (input.kind === "resume_switch") {
     if (!KILL_SWITCHES.includes(input.key)) return adminFail("bad_input", "That switch doesn't exist.");
     const row = await KillSwitch.findOne({ key: input.key }).lean();
@@ -241,6 +253,11 @@ export async function cancelApproval(actor: AdminActor, approvalId: string): Pro
 async function execute(row: IAdminApproval): Promise<{ ok: boolean; result: string }> {
   try {
     const p = row.payload as Record<string, unknown>;
+    if (row.kind === "resolve_p2p") {
+      const { resolveCaseOnChain } = await import("@/server/admin/disputes.service");
+      const r = await resolveCaseOnChain(String(p.disputeId), Boolean(p.toBuyer), row.decidedBy!.toString(), `four-eyes ${row._id}: ${row.reason}`);
+      return r.ok ? { ok: true, result: `Resolved on chain: ${r.hash}` } : { ok: false, result: r.message };
+    }
     if (row.kind === "resume_switch") {
       const res = await KillSwitch.updateOne({ key: p.key, paused: true }, { $set: { paused: false, changedBy: row.decidedBy, changedAt: new Date() } });
       return res.modifiedCount === 1 ? { ok: true, result: "Turned back on." } : { ok: false, result: "It was already on." };

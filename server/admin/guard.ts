@@ -82,6 +82,7 @@ const STATUS: Record<AdminFailure["reason"], number> = {
   expired: 410,
   rate_limited: 429,
   failed: 502,
+  four_eyes: 409,
 };
 
 export function adminFailure(failure: AdminFailure): Response {

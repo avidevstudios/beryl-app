@@ -187,6 +187,15 @@ const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.e
  * the key worker before it signs and the server before it relays.
  */
 export async function checkTipsMessage(message: Uint8Array, expect: TipsIntent): Promise<TipsCheck> {
+  return checkMessageAgainst(message, signerOf(expect), await tipsInstructions(expect));
+}
+
+/**
+ * The shared read-back (W-2 tips, I-8 escrow): a legacy message signed and
+ * paid by `signer` alone, holding exactly `want` (the same programs, the same
+ * accounts in the same order, the same bytes) and nothing else.
+ */
+export function checkMessageAgainst(message: Uint8Array, signer: string, want: Instruction[]): TipsCheck {
   let m;
   try {
     m = getCompiledTransactionMessageDecoder().decode(message);
@@ -196,8 +205,7 @@ export async function checkTipsMessage(message: Uint8Array, expect: TipsIntent):
   if (m.version !== "legacy" || m.header.numSignerAccounts !== 1) return refused("Only your wallet may sign this. Nothing was signed.");
   const accounts = m.staticAccounts as string[];
   const from = accounts[0]!;
-  if (from !== signerOf(expect)) return refused("This transaction isn't from your wallet. Nothing was signed.");
-  const want = await tipsInstructions(expect);
+  if (from !== signer) return refused("This transaction isn't from your wallet. Nothing was signed.");
   if (m.instructions.length !== want.length) return refused();
   for (let n = 0; n < want.length; n++) {
     const got = m.instructions[n]!;
@@ -209,6 +217,18 @@ export async function checkTipsMessage(message: Uint8Array, expect: TipsIntent):
     if (!sameBytes(plain(got.data ?? new Uint8Array()), plain(exp.data))) return refused();
   }
   return { ok: true, from };
+}
+
+/** A legacy message of these instructions, paid and signed by `payer`. */
+export function compileMessage(payer: string, instructions: Instruction[], life: { blockhash: string; lastValidBlockHeight: bigint }): Uint8Array {
+  const withPayer = setTransactionMessageFeePayer(address(payer), createTransactionMessage({ version: "legacy" }));
+  const withLifetime = setTransactionMessageLifetimeUsingBlockhash({ blockhash: blockhash(life.blockhash), lastValidBlockHeight: life.lastValidBlockHeight }, withPayer);
+  return plain(getCompiledTransactionMessageEncoder().encode(compileTransactionMessage(appendTransactionMessageInstructions(instructions, withLifetime))));
+}
+
+/** Creates `owner`'s USDC account if it's missing (idempotent), paid by `payer`. */
+export async function createUsdcAtaIx(payer: string, owner: string): Promise<Instruction> {
+  return createAtaIx(payer, owner);
 }
 
 // ---------------------------------------------------------------------------

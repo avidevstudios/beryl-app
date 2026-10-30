@@ -12,15 +12,16 @@ import { PageHeader, Person, QueryState, ReasonDialog, Section, StatusWord, Tabl
 import { useAdminAction, useAdminMe, useAdminQuery } from "@/hooks/admin/use-admin";
 import { adminApi, errorText } from "@/lib/admin/api";
 import { useQueryClient } from "@tanstack/react-query";
-import type { DisputeRow, DisputeView } from "@/server/admin/disputes.service";
+import type { CaseOrderView, DisputeRow, DisputeView } from "@/server/admin/disputes.service";
 import type { PersonRef } from "@/server/admin/views";
 import { can, DISPUTE_STATE_LABELS, type DisputeState } from "@/lib/admin/config";
 import { cn } from "@/lib/utils";
 
 /**
- * Phase A-1: the disputes framework for I-8 (P2P). Cases, states,
- * evidence, internal notes and the timeline. Resolving only records the
- * decision until I-8 links cases to escrow.
+ * Phase A-1: the disputes framework. Cases, states, evidence, internal
+ * notes and the timeline. Phase I-8: a P2P case shows its order (chat and
+ * escrow), and resolving it settles the escrow on chain with the arbiter
+ * key; a large one asks a second admin first (four-eyes).
  */
 export function AdminDisputes() {
   const [state, setState] = useState<"open" | "closed" | "mine">("open");
@@ -109,6 +110,10 @@ export function AdminDisputePage({ disputeId }: { disputeId: string }) {
   const admins = useAdminQuery<{ items: (PersonRef & { role: string })[] }>(can(role, "disputes.manage") ? "/api/admin/admins" : null);
   const move = useAdminAction<{ state: DisputeState; reason: string }>(`/api/admin/disputes/${disputeId}/state`);
   const assign = useAdminAction<{ adminUserId: string; reason: string }>(`/api/admin/disputes/${disputeId}/assign`);
+  const order = useAdminQuery<{ order: CaseOrderView | null }>(`/api/admin/disputes/${disputeId}/order`);
+  const askFourEyes = useAdminAction<{ toBuyer: boolean; reason: string }>(`/api/admin/disputes/${disputeId}/resolve-request`);
+  const [asking, setAsking] = useState<boolean | null>(null);
+  const p2p = order.data?.order ?? null;
   const [moving, setMoving] = useState<DisputeState | null>(null);
   const [assigning, setAssigning] = useState(false);
   const [assignee, setAssignee] = useState("");
@@ -154,7 +159,7 @@ export function AdminDisputePage({ disputeId }: { disputeId: string }) {
               <Section title="Move the case">
                 <div className="flex flex-wrap gap-2">
                   {d.moves
-                    .filter((s) => !resolve(s) || can(role, "disputes.resolve"))
+                    .filter((s) => !resolve(s) || (can(role, "disputes.resolve") && !p2p?.fourEyes))
                     .map((s) => (
                       <Button key={s} size="sm" variant={s === "cancelled" ? "destructive" : "secondary"} onClick={() => setMoving(s)}>
                         {DISPUTE_STATE_LABELS[s]}
@@ -164,11 +169,28 @@ export function AdminDisputePage({ disputeId }: { disputeId: string }) {
                     {d.assignedTo ? `With ${d.assignedTo.name}. Reassign` : "Assign"}
                   </Button>
                 </div>
-                {d.moves.some(resolve) && (
-                  <Notice title="No money moves yet">Resolving records the decision only. From I-8 it will release or return the escrow.</Notice>
+                {p2p?.fourEyes && d.moves.some(resolve) && can(role, "disputes.resolve") && (
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="secondary" onClick={() => setAsking(true)}>
+                      Request four-eyes: buyer
+                    </Button>
+                    <Button size="sm" variant="secondary" onClick={() => setAsking(false)}>
+                      Request four-eyes: seller
+                    </Button>
+                  </div>
                 )}
+                {d.moves.some(resolve) &&
+                  (p2p ? (
+                    <Notice title="Resolving moves the crypto">
+                      Resolving for the buyer releases the escrow to the buyer; for the seller it returns it to the seller. The arbiter key signs it on chain and it can&apos;t be undone.
+                      {p2p.fourEyes && " This order is large, so a second admin must approve the resolution."}
+                    </Notice>
+                  ) : (
+                    <Notice title="No money moves">This case isn&apos;t about a P2P order, so resolving records the decision only.</Notice>
+                  ))}
               </Section>
             )}
+            {p2p && <CaseOrder o={p2p} />}
             <Evidence d={d} canAdd={can(role, "disputes.manage") && d.moves.length > 0} />
             <Timeline d={d} canNote={can(role, "disputes.manage") && d.moves.length > 0} />
           </>
@@ -182,6 +204,15 @@ export function AdminDisputePage({ disputeId }: { disputeId: string }) {
           destructive={moving === "cancelled"}
           onClose={() => setMoving(null)}
           onConfirm={(reason) => move.mutateAsync({ state: moving, reason })}
+        />
+      )}
+      {asking !== null && (
+        <ReasonDialog
+          title={`Ask a second admin to resolve for the ${asking ? "buyer" : "seller"}?`}
+          description="Another admin with permission to resolve must approve it. Then the arbiter key settles the escrow on chain."
+          confirmLabel="Request approval"
+          onClose={() => setAsking(null)}
+          onConfirm={(reason) => askFourEyes.mutateAsync({ toBuyer: asking, reason })}
         />
       )}
       {assigning && (
@@ -329,6 +360,80 @@ function Timeline({ d, canNote }: { d: DisputeView; canNote: boolean }) {
           </li>
         ))}
       </ol>
+    </Section>
+  );
+}
+
+/** Phase I-8: the order behind a P2P case: what was agreed, the escrow now, the transactions and the chat. */
+function CaseOrder({ o }: { o: CaseOrderView }) {
+  return (
+    <Section title={`Order ${o.ref}`}>
+      <Card className="grid gap-3 text-sm sm:grid-cols-3">
+        <div>
+          <p className="text-xs text-text-muted">Order</p>
+          <p className="text-text">
+            {o.amountText} for {o.nairaText}
+          </p>
+          <p className="text-text-muted">
+            {o.chain === "solana" ? "Solana devnet" : "Ethereum Sepolia"}, {o.method === "bank" ? "bank transfer" : "Beryva naira balance"}
+          </p>
+        </div>
+        <div>
+          <p className="text-xs text-text-muted">Status here</p>
+          <p className="text-text">{o.status}</p>
+          {o.method === "naira_balance" && <p className="text-text-muted">{o.nairaPaid ? "Naira paid through the ledger" : "No naira payment in the ledger"}</p>}
+        </div>
+        <div>
+          <p className="text-xs text-text-muted">Escrow on chain now</p>
+          {o.onChain ? (
+            <p className="text-text">
+              {o.onChain.state}, fee {o.onChain.feeBps / 100}%
+            </p>
+          ) : (
+            <p className="text-text-muted">Couldn&apos;t read the network.</p>
+          )}
+        </div>
+        <div className="sm:col-span-3">
+          <p className="text-xs text-text-muted">Buyer&apos;s wallet</p>
+          <Mono>{o.buyerAddress}</Mono>
+          <p className="mt-2 text-xs text-text-muted">Seller&apos;s wallet</p>
+          <Mono>{o.sellerAddress}</Mono>
+          {o.bank && (
+            <p className="mt-2 text-text-muted">
+              Seller&apos;s bank: {o.bank.bankName}, {o.bank.accountNumber}, {o.bank.accountName}
+            </p>
+          )}
+        </div>
+      </Card>
+      {o.txs.length > 0 && (
+        <Table head={["Step", "Transaction", "When"]} label="Order transactions">
+          {o.txs.map((t) => (
+            <tr key={t.hash + t.step}>
+              <Td>{t.step}</Td>
+              <Td>
+                <a href={t.url} target="_blank" rel="noreferrer" className="text-accent-text hover:underline">
+                  <Mono>{`${t.hash.slice(0, 10)}...${t.hash.slice(-6)}`}</Mono>
+                </a>
+              </Td>
+              <Td>
+                <When at={t.at} />
+              </Td>
+            </tr>
+          ))}
+        </Table>
+      )}
+      <Card className="flex max-h-96 flex-col gap-2 overflow-y-auto text-sm">
+        <p className="text-xs text-text-muted">Order chat (read only)</p>
+        {o.chat.length === 0 && <p className="text-text-muted">No messages.</p>}
+        {o.chat.map((m) => (
+          <p key={m.id} className={cn(m.from === "system" && "text-text-muted")}>
+            <span className="font-medium">{m.from === "system" ? "Beryl" : m.from === "buyer" ? "Buyer" : "Seller"}:</span> {m.text}{" "}
+            <span className="text-xs text-text-muted">
+              <When at={m.at} />
+            </span>
+          </p>
+        ))}
+      </Card>
     </Section>
   );
 }

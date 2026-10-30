@@ -83,6 +83,19 @@ export type NairaNotificationEvent =
   | "naira_sell_failed";
 /** Phase W-2: tips and paid-post sales, for the creator; a tip sent or a post unlocked, for the payer. */
 export type CreatorNotificationEvent = "tip_received" | "sale_received" | "tip_sent" | "purchase_done";
+/** Phase I-8: every step of a P2P order, for the buyer and the seller. `detail` is "event|ref|amount". */
+export type P2pNotificationEvent =
+  | "p2p_order_opened"
+  | "p2p_escrow_funded"
+  | "p2p_marked_paid"
+  | "p2p_released"
+  | "p2p_refunded"
+  | "p2p_cancelled"
+  | "p2p_expired"
+  | "p2p_dispute_opened"
+  | "p2p_resolved_buyer"
+  | "p2p_resolved_seller"
+  | "p2p_message";
 const LISTED_NOTIFICATION_TYPES: readonly string[] = [...APP_NOTIFICATION_TYPES, ...SECURITY_NOTIFICATION_TYPES, ...PAYMENT_NOTIFICATION_TYPES];
 
 export const NOTIFICATION_READ_RATE_LIMIT = { limit: 120, windowSeconds: 60 };
@@ -307,11 +320,11 @@ export async function createNotifications(
 export async function createPaymentNotification(input: {
   userId: string | Types.ObjectId;
   actorId?: Types.ObjectId | null;
-  event: "sent" | "confirmed" | "failed" | "received" | "received_from" | "swap_sent" | "swap_confirmed" | "swap_failed" | NairaNotificationEvent | CreatorNotificationEvent;
+  event: "sent" | "confirmed" | "failed" | "received" | "received_from" | "swap_sent" | "swap_confirmed" | "swap_failed" | NairaNotificationEvent | CreatorNotificationEvent | P2pNotificationEvent;
   detail: string;
   transferId: Types.ObjectId;
   /** Phase I-7: "naira_op" when `transferId` is a naira operation (its receipt is /wallet/naira/op/…). */
-  entityType?: "beryva_transfer" | "naira_op";
+  entityType?: "beryva_transfer" | "naira_op" | "p2p_order";
 }): Promise<void> {
   await safely("creating beryva_payment", async () => {
     await connectToDatabase();
@@ -321,7 +334,8 @@ export async function createPaymentNotification(input: {
       const blocked = await Block.exists({ $or: [{ blockerId: userId, blockedId: actorId }, { blockerId: actorId, blockedId: userId }] });
       if (blocked) return;
     }
-    const key = `beryva_payment:${input.transferId.toString()}:${input.event}`;
+    // Phase I-8: a P2P order's events go to both sides, so its key also names the recipient.
+    const key = `beryva_payment:${input.transferId.toString()}:${input.event}${input.entityType === "p2p_order" ? `:${userId.toString()}` : ""}`;
     const now = new Date();
     const res = await Notification.updateOne(
       { dedupeKey: key },
@@ -527,6 +541,8 @@ async function toViews(rows: LeanNotification[]): Promise<NotificationView[]> {
     else if (type === "beryl_notice") href = noticeHref(row.detail);
     // Phase I-5: payments open their receipt.
     else if (type === "beryva_payment" && row.entityType === "naira_op") href = row.entityId ? `/wallet/naira/op/${row.entityId.toString()}` : "/wallet/naira";
+    // Phase I-8: a P2P order's page.
+    else if (type === "beryva_payment" && row.entityType === "p2p_order") href = row.entityId ? `/wallet/p2p/order/${row.entityId.toString()}` : "/wallet/p2p";
     else if (type === "beryva_payment") href = row.entityId ? `/wallet/tx/${row.entityId.toString()}` : "/wallet/history";
     else if (row.chatId) href = `/chat/${row.chatId.toString()}`;
     else if (row.groupId) href = group ? `/groups/${group._id.toString()}` : null;

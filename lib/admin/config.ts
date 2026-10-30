@@ -106,7 +106,7 @@ export function can(role: AdminRole | null | undefined, permission: AdminPermiss
 // ---------------------------------------------------------------------------
 // Four-eyes: high-risk actions wait for a second admin before they take effect.
 
-export const FOUR_EYES_KINDS = ["ledger_adjustment", "unfreeze_money", "raise_limits", "resume_switch"] as const;
+export const FOUR_EYES_KINDS = ["ledger_adjustment", "unfreeze_money", "raise_limits", "resume_switch", "resolve_p2p"] as const;
 export type FourEyesKind = (typeof FOUR_EYES_KINDS)[number];
 
 /** Who may ask for, and who may approve, each high-risk action. The approver is never the one who asked. */
@@ -115,6 +115,7 @@ export const FOUR_EYES_PERMISSION: Record<FourEyesKind, AdminPermission> = {
   unfreeze_money: "users.unfreeze_money",
   raise_limits: "users.raise_limits",
   resume_switch: "switches.resume",
+  resolve_p2p: "disputes.resolve",
 };
 
 export const FOUR_EYES_LABELS: Record<FourEyesKind, string> = {
@@ -122,6 +123,7 @@ export const FOUR_EYES_LABELS: Record<FourEyesKind, string> = {
   unfreeze_money: "Unfreeze money",
   raise_limits: "Raise limits",
   resume_switch: "Turn a money feature back on",
+  resolve_p2p: "Resolve a large P2P dispute",
 };
 
 /** A request nobody decided on stops working after this long. */
@@ -159,7 +161,7 @@ export const ADMIN_RATE_LIMITS = {
 // ---------------------------------------------------------------------------
 // Kill switches
 
-export const KILL_SWITCHES = ["money", "sends", "swaps", "naira_transfers", "trades", "creator"] as const;
+export const KILL_SWITCHES = ["money", "sends", "swaps", "naira_transfers", "trades", "creator", "p2p"] as const;
 export type KillSwitchKey = (typeof KILL_SWITCHES)[number];
 
 export const KILL_SWITCH_LABELS: Record<KillSwitchKey, string> = {
@@ -169,6 +171,7 @@ export const KILL_SWITCH_LABELS: Record<KillSwitchKey, string> = {
   naira_transfers: "Naira transfers and bank payouts",
   trades: "Buying and selling crypto with naira",
   creator: "Tips and paid posts",
+  p2p: "P2P marketplace",
 };
 
 /** What people see while a switch is on, unless the admin writes their own. */
@@ -179,6 +182,7 @@ export const KILL_SWITCH_DEFAULT_MESSAGES: Record<KillSwitchKey, string> = {
   naira_transfers: "Naira transfers are paused for a short while. Your money is safe. Try again later.",
   trades: "Buying and selling crypto is paused for a short while. Your money is safe. Try again later.",
   creator: "Tips and paid posts are paused for a short while. Your money is safe. Try again later.",
+  p2p: "The P2P marketplace is paused for a short while. Crypto already in escrow is safe and can still be released or returned.",
 };
 
 // ---------------------------------------------------------------------------

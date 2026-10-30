@@ -23,7 +23,21 @@ import { Schema, model, models, Types, type Document, type Model } from "mongoos
  * steps as a send. `swap` holds the reviewed quote; `call` the exact call a
  * linked wallet must send.
  */
-export type SendKind = "transfer" | "swap" | "approve" | "name" | "creator";
+export type SendKind = "transfer" | "swap" | "approve" | "name" | "creator" | "p2p";
+
+/**
+ * Phase I-8: kind "p2p" is a step of a P2P order's escrow (fund, the USDC
+ * approval before funding on Sepolia, mark paid, open a dispute, release,
+ * refund, cancel) on Solana devnet (Beryl Escrow) or Sepolia (BerylEscrow).
+ * `p2p.intent` is the reviewed action the key worker and the server check the
+ * transaction against byte for byte (lib/beryva/p2p).
+ */
+export interface SendP2pDetails {
+  chain: "solana" | "sepolia";
+  action: "approve" | "fund" | "mark_paid" | "dispute" | "release" | "refund" | "cancel";
+  intent: Record<string, unknown>;
+  orderId: Types.ObjectId;
+}
 
 /**
  * Phase W-2: kind "creator" is a tip, a paid-post purchase, or a paid-post
@@ -88,6 +102,7 @@ export interface IBeryvaSend extends Document {
   call?: { to: string; data: string; value: string } | null;
   names?: SendNameDetails | null;
   creator?: SendCreatorDetails | null;
+  p2p?: SendP2pDetails | null;
   source: "beryva" | "linked";
   linkedWalletId?: Types.ObjectId | null;
   asset: SendAsset;
@@ -144,7 +159,19 @@ const beryvaSendSchema = new Schema<IBeryvaSend>(
   {
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     idempotencyKey: { type: String, required: true, maxlength: 64 },
-    kind: { type: String, enum: ["transfer", "swap", "approve", "name", "creator"], default: "transfer" },
+    kind: { type: String, enum: ["transfer", "swap", "approve", "name", "creator", "p2p"], default: "transfer" },
+    p2p: {
+      type: new Schema(
+        {
+          chain: { type: String, enum: ["solana", "sepolia"], required: true },
+          action: { type: String, enum: ["approve", "fund", "mark_paid", "dispute", "release", "refund", "cancel"], required: true },
+          intent: { type: Schema.Types.Mixed, required: true },
+          orderId: { type: Schema.Types.ObjectId, ref: "P2pOrder", required: true },
+        },
+        { _id: false }
+      ),
+      default: null,
+    },
     creator: {
       type: new Schema(
         {

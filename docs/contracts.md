@@ -370,3 +370,132 @@ Deploy transactions: BerylTips [`0x3d03f98e…`](https://sepolia.etherscan.io/tx
 3. Price changes racing purchases (the max-price argument) and front-running in general.
 4. Who holds the authority and the Solana upgrade key (today the throwaway devnet deployer), and whether the program should become immutable.
 5. The app side: the key worker's read-back of every creator transaction (`lib/beryva/creator`, `lib/beryva/keys/sign.ts`), and the server-gated access to paid media (`docs/beryva.md`).
+
+# P2P escrow (phase I-8)
+
+The P2P marketplace's escrow, written twice with the same design: a Rust/Anchor program on **Solana devnet** and a Solidity contract on **Ethereum Sepolia**. Test networks only. Mainnet is a pause point (`docs/INTEGRATION_PLAN.md` section 13). How the app uses them: `docs/beryva.md`, "Phase I-8".
+
+## The shared design
+
+- **The seller funds an escrow for one order**: the order id (32 bytes, a hash, nothing personal), the buyer, the coin, the amount and the deadline (at most 24 hours ahead). The money sits in the program or contract, never with Beryl: on Solana the escrow PDA's own lamports for SOL, or a vault token account PDA for USDC; on Sepolia the contract's balance.
+- **The seller can release to the buyer at any time** (also during a dispute).
+- **The buyer marks it paid before the deadline**, which stops the seller from reclaiming.
+- **After the deadline, if never marked paid, the seller reclaims it** (refund). The buyer can also cancel before paying, which returns it to the seller.
+- **Either side can open a dispute after "paid"**. Then only the **arbiter** resolves it: release to the buyer or refund to the seller.
+- **Money only ever goes to that escrow's seller, its buyer, or (a release's fee) the treasury.** No other path exists.
+- **Fee:** basis points, **0 by default, hard-capped at 2%** (200 bps) in the code, charged only on a release to the buyer (including the arbiter's), and **fixed when the escrow is funded**, so a later fee change can't touch open escrows. A refund, cancel or resolution for the seller returns everything.
+- **Arbiter:** a configurable address, changed in two steps (the owner proposes, the new arbiter accepts). On the test networks it is a dedicated throwaway arbiter key the app's server holds (owner decision, 2026-10-30), separate from the deployer, which stays the owner. **Mainnet needs a multisig owner and arbiter.** The owner also changes hands in two steps.
+- **Tokens:** SOL and Circle's devnet USDC (classic SPL Token only, as W-2) on Solana; ETH and Circle's Sepolia USDC on Sepolia.
+- **Events for every change**: funded, marked paid, dispute opened, settled (with the outcome, who did it and the exact amounts to buyer, seller and treasury), fee, treasury, owner and arbiter changes.
+
+## Solana: Beryl Escrow
+
+| Path | What |
+|---|---|
+| `solana/programs/beryl-escrow/src/lib.rs` | `initialize`, `set_fee`, `set_treasury`, `propose_owner`, `accept_owner`, `propose_arbiter`, `accept_arbiter`, `fund_sol`, `fund_token`, `mark_paid`, `open_dispute`, `release`, `refund`, `cancel`, `resolve`; account checks and events. |
+| `.../src/state.rs` | `Config` (`["config"]`), `Escrow` (`["escrow", seller, order_id]`), the vault (`["vault", escrow]`); `MAX_FEE_BPS = 200`, `MAX_WINDOW_SECONDS` (24 hours). |
+| `.../tests/` | LiteSVM tests and proptest. |
+| `solana/idl/beryl_escrow.json` | The IDL. `tests/beryva/p2p.test.ts` checks the app's hand-written client (`lib/beryva/p2p/solana.ts`) against it. |
+| `solana/scripts/escrow-deploy.sh` | Builds (SBPF v2) and deploys with the W-1 deployer, which stays the upgrade authority. |
+| `scripts/p2p-devnet.ts` | `npm run p2p:devnet -- init` (the config), `-- live` (the live runs, `scripts/p2p-live.test.ts`, under vitest but never part of `npm test`) and `-- refund <keys file> <funding tx>...` (the seller takes back escrows a stopped live run left behind). |
+
+**Security.** Signers are `Signer`; every PDA is checked against its seeds and stored bump; `initialize` only by the program's upgrade authority, once; seller, buyer, owner, arbiter and treasury checked against the escrow and config (`has_one`); token accounts checked for the escrow's mint and their owner, the mint against the config (classic SPL Token only); checked maths (`overflow-checks` on in release); the state changes before any money moves; **every settlement closes the escrow and the vault and the rent goes back to the seller**.
+
+**Tests** (`wsl -d Ubuntu-24.04 -- bash solana/scripts/test.sh`, 2026-10-30): rustfmt, build, clippy `-D warnings` clean; **21 Beryl Escrow tests passed**:
+
+- 4 config tests: only the upgrade authority initializes, once; the fee cap (2%) and owner-only fee and treasury; the owner changes hands in two steps; the arbiter changes in two steps, proposed by the owner.
+- 13 escrow tests: funding locks SOL in the escrow account; bad terms refused (zero amount, self as buyer, a past or too-far deadline); token funding checks the mint and the seller's account; release pays the buyer and closes the escrow with rent back; the fee fixed at funding goes only to the treasury; only the seller releases, and money only goes to that escrow's parties; only the buyer marks paid, only before the deadline; the seller reclaims only after the deadline and only if never marked paid; the buyer cancels before paying; a dispute opens only after paid and only by a party; only the arbiter resolves, only a disputed escrow; token escrows release, refund and resolve and close the vault; token settlements check every account.
+- 4 proptest properties: the fee split adds up and never passes the cap (5,000 cases); any fee above the cap is refused (5,000 cases); every ending (release, refund, cancel, resolve either way) conserves money between seller, buyer and treasury (48 full LiteSVM runs); token escrows pay exactly and leave nothing behind (48 runs).
+
+Beryl Names' 24 and Beryl Tips' 27 tests still pass (72 in all).
+
+### Deployment (Solana devnet)
+
+Program ID: [`8wDapxboCTEKfBzNQzrzZUnspmTixKFfCuNmUuQLrcDA`](https://explorer.solana.com/address/8wDapxboCTEKfBzNQzrzZUnspmTixKFfCuNmUuQLrcDA?cluster=devnet). Deployer and upgrade authority: `21FxQJZ4xA4jXf2gJ4WPzY3RgT3bbzW3t9qkkZstRrVe` (the W-1 deployer). Config (`C56Zc9rJ3UfoeDofMRBbNbjdTSgR9vqp6ouQLvZEzzQZ`) after `init`: owner and treasury the deployer, arbiter `AX7g9Ss8skUrArhx2G3iLewLTDUYjXA3bgrAJLvEczzf` (the dedicated arbiter key), accepted token Circle's devnet USDC, fee 0.
+
+Status: **deployed on 2026-10-30** (slot 516619634, 370,720 bytes, SBPF v2). ProgramData: `BKfwgFPwirm2P5fXqSoKmT5B5KmmucoA2MHXAiizvoik`. The binary dumped back from devnet matches the build the Rust tests ran against, byte for byte (SHA-256 of the binary without its zero padding: `d0a1534d29c751e605da1e78fd7e8e78360e5f242670d10ef2e225b5100fad29`). The verifiable build is still to do, as for W-1 and W-2 (Docker in WSL).
+
+| Step | Transaction |
+|---|---|
+| Deploy | [`3WsEMNGeeuezYef7…`](https://explorer.solana.com/tx/3WsEMNGeeuezYef7fzNwjyqxFHptkZHGRGUpq2rMKrNwoUYAPSgEH3ykzMxWjq9MBkFbZ7ARRa2zLwqRJLCFKdzw?cluster=devnet) |
+| `initialize` (config) | [`z5r3HjnCCknnQM33…`](https://explorer.solana.com/tx/z5r3HjnCCknnQM3331iLTtGVkZrQVUnmmuKbX5GZ8XuGbBCwRpRfJRfH4umCtaKbEJt77jaCPvWsV8FZKYV5K6Z?cluster=devnet) |
+
+## Sepolia: BerylEscrow
+
+| Path | What |
+|---|---|
+| `contracts/src/BerylEscrow.sol` | `fundEth(orderId, buyer, deadline)`, `fundToken(orderId, buyer, amount, deadline)` (key `keccak256(abi.encode(seller, orderId))`, so nobody can take someone else's order id), `markPaid`, `openDispute`, `release`, `refund`, `cancel`, `resolve(key, toBuyer)`, `withdraw(asset)`; `setFee`, `setTreasury`, `proposeArbiter`, `acceptArbiter`; Ownable2Step. |
+| `contracts/test/BerylEscrow.t.sol`, `invariant/BerylEscrow.invariant.t.sol` | Unit, fuzz and invariant tests. |
+
+**Security.** `nonReentrant` on every function that moves money; checks, then effects (the state and the locked totals), then the transfers; `SafeERC20`; zero addresses refused; no `receive` or `fallback`. **A payout that can't be delivered** (a buyer contract that refuses ETH, a USDC-blacklisted address) **is credited to `owed` for that address to `withdraw` later**, so neither side can freeze an escrow by refusing payment, and the escrow still settles.
+
+**Tests** (`cd contracts && forge test`, 2026-10-30): **16 BerylEscrow tests and the invariant suite passed** (the earlier contracts' tests still pass):
+
+- 13 unit tests: deployment with no fee and zero addresses refused; the fee cap (2%) and owner only; the arbiter changes in two steps proposed by the owner; funding locks the money and refuses bad terms; release pays the buyer and the fee fixed at funding; mark paid only by the buyer, before the deadline; refund only after the deadline and never after paid; the buyer cancels before paying only; disputes and the arbiter; a resolution for the seller is a full refund without fee; the seller can still release during a dispute; a buyer that refuses ETH is credited and withdraws later; a blacklisted buyer never freezes the escrow.
+- 3 fuzz tests at 1,000 runs: a release pays amount minus fee; a refund returns everything and only after the deadline; nobody but the parties settles.
+- **Invariant suite** (random funding, marking paid, disputes, releases, refunds, cancels, resolutions, withdrawals and fee changes): the contract's balance always equals the sum of open escrows plus what is owed; funds only ever go to a seller, a buyer or the treasury; no escrow is ever released or refunded twice.
+
+**Static analysis.** Slither 0.11.6: **10 results**, all reviewed and accepted. `reentrancy-eth` and `reentrancy-benign` in `_settle` / `_pay` (the state is final before any transfer, and every caller is `nonReentrant`; the writes after the call are the pull-payment credit for a failed payout); `low-level-calls` (the checked ETH send that falls back to `owed`); `timestamp` (deadlines are minutes to hours, far above any block-time drift); `missing-zero-check` on `proposeArbiter` (proposing zero cancels a proposal, as in Ownable2Step; nobody can accept as the zero address); `pragma` (OpenZeppelin's own version ranges).
+
+### Deployment (Sepolia)
+
+Deployed 2026-10-30 from `0x84857708F2a373afd841c7507db739030bE80b13` (owner and treasury; fee 0), arbiter `0x8Fb8C19A4DeCf7500f6BE7f56522d568e19bFEf5` (the dedicated arbiter key), token Circle's Sepolia USDC. Address in `lib/beryva/p2p/config.ts`.
+
+| Contract | Address | Verified |
+|---|---|---|
+| BerylEscrow | [`0xe5E5beEf9820615d606753e490554ef77BfCd6F8`](https://sepolia.etherscan.io/address/0xe5E5beEf9820615d606753e490554ef77BfCd6F8) | [Etherscan](https://sepolia.etherscan.io/address/0xe5E5beEf9820615d606753e490554ef77BfCd6F8#code) and [Sourcify, exact match](https://repo.sourcify.dev/11155111/0xe5E5beEf9820615d606753e490554ef77BfCd6F8) |
+
+Deploy transaction: [`0x39719bd6…`](https://sepolia.etherscan.io/tx/0x39719bd686b033c5e26934cbd07daf61ff541abc9cc87acf7749ddb9eaf6b19f) (block 12023611).
+
+## Live runs (`npm run p2p:devnet -- live`, 2026-10-30)
+
+Two throwaway accounts made fresh for the run, going through the app's own services (ads, orders, the key page's read-back, the Beryva lock bound to each transaction, the key worker's signing, the naira ledger, the A-1 dispute case and the arbiter key) on an in-memory database, with the real networks, escrows and arbiter keys. Seller (Tier 2): Solana `GqVKEuWEu44kv8wGtDVVXFbbkaR93gPpxq1xQEVZbunz`, Sepolia `0xE352efB7A538ddDE4a2c8f0Ab680DFA4fa879514`. Buyer (Tier 1, naira from the simulator): Solana `Bf2waCXDc78JfB4TRbcuJokZdir8Nuxv4hQGkS4jtJ6h`, Sepolia `0x6dC2aE4aE1A25A64F9466770836EFFe9EaC43645`. Every order moved on only from the escrow's own events.
+
+**Solana devnet**
+
+| Order | Step | Transaction |
+|---|---|---|
+| Setup | Fund seller (0.1 SOL, 2 USDC) and buyer (0.02 SOL) | [`4Kt66K8iQqvpZg8p…`](https://explorer.solana.com/tx/4Kt66K8iQqvpZg8pgRYk62x3TAkSbWVXoCVJj9c8QFHrqvfJaNXUDiH9MRbPhcKWQ2NLzFFNKbjQxuzWmF77vQuc?cluster=devnet) |
+| Happy path, 1 USDC for ₦1,600 | Seller locks 1 USDC | [`5xgMnmZNqUfLz9er…`](https://explorer.solana.com/tx/5xgMnmZNqUfLz9erFmeE9Jo98EtTNg4fVbu7C7tZz24AiMC7LVRFm9RzWwXcfAGXmYkNUEpowvJgTKdaYF2izGNE?cluster=devnet) |
+| | (buyer pays ₦1,600 from the naira balance through the ledger) | |
+| | Buyer marks paid | [`ZvNMTh4SgdZp2UXA…`](https://explorer.solana.com/tx/ZvNMTh4SgdZp2UXAVzz9EQenyVURGkvUUVKosRSx3yatbKY9d8qVLxjvEGRxhd8p3MpNMeNW1au8JV9PPQqMErQ?cluster=devnet) |
+| | Seller releases (creates the buyer's USDC account) | [`5D96TXfa3KgyXGQs…`](https://explorer.solana.com/tx/5D96TXfa3KgyXGQsKznPXHZbV8jeVjymuCXHkBnUR4ZW1RnXXzw1vamfcWNw2ukD59uSnYV3VezoqNZVPABnG49X?cluster=devnet) |
+| Timeout, 0.02 SOL | Seller locks 0.02 SOL | [`qXT9YMPyRhbXfaxw…`](https://explorer.solana.com/tx/qXT9YMPyRhbXfaxwNH6vCXXWbU4DR9f76vuqkfMHX1RkczZQ32HdD2NKMgYkxD2hnZCfamQZkY8EFYnb84yHxS1?cluster=devnet) |
+| | Buyer never pays; after the deadline the seller takes it back (escrow closed, rent back) | [`46PRkv5gWF5rAsMt…`](https://explorer.solana.com/tx/46PRkv5gWF5rAsMtRW49rqeWYx8hcuk7fkbsp64MFGVkzvaKoGgXpBUHFMWYMm4JFyYW243aK6WfGNdTGSLmVfqD?cluster=devnet) |
+| Dispute for the buyer, 1 USDC | Seller locks 1 USDC | [`5CrkkB1z8gEJnVTL…`](https://explorer.solana.com/tx/5CrkkB1z8gEJnVTLh4JrypEj5nGetJd8xXYa5pnkRn8qxjggDQpYUMYobT1oPu8NqXNqcMtLRcds71UL6LZMZSv7?cluster=devnet) |
+| | (buyer pays through the ledger) Buyer marks paid | [`275vWoFmQmX6KFwK…`](https://explorer.solana.com/tx/275vWoFmQmX6KFwKgo6NX3eRMNHm9qtzTr7PszKcwuxXwd8sYvJyoj8fyZhhS4n3S1XbgXW4SZ7zS96Gny5JLcqz?cluster=devnet) |
+| | Seller stays silent; buyer opens a dispute (an A-1 case) | [`KY2GKcdLrzP3TXot…`](https://explorer.solana.com/tx/KY2GKcdLrzP3TXotdRXnCrDs9WbCMK4KqX69Sr879vLQhbpLJ9d74jeM2SC5g8DPFutAFxM9WtjZLq1TVfabadU?cluster=devnet) |
+| | A compliance admin decides for the buyer; the arbiter key signs `resolve` | [`zGvcLsmTYi4HMhpU…`](https://explorer.solana.com/tx/zGvcLsmTYi4HMhpUJr1McPnGXSbrqkSQRuSVnw3DnjsjX63TyXH7LBqoywEc8kqG21EeQ4NCUCwXCD8KYr8Z7we?cluster=devnet) |
+
+**Sepolia**
+
+| Order | Step | Transaction |
+|---|---|---|
+| Setup | Fund seller 0.003 ETH | [`0x7f4a271b…`](https://sepolia.etherscan.io/tx/0x7f4a271b7efabda44a0da5c7467dede157ff42fa3468ef8f5d98dd3786cc08f9) |
+| | Fund buyer 0.0005 ETH | [`0x90e07ef4…`](https://sepolia.etherscan.io/tx/0x90e07ef4a9edd2964739b2250c5ca58704a760019afb0100524f375c209e14a8) |
+| | Fund seller 2 USDC | [`0xb182ca1f…`](https://sepolia.etherscan.io/tx/0xb182ca1f1adb186291cbebe7891ba36da1c10628293bb1fdca3b6a86a8e63dcd) |
+| Happy path, 1 USDC for ₦1,600 | Approve exactly 1 USDC | [`0xd7bb89d6…`](https://sepolia.etherscan.io/tx/0xd7bb89d676e49738cfa24f30781a8181842beb20d20b851e7f37592fd7881521) |
+| | Seller locks 1 USDC | [`0xe8a85f32…`](https://sepolia.etherscan.io/tx/0xe8a85f32bc91c986aa85ed14f2450514cda6cd7f10d28bd2fd0bcdd3e2ade790) |
+| | (buyer pays through the ledger) Buyer marks paid | [`0xacd12392…`](https://sepolia.etherscan.io/tx/0xacd12392837a7a6bcf6a475581084b427500453752afeede8fc5e02fb3d23af6) |
+| | Seller releases | [`0x8606d424…`](https://sepolia.etherscan.io/tx/0x8606d424298e46ba01345da737c73b0afe62dd7b6c9bbd4348716e83d576daca) |
+| Timeout, 0.001 ETH | Seller locks 0.001 ETH | [`0x66247b82…`](https://sepolia.etherscan.io/tx/0x66247b82ef196b6bfd3ba44f18b0a57f8d68b328e2686a8ab26652d7f35789ce) |
+| | Buyer never pays; after the deadline the seller takes it back | [`0xae73aec0…`](https://sepolia.etherscan.io/tx/0xae73aec0a4415e8787f43969eba8e9ecc4d9ca74e062d2b27ac1217fa5a38ecd) |
+| Dispute for the seller, 1 USDC by bank transfer | Approve exactly 1 USDC | [`0x0abd2c1c…`](https://sepolia.etherscan.io/tx/0x0abd2c1c07ed82a0c5c342f0a0e6a7b7689a347d13f8bf5179afc005a2fde5e1) |
+| | Seller locks 1 USDC | [`0xaf92c154…`](https://sepolia.etherscan.io/tx/0xaf92c1547cc98fbc0d0f9a7b8f3307a4c085b69da02570c9386fde46890602a0) |
+| | Buyer marks paid (says they sent a bank transfer) | [`0xaf1d7ed7…`](https://sepolia.etherscan.io/tx/0xaf1d7ed7b7379a8b6cf11dc2212435ffb3b320c26976c047e9041bfa1ba18800) |
+| | No money arrived; the seller opens a dispute | [`0x38dee5c8…`](https://sepolia.etherscan.io/tx/0x38dee5c89b6aa382345952ec4bf20e24cadbee861bc1c65c5fc393e6a159fe8e) |
+| | A compliance admin decides for the seller; the arbiter key signs `resolve` | [`0xf92fbae9…`](https://sepolia.etherscan.io/tx/0xf92fbae97b328543761452550ec53dbf89acfc98a46dd7e3364af34f6dcdf0d3) |
+
+Both happy-path orders were rated by both sides. The arbiters' Sepolia ETH (0.003, sent in the first attempt below: [`0x600b6d01…`](https://sepolia.etherscan.io/tx/0x600b6d0109bf03b34c6e0d1985ef8643f3010eea7a40f1b26bac7ad86da4d793)) and devnet SOL (0.02) pay for their resolutions.
+
+**The two refunds were sent with `npm run p2p:devnet -- refund`, not by the run itself.** After waiting out the payment windows (the deadline is the 15-minute window plus 5 minutes), the run's first refund step stopped because the public RPC dropped a read ("Couldn't reach the network"). The in-memory database ended with it, so both refunds were sent by the recovery mode: it reads each escrow from its own `EscrowFunded` event, checks the seller and that the deadline has passed, builds the refund with the app's own builders (`buildEscrowMessage` and `checkEscrowMessage`, `buildEscrowCall`) and signs it with the saved throwaway seller key. Both escrows' `EscrowSettled` events say `refunded`, all of it to the seller, and the Solana escrow account is closed. The live script now tries a step again when a read is dropped, and the scripts' devnet calls retry dropped connections as well as 429s.
+
+**A first attempt stranded test coins.** It made the throwaway keys in memory only and opened a fourth order while three were open, which the app refused (`MAX_OPEN_ORDERS`, as designed). Its happy paths completed (Solana [`3CFZXeqp…`](https://explorer.solana.com/tx/3CFZXeqpi6tbHA99Ey5oNtTWm3sUgQorbANVbZgE1Bp6TXNU79MjXrRnXGHqzqNnGBUE9k95k42PNNgcNqjqHDh9?cluster=devnet), [`3uPaNEef…`](https://explorer.solana.com/tx/3uPaNEefvcwz36uPa3228Dxbw93MWJ3qLJESHZFz9BL3mNTxfbJDGGuhgqLaRy7U4hdKkWomgfqkbvZjFM7ofqCt?cluster=devnet), [`1SYytnv9…`](https://explorer.solana.com/tx/1SYytnv9da2cLFbNqugAKmtNHVEQDrtkDNgFX2CJ149CzkukMvfAMK9c7ewgJrfnrPZamma94P5KJuxJPTbespn?cluster=devnet); Sepolia [`0xb95866a3…`](https://sepolia.etherscan.io/tx/0xb95866a3a9664077da1b4341161d23196c9742435be51fafe22042a89fc0664d), [`0x19119e09…`](https://sepolia.etherscan.io/tx/0x19119e0958b507db264ff5eae39dbec2159478400aea8dba9d5ecb2acfdfd429), [`0x21d66749…`](https://sepolia.etherscan.io/tx/0x21d667491ed31c1ed2a820a12b1da1734371fd10e0db2c51e048c6b8f3cb7621), [`0xc77b4d13…`](https://sepolia.etherscan.io/tx/0xc77b4d13a156b4d14bfce11de6fc5311fb376523c90d0cfd29b3e535a745ee76)), but with the keys gone, three escrows can't be settled by their seller: 0.02 devnet SOL ([`58XRwDDs…`](https://explorer.solana.com/tx/58XRwDDsigPZBRTVz7uNgAy1biejRn2gGg84GyeAeCHEwnUkK67ZkVfLJH3cDVwc1Zh2LJPKX84wqN2x5nBuBiqS?cluster=devnet)), 0.001 Sepolia ETH ([`0x9022b20e…`](https://sepolia.etherscan.io/tx/0x9022b20e0477132c103e6b253eeaf4ac6a0848703b3552191ffabc94b27bda57)) and 1 devnet USDC in a disputed escrow ([`4FbMK567…`](https://explorer.solana.com/tx/4FbMK5673vBEPK6b2ork2YNHDEZvZvvhEAg8Pd1yvaEtGVigzsZgUNJAsRtPdtawPdZ4QU4V7f91gPwGYWb6DdbG?cluster=devnet)), plus what was left in that run's wallets (about 0.015 Sepolia ETH, 2 Sepolia USDC and some devnet SOL). Test coins only, and exactly what the design promises: nobody but the escrow's own parties (and, in a dispute, the arbiter) can move them. The live script now saves the throwaway wallets' recovery entropy to a file in the OS temp folder first.
+
+## What the professional audit must check before any mainnet use
+
+1. Both implementations in full: that no path moves money to anyone but the seller, the buyer or the treasury; the deadline and state rules; the fee cap and the fee fixed at funding; the two-step owner and arbiter changes.
+2. The arbiter: today one server-held key per chain. Mainnet needs a multisig (or a timelocked committee), monitoring of every `resolve`, and a written dispute policy. Whoever holds the arbiter can decide every disputed escrow.
+3. Token assumptions: USDC can blacklist an address (the Sepolia contract credits `owed` instead of freezing; on Solana a frozen token account would make the settlement fail until it is unfrozen); fee-on-transfer and rebasing tokens aren't supported; one token per chain.
+4. Who holds the owner and the Solana upgrade key (today the throwaway devnet deployer), and whether the program should become immutable.
+5. The app side: the key worker's read-back of every escrow step (`lib/beryva/p2p`, `lib/beryva/keys/sign.ts`), the order state moving only from the escrow's own events, and the arbiter's read-back before it signs (`server/beryva/p2p/arbiter.ts`).

@@ -11,6 +11,7 @@ import { requireUnlockedIfWallet, type KeyActor, type LockFailure, type LockReas
 import type { NairaFailure, NairaReason } from "@/server/beryva/naira/common";
 import type { NameActionFailure, NameActionReason } from "@/server/beryva/names/actions.service";
 import type { CreatorFailure } from "@/server/beryva/creator/common";
+import type { P2pFailure, P2pReason } from "@/server/beryva/p2p/common";
 
 /**
  * Phase I-3: shared by every /api/beryva route. Beryva switched off
@@ -274,4 +275,35 @@ const CREATOR_STATUS: Record<Exclude<CreatorFailure["reason"], "rate_limited">, 
 export function creatorFailure(failure: CreatorFailure): Response {
   if (failure.reason === "rate_limited") return Errors.rateLimited(failure.resetAt ?? new Date());
   return NextResponse.json({ error: { message: failure.message, code: failure.reason, ...(failure.faucetUrl ? { faucetUrl: failure.faucetUrl } : {}) } }, { status: CREATOR_STATUS[failure.reason] });
+}
+
+// Phase I-8: the P2P market. The message comes from the service.
+const P2P_STATUS: Record<Exclude<P2pReason, "rate_limited">, number> = {
+  bad_input: 400,
+  not_found: 404,
+  forbidden: 403,
+  blocked: 403,
+  unavailable_user: 409,
+  self: 400,
+  paused: 503,
+  frozen: 403,
+  tier: 403,
+  limit: 422,
+  too_many_open: 409,
+  not_opened: 403,
+  no_wallet: 403,
+  locked: 423,
+  not_your_wallet: 403,
+  bank_name: 422,
+  ad_unavailable: 410,
+  wrong_state: 409,
+  insufficient: 402,
+  needs_gas: 402,
+  bad_hash: 400,
+  unavailable: 503,
+};
+
+export function p2pFailure(failure: P2pFailure): Response {
+  if (failure.reason === "rate_limited") return Errors.rateLimited(failure.resetAt ?? new Date());
+  return jsonError(P2P_STATUS[failure.reason], failure.message, failure.reason);
 }

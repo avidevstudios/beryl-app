@@ -87,3 +87,27 @@ contract ReentrantCreator {
         reentryBlocked = !ok;
     }
 }
+
+/// @notice Phase I-8: a USDC-like token that refuses transfers to blacklisted addresses (as USDC can).
+contract BlacklistToken is ERC20 {
+    mapping(address => bool) public blacklisted;
+
+    constructor() ERC20("Blacklist USD", "BUSD") {}
+
+    function decimals() public pure override returns (uint8) {
+        return 6;
+    }
+
+    function mint(address to, uint256 amount) external {
+        _mint(to, amount);
+    }
+
+    function setBlacklisted(address who, bool on) external {
+        blacklisted[who] = on;
+    }
+
+    function _update(address from, address to, uint256 value) internal override {
+        require(!blacklisted[to] && !blacklisted[from], "blacklisted");
+        super._update(from, to, value);
+    }
+}

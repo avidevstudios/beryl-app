@@ -170,8 +170,8 @@ export function TransferRow({ transfer: t }: { transfer: TransferView | NairaAct
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex items-baseline justify-between gap-2">
           <span className="truncate text-base font-medium text-text">
-            {/* Phase W-2: "Tip from", "Paid post to". */}
-            {t.creator ? `${t.creator.label} ${t.direction === "in" ? "from" : "to"}` : t.direction === "in" ? "From" : "To"} {who}
+            {/* Phase W-2: "Tip from", "Paid post to". Phase I-8: "P2P P-1234: locked in escrow". */}
+            {t.p2p ? `P2P ${t.p2p.ref}: ${t.p2p.label}` : <>{t.creator ? `${t.creator.label} ${t.direction === "in" ? "from" : "to"}` : t.direction === "in" ? "From" : "To"} {who}</>}
           </span>
           <span className={cn("shrink-0 font-medium tabular-nums", t.direction === "in" ? "text-success" : "text-text")}>
             {t.direction === "in" ? "+" : "−"}

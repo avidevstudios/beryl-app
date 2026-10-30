@@ -126,6 +126,8 @@ const failSend = (reason: SendReason, message?: string, extra: Partial<SendFailu
 function sendFeatures(send: IBeryvaSend): MoneyFeature[] {
   // Phase W-2: tips, purchases and paid-post steps have their own switch.
   if (send.kind === "creator") return ["creator"];
+  // Phase I-8: a P2P escrow step. Release, refund and cancel stay possible while P2P is paused (they only end an escrow).
+  if (send.kind === "p2p") return send.p2p && ["release", "refund", "cancel"].includes(send.p2p.action) ? [] : ["p2p"];
   const features: MoneyFeature[] = [send.kind === "swap" || send.kind === "approve" ? "swaps" : "sends"];
   if (send.naira) features.push("trades");
   return features;
@@ -399,6 +401,29 @@ export async function prepareSend(actor: KeyActor, sendId: string): Promise<{ ok
 
   const stale = !send.unsigned || send.asset === "SOL" || Date.now() - send.unsigned.preparedAt.getTime() > PREPARE_FRESH_SECONDS * 1000;
   // Phase W-2: a creator step is always built fresh from its reviewed intent (fresh blockhash, or fresh nonce and fees).
+  // Phase I-8: a P2P step, the same way.
+  if (send.kind === "p2p") {
+    for (const feature of sendFeatures(send)) {
+      const blocked = await moneyBlock(send.userId, feature);
+      if (blocked) return failSend(blocked.code, blocked.message);
+    }
+    const { rebuildP2pStep } = await import("@/server/beryva/p2p/build");
+    let rebuilt;
+    try {
+      rebuilt = await rebuildP2pStep(send);
+    } catch (err) {
+      if (err instanceof ChainUnavailableError) return failSend("chain_unavailable", err.message);
+      throw err;
+    }
+    if (!rebuilt.ok) return failSend("creator_step", rebuilt.message);
+    const updated = await BeryvaSend.findOneAndUpdate(
+      { _id: send._id, status: "draft" },
+      { $set: { unsigned: rebuilt.unsigned, "fee.estimated": rebuilt.fee.estimated, "fee.max": rebuilt.fee.max } },
+      { new: true }
+    );
+    if (!updated) return failSend("not_draft");
+    return { ok: true, prepared: await preparedView(updated, wallet.addresses.btc, wallet.btcChange ?? null) };
+  }
   if (send.kind === "creator") {
     const blocked = await moneyBlock(send.userId, "creator");
     if (blocked) return failSend(blocked.code, blocked.message);
@@ -613,7 +638,7 @@ export async function submitSend(actor: KeyActor, sendId: string, signed: string
       await auditSend({ userId: actor.userId, action: "send_failed", context: actor.context, send: claimed, detail: "limit_daily" });
       return failSend("limit_daily_swap", swapLimitMessage(from, "daily", swapped));
     }
-  } else if (claimed.kind !== "approve" && claimed.kind !== "name" && claimed.kind !== "creator") {
+  } else if (claimed.kind !== "approve" && claimed.kind !== "name" && claimed.kind !== "creator" && claimed.kind !== "p2p") {
     const used = await sentToday(claimed.userId, claimed.asset, claimed._id);
     if (used + BigInt(claimed.amount) > limitsFor(claimed.asset).daily) {
       await BeryvaSend.updateOne({ _id: claimed._id }, { $set: { status: "failed", failureReason: "limit_daily" } });
@@ -663,6 +688,8 @@ export async function recordSendTransfers(send: IBeryvaSend): Promise<void> {
   if (send.kind === "name") return;
   // Phase W-2: a tip or purchase gets its rows when the program's event confirms it (creator/payments.service.ts).
   if (send.kind === "creator") return;
+  // Phase I-8: P2P rows come from the escrow's own events (server/beryva/p2p).
+  if (send.kind === "p2p") return;
   const base = { network: send.network, asset: send.asset, hash: send.hash, fromAddress: send.fromAddress, toAddress: send.toAddress, amount: send.amount, sendId: send._id };
   const owner = await beryvaOwnerOf(send.asset, send.toAddress);
   const counterparty = send.recipient.userId ?? (owner?.showName ? owner.userId : null);

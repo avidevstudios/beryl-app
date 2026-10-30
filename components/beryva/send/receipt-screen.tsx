@@ -29,6 +29,8 @@ export function receiptText(t: TransferView): string {
       ? `Swapped ${t.swap.amountInFormatted} ${t.swap.from} for ${t.swap.final ? "" : "about "}${t.swap.amountOutFormatted} ${t.swap.to} on Beryva Swap, ${t.network}.`
       : t.kind === "approve"
         ? `Allowed Beryva Swap to use ${t.amountFormatted} USDC on ${t.network}.`
+        : t.p2p
+          ? `P2P order ${t.p2p.ref}, ${t.p2p.label}: ${t.amountFormatted} ${t.symbol} on ${t.network}.`
         : t.creator
           ? `${t.creator.label === "Tip" ? (t.direction === "in" ? "Tip received" : "Tip sent") : t.direction === "in" ? "Paid post sold" : "Paid post bought"}: ${t.amountFormatted} ${t.symbol} on ${t.network}.`
         : `${verb} ${t.amountFormatted} ${t.symbol} on ${t.network}.`;
@@ -107,7 +109,7 @@ export function ReceiptScreen({ transferId, justSent }: { transferId: string; ju
               <DirectionIcon direction={t.direction} />
               <div className="flex min-w-0 flex-col">
                 <h1 className="font-display text-xl font-semibold text-text">
-                  {t.kind === "swap" ? "Swap" : t.kind === "approve" ? "USDC approval" : t.creator ? (t.direction === "in" ? `${t.creator.label} received` : `${t.creator.label} paid`) : justSent && t.direction === "out" ? "Sent" : t.direction === "in" ? "Received" : "Sent"}
+                  {t.kind === "swap" ? "Swap" : t.kind === "approve" ? "USDC approval" : t.p2p ? `P2P: ${t.p2p.label}` : t.creator ? (t.direction === "in" ? `${t.creator.label} received` : `${t.creator.label} paid`) : justSent && t.direction === "out" ? "Sent" : t.direction === "in" ? "Received" : "Sent"}
                 </h1>
                 {t.kind === "swap" && t.swap ? (
                   <p className="font-display text-2xl font-medium tabular-nums text-text">
@@ -165,10 +167,10 @@ export function ReceiptScreen({ transferId, justSent }: { transferId: string; ju
               <Share2 className="h-5 w-5" aria-hidden="true" /> Share receipt
             </Button>
             <a
-              href={t.kind === "transfer" ? "/wallet/send" : "/wallet/swap"}
+              href={t.p2p ? `/wallet/p2p/order/${t.p2p.orderId}` : t.kind === "transfer" ? "/wallet/send" : "/wallet/swap"}
               className="inline-flex h-11 items-center rounded px-3 text-sm font-medium text-accent-text hover:underline"
             >
-              {t.kind === "transfer" ? "New send" : "New swap"}
+              {t.p2p ? `Open order ${t.p2p.ref}` : t.kind === "transfer" ? "New send" : "New swap"}
             </a>
           </div>
           <p className="text-sm text-text-muted">The receipt shows addresses. Share it only with people who should see them.</p>

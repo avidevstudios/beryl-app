@@ -54,10 +54,11 @@ Ledger adjustments, unfreezing money, raising a person's limits and turning a ki
 
 - **Ledger adjustment:** one balanced journal of kind `adjustment` on the person's naira balance, from `expense:adjustments` (adding) or to `income:adjustments` (taking back). Old journals are never touched. The ledger's own guard refuses taking back more than the balance; the request then shows "failed" and nothing moves. Up to ₦10,000,000 each.
 - **Raise limits:** per transfer, out per 24 hours, per trade, trades per 24 hours, for 1 to 365 days. Only ever raises (a lower number than the tier's is ignored).
+- **Resolve a large P2P dispute** (phase I-8, `resolve_p2p`): a case whose order is above ₦200,000 (`FOUR_EYES_RESOLVE_KOBO`). The second admin's approval makes the arbiter key sign the escrow's resolution on chain (`docs/beryva.md`, "Phase I-8").
 
 ## Kill switches
 
-`sends`, `swaps`, `naira_transfers`, `trades`, and `money` (the whole money area). Pausing is instant: the money services read the switches on every action (`server/beryva/controls.ts`), at the review and again at confirm or submit, so a review made before the pause can't go through after it. `money` makes every Beryva route answer 503 with the message. Webhooks, the trackers and reconciliation keep running, so incoming money still lands and money already moving still settles. People see the message on every wallet page (`GET /api/beryva/pauses`, which answers even while everything is paused). Turning a switch back on is four-eyes.
+`sends`, `swaps`, `naira_transfers`, `trades`, `creator` (W-2), `p2p` (I-8: new ads, orders, funding, marking paid and disputes; never a release, refund, cancel or resolution, so coins in escrow can always leave), and `money` (the whole money area). Pausing is instant: the money services read the switches on every action (`server/beryva/controls.ts`), at the review and again at confirm or submit, so a review made before the pause can't go through after it. `money` makes every Beryva route answer 503 with the message. Webhooks, the trackers and reconciliation keep running, so incoming money still lands and money already moving still settles. People see the message on every wallet page (`GET /api/beryva/pauses`, which answers even while everything is paused). Turning a switch back on is four-eyes.
 
 A **frozen** person can't move money out (sends, swaps, naira transfers and payouts, buying and selling); they can still see and receive.
 
@@ -91,6 +92,8 @@ No full BVN or NIN (only the last 4 digits exist), no recovery phrase or private
 ## Dispute evidence
 
 PNG, JPEG, WebP or PDF, checked by their first bytes, up to 2 MB, stored in MongoDB (`DisputeEvidence`), served only to admins as a download with `Content-Security-Policy: sandbox`. Not on Cloudinary: evidence often holds bank details and other personal data, and Cloudinary delivery links are public. I-8 can move it to private object storage if volumes grow.
+
+**P2P cases (phase I-8).** An escrow's `DisputeOpened` event opens a case with the order's ref; the buyer's and seller's proof files are copied into its evidence. The case page shows the order, its whole chat, its transactions and the escrow read from the chain now (each read audited as `view_case_order`). Resolving a P2P case signs the escrow's `resolve` with the arbiter key and records the transaction in the case timeline.
 
 ## Security headers
 

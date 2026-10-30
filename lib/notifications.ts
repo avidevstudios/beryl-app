@@ -67,6 +67,26 @@ export function describeNotification(n: AppNotification): { actorName: string; a
     case "beryva_payment": {
       const [event, amount = "", symbol = "", amountOut = "", symbolOut = ""] = (n.detail ?? "").split("|");
       const what = `${amount} ${symbol}`.trim() || "crypto";
+      // Phase I-8: P2P orders. `detail` is "event|ref|amount".
+      if (event?.startsWith("p2p_")) {
+        const ref = amount;
+        const what = symbol ? ` (${symbol})` : "";
+        const P2P: Record<string, string> = {
+          p2p_order_opened: `opened P2P order ${ref}${what} with you.`,
+          p2p_escrow_funded: `locked the crypto for order ${ref} in escrow. You can pay now.`,
+          p2p_marked_paid: `says they paid for order ${ref}. Check your account before you release.`,
+          p2p_released: `released the crypto for order ${ref}. It's in your wallet.`,
+          p2p_refunded: `took back the crypto for order ${ref} after the payment window ended.`,
+          p2p_cancelled: `cancelled order ${ref}.`,
+          p2p_expired: `didn't lock the crypto in time, so order ${ref} expired.`,
+          p2p_dispute_opened: `opened a dispute on order ${ref}. Beryl will review it.`,
+          p2p_resolved_buyer: `Beryl resolved the dispute on order ${ref} for the buyer.`,
+          p2p_resolved_seller: `Beryl resolved the dispute on order ${ref} for the seller.`,
+          p2p_message: `sent a message on order ${ref}.`,
+        };
+        const text = P2P[event] ?? `updated order ${ref}.`;
+        return event.startsWith("p2p_resolved") ? { actorName: "Beryl", action: text.replace(/^Beryl /, "") } : { actorName, action: text };
+      }
       // Phase W-2: tips and paid posts. `detail` is "event|amount|coin".
       if (event === "tip_received") return { actorName, action: `tipped you ${what}. It's in your wallet.` };
       if (event === "sale_received") return { actorName, action: `bought your paid post for ${what}. It's in your wallet.` };

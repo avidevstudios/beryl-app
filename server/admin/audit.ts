@@ -57,7 +57,9 @@ export type AdminFailureReason =
   | "own_request"
   | "expired"
   | "rate_limited"
-  | "failed";
+  | "failed"
+  /** Phase I-8: this needs a second admin (a four-eyes request) instead. */
+  | "four_eyes";
 
 export type AdminFailure = { ok: false; reason: AdminFailureReason; message: string; resetAt?: Date };
 

@@ -13,7 +13,8 @@ export default defineConfig({
     environmentMatchGlobs: [["**/*.test.tsx", "jsdom"]],
     globals: true,
     // Phase I-6: contracts/ is the Solidity workspace (forge test); its installed libraries carry their own JS tests.
-    exclude: ["**/node_modules/**", "contracts/**"],
+    // Phase I-8: scripts/ holds live runs on the test networks (npm run p2p:devnet -- live), never part of npm test.
+    exclude: ["**/node_modules/**", "contracts/**", ...(process.env.P2P_LIVE === "1" ? [] : ["scripts/**"])],
     setupFiles: ["./tests/setup.ts"],
     testTimeout: 20000,
     hookTimeout: 20000,

@@ -12,6 +12,8 @@ import { describeBtc } from "@/lib/beryva/tx/btc";
 import { checkNameMessage, type NameIntent } from "@/lib/beryva/names/tx";
 import { checkTipsMessage, signerOf, type TipsIntent } from "@/lib/beryva/creator/solana";
 import { evmSignerOf, sameCreatorCall, type EvmCreatorIntent } from "@/lib/beryva/creator/evm";
+import { checkEscrowMessage, escrowSignerOf, type EscrowIntent } from "@/lib/beryva/p2p/solana";
+import { evmEscrowSignerOf, sameEscrowCall, type EvmEscrowIntent } from "@/lib/beryva/p2p/evm";
 import type { WalletAssetKey } from "@/lib/beryva/networks";
 import { bytesToHex, type Hex } from "viem";
 import { publicKeyToAddress } from "viem/accounts";
@@ -34,11 +36,14 @@ export interface SignRequest {
    * (the router) and `amount` the allowance; for a swap `to` is the router,
    * `amount` the input and `minOut` the least it may pay out.
    */
-  expect: { to: string; amount: string; kind?: "transfer" | "approve" | "swap" | "name" | "creator"; minOut?: string; name?: NameIntent; creator?: CreatorIntent };
+  expect: { to: string; amount: string; kind?: "transfer" | "approve" | "swap" | "name" | "creator" | "p2p"; minOut?: string; name?: NameIntent; creator?: CreatorIntent; p2p?: P2pIntent };
 }
 
 /** Phase W-2: a creator action (tip, purchase, paid-post registration or change) on either chain. */
 export type CreatorIntent = { chain: "solana"; intent: TipsIntent } | { chain: "sepolia"; intent: EvmCreatorIntent };
+
+/** Phase I-8: a P2P escrow step on either chain. */
+export type P2pIntent = { chain: "solana"; intent: EscrowIntent } | { chain: "sepolia"; intent: EvmEscrowIntent };
 
 export interface SignResult {
   /** EVM: signed hex. SOL: base64 wire transaction. BTC: raw hex. */
@@ -84,6 +89,7 @@ export function signSend(entropy: Uint8Array, req: SignRequest): SignResult {
     if (req.asset === "ETH" || req.asset === "USDC") return signEvm(seed, req);
     if (req.expect.kind === "name") throw new SignRefusedError("A name action is signed with signName.");
     if (req.expect.kind === "creator") throw new SignRefusedError("A Solana creator action is signed with signCreatorSol.");
+    if (req.expect.kind === "p2p") throw new SignRefusedError("A Solana escrow step is signed with signP2pSol.");
     if (req.asset === "SOL") return signSol(seed, req);
     return signBtc(seed, req);
   } finally {
@@ -98,6 +104,7 @@ function signEvm(seed: Uint8Array, req: SignRequest): SignResult {
   const unsigned = req.payload as Hex;
   const d = describeEvm(unsigned);
   if (req.expect.kind === "creator") return signEvmCreator(seed, req, unsigned, d);
+  if (req.expect.kind === "p2p") return signEvmP2p(seed, req, unsigned, d);
   refuseUnless(d.kind === (req.expect.kind ?? "transfer"));
   refuseUnless(d.asset === req.asset && same(d.to, req.expect.to) && d.amount.toString() === req.expect.amount);
   if (d.kind === "swap") {
@@ -136,6 +143,28 @@ function signEvmCreator(seed: Uint8Array, req: SignRequest, unsigned: Hex, d: Re
   node.wipePrivateData();
   try {
     refuseUnless(same(evmSignerOf(intent), publicKeyToAddress(bytesToHex(secp256k1.getPublicKey(priv, false)))), "This isn't from your wallet. Nothing was signed.");
+    const sig = secp256k1.sign(fromHex(req.intentHash), priv, { lowS: true });
+    return { signed: serializeSignedEvm(unsigned, { r: sig.r, s: sig.s, recovery: sig.recovery }) };
+  } finally {
+    wipe(priv);
+  }
+}
+
+/**
+ * Phase I-8: a P2P escrow step on Sepolia (or the USDC approval before funding).
+ * Exactly the reviewed intent's call, from this wallet.
+ */
+function signEvmP2p(seed: Uint8Array, req: SignRequest, unsigned: Hex, d: ReturnType<typeof describeEvm>): SignResult {
+  const p = req.expect.p2p;
+  refuseUnless(p?.chain === "sepolia" && d.kind === "p2p");
+  const intent = (p as { chain: "sepolia"; intent: EvmEscrowIntent }).intent;
+  refuseUnless(d.kind === "p2p" && sameEscrowCall(d.call, intent));
+  refuseUnless(evmIntentHash(unsigned) === req.intentHash, "This transaction changed after your lock check. Nothing was signed.");
+  const node = HDKey.fromMasterSeed(seed).derive(DERIVATION_PATHS.evm);
+  const priv = node.privateKey!.slice();
+  node.wipePrivateData();
+  try {
+    refuseUnless(same(evmEscrowSignerOf(intent), publicKeyToAddress(bytesToHex(secp256k1.getPublicKey(priv, false)))), "This isn't from your wallet. Nothing was signed.");
     const sig = secp256k1.sign(fromHex(req.intentHash), priv, { lowS: true });
     return { signed: serializeSignedEvm(unsigned, { r: sig.r, s: sig.s, recovery: sig.recovery }) };
   } finally {
@@ -201,6 +230,27 @@ export async function signCreatorSol(entropy: Uint8Array, req: SignRequest): Pro
     const own = getAddressDecoder().decode(ed25519.getPublicKey(priv));
     refuseUnless(own === signerOf(intent), "This isn't from your wallet. Nothing was signed.");
     const check = await checkTipsMessage(message, intent);
+    if (!check.ok) throw new SignRefusedError(check.message);
+    refuseUnless(solIntentHash(message) === req.intentHash, "This transaction changed after your lock check. Nothing was signed.");
+    return { signed: solWireTransaction(message, ed25519.sign(message, priv)) };
+  } finally {
+    wipe(priv);
+  }
+}
+
+/** Phase I-8: a P2P escrow step on Solana devnet, read back (checkEscrowMessage) before it's signed. */
+export async function signP2pSol(entropy: Uint8Array, req: SignRequest): Promise<SignResult> {
+  const p = req.expect.p2p;
+  refuseUnless(req.asset === "SOL" && req.expect.kind === "p2p" && p?.chain === "solana");
+  const intent = (p as { chain: "solana"; intent: EscrowIntent }).intent;
+  const message = decodeSolMessage(req.payload);
+  const seed = seedFromEntropy(entropy);
+  const priv = slip10Ed25519(seed, DERIVATION_PATHS.sol);
+  wipe(seed);
+  try {
+    const own = getAddressDecoder().decode(ed25519.getPublicKey(priv));
+    refuseUnless(own === escrowSignerOf(intent), "This isn't from your wallet. Nothing was signed.");
+    const check = await checkEscrowMessage(message, intent);
     if (!check.ok) throw new SignRefusedError(check.message);
     refuseUnless(solIntentHash(message) === req.intentHash, "This transaction changed after your lock check. Nothing was signed.");
     return { signed: solWireTransaction(message, ed25519.sign(message, priv)) };

@@ -15,7 +15,7 @@ export interface IAdminApproval extends Document {
   _id: Types.ObjectId;
   kind: FourEyesKind;
   /** The person or switch it acts on. */
-  targetType: "user" | "switch";
+  targetType: "user" | "switch" | "dispute";
   targetId: string;
   payload: Record<string, unknown>;
   /** One line for lists, written when the request is made. */
@@ -34,7 +34,7 @@ export interface IAdminApproval extends Document {
 
 const adminApprovalSchema = new Schema<IAdminApproval>({
   kind: { type: String, enum: FOUR_EYES_KINDS, required: true },
-  targetType: { type: String, enum: ["user", "switch"], required: true },
+  targetType: { type: String, enum: ["user", "switch", "dispute"], required: true },
   targetId: { type: String, required: true, maxlength: 80 },
   payload: { type: Schema.Types.Mixed, required: true },
   summary: { type: String, required: true, maxlength: 200 },

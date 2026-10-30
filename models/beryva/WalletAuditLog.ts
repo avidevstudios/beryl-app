@@ -83,6 +83,17 @@ export const WALLET_AUDIT_ACTIONS = [
   "creator_payment_rejected",
   "creator_paid_post",
   "creator_paid_post_changed",
+  // Phase I-8: every P2P step: ads, orders, escrow steps, naira payments, chat evidence, disputes and arbiter resolutions.
+  "p2p_ad",
+  "p2p_order_opened",
+  "p2p_step",
+  "p2p_step_confirmed",
+  "p2p_step_failed",
+  "p2p_naira_paid",
+  "p2p_evidence",
+  "p2p_dispute",
+  "p2p_resolved",
+  "p2p_expired",
 ] as const;
 export type WalletAuditAction = (typeof WALLET_AUDIT_ACTIONS)[number];
 

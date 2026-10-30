@@ -18,8 +18,9 @@ export function swapAuditText(send: Pick<IBeryvaSend, "kind" | "swap" | "amount"
 }
 
 /** Phase W-1: what a Beryl Names step is, for the audit log ("names register ada.beryl"). */
-export function nameAuditText(send: Partial<Pick<IBeryvaSend, "kind" | "names" | "creator">>): string | null {
+export function nameAuditText(send: Partial<Pick<IBeryvaSend, "kind" | "names" | "creator" | "p2p">>): string | null {
   // Phase W-2: a creator step ("creator tip on solana", "creator approve on sepolia").
+  if (send.kind === "p2p" && send.p2p) return `p2p ${send.p2p.action} on ${send.p2p.chain} order ${send.p2p.orderId}`;
   if (send.kind === "creator" && send.creator) return `creator ${send.creator.action} on ${send.creator.chain}${send.creator.paymentId ? ` payment ${send.creator.paymentId}` : ""}${send.creator.paidPostId ? ` paid post ${send.creator.paidPostId}` : ""}`;
   if (send.kind !== "name" || !send.names) return null;
   return `names ${send.names.action} ${send.names.name}.beryl${send.names.newOwner ? ` to ${send.names.newOwner}` : ""}`;
@@ -33,7 +34,7 @@ export async function auditSend(p: {
   userId: Types.ObjectId | string;
   action: WalletAuditAction;
   context: BeryvaRequestContext;
-  send: Pick<IBeryvaSend, "_id" | "asset" | "amount" | "toAddress" | "fromAddress"> & Partial<Pick<IBeryvaSend, "kind" | "swap" | "names" | "creator">> & { hash?: string | null };
+  send: Pick<IBeryvaSend, "_id" | "asset" | "amount" | "toAddress" | "fromAddress"> & Partial<Pick<IBeryvaSend, "kind" | "swap" | "names" | "creator" | "p2p">> & { hash?: string | null };
   detail?: string;
 }): Promise<void> {
   await connectToDatabase();

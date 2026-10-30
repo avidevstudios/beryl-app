@@ -30,6 +30,10 @@ import { checkTipsMessage, type TipsIntent } from "@/lib/beryva/creator/solana";
 import { evmSignerOf, sameCreatorCall, type EvmCreatorIntent } from "@/lib/beryva/creator/evm";
 import type { CreatorIntent } from "@/lib/beryva/keys/sign";
 import { CreatorRows, CREATOR_WARNING } from "@/components/beryva/creator/confirm-rows";
+import { P2pRows, P2P_WARNING } from "@/components/beryva/p2p/confirm-rows";
+import { checkEscrowMessage, type EscrowIntent } from "@/lib/beryva/p2p/solana";
+import { evmEscrowSignerOf, sameEscrowCall, type EvmEscrowIntent } from "@/lib/beryva/p2p/evm";
+import type { P2pIntent } from "@/lib/beryva/keys/sign";
 
 /**
  * Phase I-5: the confirm key page (docs/beryva-key-design.md 6.3). It
@@ -61,7 +65,7 @@ import { CreatorRows, CREATOR_WARNING } from "@/components/beryva/creator/confir
  * action from that intent only once they match.
  */
 interface Decoded {
-  kind: "transfer" | "approve" | "swap" | "name" | "creator";
+  kind: "transfer" | "approve" | "swap" | "name" | "creator" | "p2p";
   to: string;
   amount: bigint;
   fee: bigint;
@@ -70,6 +74,7 @@ interface Decoded {
   deadline?: number;
   intent?: NameIntent;
   creator?: CreatorIntent;
+  p2p?: P2pIntent;
 }
 
 function nameIntent(n: NameStepView): NameIntent {
@@ -99,6 +104,22 @@ async function decodeCreator(p: PreparedSendView): Promise<Decoded | null> {
   const d = describeEvm(p.unsigned.payload as Hex);
   if (d.kind !== "creator" || !sameCreatorCall(d.call, intent) || evmSignerOf(intent).toLowerCase() !== p.send.from.toLowerCase()) return null;
   return { kind: "creator", to: d.to, amount: d.amount, fee: d.maxFee, creator: { chain: "sepolia", intent } };
+}
+
+/** Phase I-8: a P2P escrow step, read back from its bytes. Null when it isn't exactly the reviewed intent from this wallet. */
+async function decodeP2p(p: PreparedSendView): Promise<Decoded | null> {
+  const c = p.send.p2p;
+  if (!c) return null;
+  if (c.chain === "solana") {
+    const intent = c.intent as unknown as EscrowIntent;
+    const check = await checkEscrowMessage(decodeSolMessage(p.unsigned.payload), intent);
+    if (!check.ok || check.from !== p.send.from) return null;
+    return { kind: "p2p", to: p.send.to, amount: BigInt(p.send.amount), fee: SOL_SIGNATURE_FEE, p2p: { chain: "solana", intent } };
+  }
+  const intent = c.intent as unknown as EvmEscrowIntent;
+  const d = describeEvm(p.unsigned.payload as Hex);
+  if (d.kind !== "p2p" || !sameEscrowCall(d.call, intent) || evmEscrowSignerOf(intent).toLowerCase() !== p.send.from.toLowerCase()) return null;
+  return { kind: "p2p", to: d.to, amount: d.amount, fee: d.maxFee, p2p: { chain: "sepolia", intent } };
 }
 
 function decode(p: PreparedSendView): Decoded {
@@ -132,6 +153,7 @@ const AFTER: Record<Decoded["kind"], { button: string; again: string; againHref:
   approve: { button: "Confirm approval", again: "Back to Swap", againHref: "/wallet/swap?from=usdc", cancel: "Cancel approval" },
   name: { button: "Confirm", again: "Back to Names", againHref: "/wallet/names", cancel: "Cancel" },
   creator: { button: "Confirm", again: "Back to your creator page", againHref: "/wallet/creator", cancel: "Cancel" },
+  p2p: { button: "Confirm", again: "Back to P2P", againHref: "/wallet/p2p", cancel: "Cancel" },
 };
 
 type Stage = { kind: "loading" } | { kind: "ready" } | { kind: "sending" } | { kind: "done"; send: SendView } | { kind: "blocked"; message: string; sendKind?: SendView["kind"] };
@@ -149,7 +171,7 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
       const view = await api.post<PreparedSendView>(`/api/beryva/sends/${sendId}/prepare`);
       let decoded: Decoded | null;
       try {
-        decoded = view.send.kind === "name" ? await decodeName(view) : view.send.kind === "creator" ? await decodeCreator(view) : decode(view);
+        decoded = view.send.kind === "name" ? await decodeName(view) : view.send.kind === "creator" ? await decodeCreator(view) : view.send.kind === "p2p" ? await decodeP2p(view) : decode(view);
       } catch {
         decoded = null;
       }
@@ -157,7 +179,7 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
         setStage({ kind: "blocked", message: "This transaction isn't one Beryva can show you clearly, so it won't be signed. Start again.", sendKind: view.send.kind });
         return null;
       }
-      if (decoded.kind !== "name" && decoded.kind !== "creator" && !matches(view, decoded)) {
+      if (decoded.kind !== "name" && decoded.kind !== "creator" && decoded.kind !== "p2p" && !matches(view, decoded)) {
         setStage({ kind: "blocked", message: "The transaction doesn't match the send you reviewed, so it won't be signed. Start again.", sendKind: view.send.kind });
         return null;
       }
@@ -217,6 +239,8 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
             ? { to: current.view.send.to, amount: "0", kind: "name", name: nameIntent(current.view.send.names) }
             : current.view.send.kind === "creator" && current.decoded.creator
               ? { to: current.view.send.to, amount: current.view.send.amount, kind: "creator", creator: current.decoded.creator }
+              : current.view.send.kind === "p2p" && current.decoded.p2p
+                ? { to: current.view.send.to, amount: current.view.send.amount, kind: "p2p", p2p: current.decoded.p2p }
               : { to: current.view.send.to, amount: current.view.send.amount, kind: current.view.send.kind as "approve" | "swap", minOut: current.view.send.swap?.minOut },
     });
     if (res.send.status === "failed") {
@@ -226,6 +250,8 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
     // Phase W-1: back to Names, which follows the change until it confirms.
     if (res.send.kind === "name") window.location.assign(`/wallet/names?step=${res.send.sendId}`);
     // Phase W-2: a tip or purchase goes to its payment page (the next step or the receipt); a paid-post step to the creator page.
+    // Phase I-8: back to the order, which follows the step until it confirms.
+    else if (res.send.kind === "p2p" && res.send.p2p) window.location.assign(`/wallet/p2p/order/${res.send.p2p.orderId}`);
     else if (res.send.kind === "creator") window.location.assign(res.send.creator?.paymentId ? `/wallet/creator/pay/${res.send.creator.paymentId}` : `/wallet/creator?step=${res.send.sendId}`);
     // Phase I-6: after an approval, back to the swap (which follows it until it confirms).
     else if (res.send.kind === "approve") window.location.assign(`/wallet/swap?approval=${res.send.sendId}`);
@@ -339,7 +365,9 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-text">This is what your Beryva wallet will sign.</p>
-      {kind === "creator" && prepared.decoded.creator ? (
+      {kind === "p2p" && prepared.decoded.p2p ? (
+        <P2pRows p2p={prepared.decoded.p2p} send={s} feeText={feeText} />
+      ) : kind === "creator" && prepared.decoded.creator ? (
         <CreatorRows creator={prepared.decoded.creator} send={s} feeText={feeText} />
       ) : kind === "name" && prepared.decoded.intent ? (
         <NameRows intent={prepared.decoded.intent} network={s.network} feeText={feeText} />
@@ -396,7 +424,9 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
             ? "Swaps can't be reversed."
             : kind === "name"
               ? NAME_WARNING[prepared.decoded.intent?.action ?? "register"]
-              : kind === "creator"
+              : kind === "p2p"
+                ? P2P_WARNING[(prepared.decoded.p2p?.intent.action ?? "fund") as keyof typeof P2P_WARNING]
+                : kind === "creator"
                 ? CREATOR_WARNING[(prepared.decoded.creator?.intent.action ?? "tip") as keyof typeof CREATOR_WARNING]
                 : "Approvals stay until they're used by a swap."}{" "}
         This is a test network: nothing here has real money value.
@@ -457,7 +487,7 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
                 .catch(() => undefined)
                 .finally(() =>
                   window.location.assign(
-                    kind === "name" ? "/wallet/names" : kind === "creator" ? "/wallet/creator" : kind !== "transfer" ? "/wallet/swap" : s.naira ? "/wallet/naira/trade" : s.chat?.chatId ? `/chat/${s.chat.chatId}` : s.chat?.groupId ? `/groups/${s.chat.groupId}` : "/wallet"
+                    kind === "name" ? "/wallet/names" : kind === "creator" ? "/wallet/creator" : kind === "p2p" ? (s.p2p ? `/wallet/p2p/order/${s.p2p.orderId}` : "/wallet/p2p") : kind !== "transfer" ? "/wallet/swap" : s.naira ? "/wallet/naira/trade" : s.chat?.chatId ? `/chat/${s.chat.chatId}` : s.chat?.groupId ? `/groups/${s.chat.groupId}` : "/wallet"
                   )
                 );
             }}

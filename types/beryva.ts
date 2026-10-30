@@ -132,7 +132,9 @@ export interface SwapDetailsView {
 export interface SendView {
   sendId: string;
   /** Phase I-6: "transfer", or a Beryva Swap step. Phase W-1: or a Beryl Names action ("name"). */
-  kind: "transfer" | "swap" | "approve" | "name" | "creator";
+  kind: "transfer" | "swap" | "approve" | "name" | "creator" | "p2p";
+  /** Phase I-8: a P2P escrow step. */
+  p2p?: { chain: "solana" | "sepolia"; action: string; intent: Record<string, unknown>; orderId: string } | null;
   /** Phase W-2: a tip, purchase or paid-post step, with its exact reviewed intent. */
   creator?: { chain: "solana" | "sepolia"; action: string; intent: Record<string, unknown>; paymentId: string | null; paidPostId: string | null } | null;
   swap: SwapDetailsView | null;
@@ -216,7 +218,9 @@ export interface TransferView {
   sendId: string | null;
   source: "beryva" | "linked" | "chain";
   /** Phase I-6. */
-  kind: "transfer" | "swap" | "approve" | "tip" | "purchase";
+  kind: "transfer" | "swap" | "approve" | "tip" | "purchase" | "p2p";
+  /** Phase I-8: the P2P order. */
+  p2p?: { orderId: string; ref: string; label: string } | null;
   swap: { from: string; to: string; amountInFormatted: string; amountOutFormatted: string; final: boolean } | null;
   /** Phase W-2: a tip or paid-post purchase ("Tip", "Paid post"), and its payment. */
   creator?: { paymentId: string; label: string } | null;

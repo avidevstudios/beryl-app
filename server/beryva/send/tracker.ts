@@ -205,6 +205,11 @@ async function applyOutcome(send: IBeryvaSend, outcome: Outcome): Promise<IBeryv
     const { onTradeSendOutcome } = await import("@/server/beryva/naira/trade.service");
     await onTradeSendOutcome(updated);
   }
+  // Phase I-8: a P2P escrow step moves its order on from the escrow's own events.
+  if (statusChanged && updated.p2p && (outcome.status === "confirmed" || outcome.status === "failed")) {
+    const { onP2pSendOutcome } = await import("@/server/beryva/p2p/orders.service");
+    await onP2pSendOutcome(updated).catch((err) => console.error("[p2p] settling a step failed", err));
+  }
   // Phase W-2: a tip, purchase or paid-post step settles from the program's own event.
   if (statusChanged && updated.creator && (outcome.status === "confirmed" || outcome.status === "failed")) {
     const { onPaymentSendOutcome } = await import("@/server/beryva/creator/payments.service");
