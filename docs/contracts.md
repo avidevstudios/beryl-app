@@ -284,7 +284,37 @@ Beryl Names' 24 tests still pass.
 
 Program ID: [`B9oecLNJC7SCTMbZc6G7UJSwj9mUpL9AwF6r3CFE5CEf`](https://explorer.solana.com/address/B9oecLNJC7SCTMbZc6G7UJSwj9mUpL9AwF6r3CFE5CEf?cluster=devnet). Deployer and upgrade authority: `21FxQJZ4xA4jXf2gJ4WPzY3RgT3bbzW3t9qkkZstRrVe` (the W-1 deployer). Config after `init`: authority and treasury the deployer, fee 0, accepted token Circle's devnet USDC.
 
-Status (2026-10-29): **built and tested, not deployed yet.** The deployer holds 3.48 devnet SOL and the 351 KB program needs about 5 SOL while it deploys. To finish: fund the deployer, then `wsl -d Ubuntu-24.04 -- bash solana/scripts/tips-deploy.sh`, `npm run tips:devnet -- init`, `npm run tips:devnet -- solana`.
+Status: **deployed on 2026-10-30** (slot 516605369, 351,616 bytes, SBPF v2). Program hash `b77b11478d881c2981ffe089fc7ea47402a5d4df98a9bcc816e62ee418d97a4c`: the binary dumped back from devnet matches the build the Rust tests ran against, byte for byte. ProgramData: `55Hf6voTevUJBQorWNip1fZ1C3VaRoeA31KTHsBjkQze`. The upload buffer was folded into the program (0 lamports left), so nothing is stranded.
+
+| Step | Transaction |
+|---|---|
+| Deploy | [`2fB1joHsZkRZcQ1P…`](https://explorer.solana.com/tx/2fB1joHsZkRZcQ1PJVfzqavXzAWkJe3hLckcTpNGUiAEJrytVQc5sqAVZa4sSEWfb9L5kDB9h2zj2Yh3VZmBUqyz?cluster=devnet) |
+| `initialize` (config, plus the treasury's USDC account) | [`ps9eihaoCEFN2Gfu…`](https://explorer.solana.com/tx/ps9eihaoCEFN2GfuiZ3za69gxXDHffzyM5pxsqM9XR2e3PoiVTMWWGqe5qo2JCUCgiX7pNjd4PzTyVC4LUQ7kim?cluster=devnet) |
+
+**Found by the first `init`: a wrong program ID in the app.** `ASSOCIATED_TOKEN_PROGRAM_ID` in `lib/beryva/creator/config.ts` was mistyped, so every USDC account the app derived on Solana was wrong. The tests derived from the same constant and couldn't see it. Fixed (`ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL`), and `tests/beryva/creator.test.ts` now pins a real devnet account as the vector (the deployer's USDC account `HeGxh7PCSs7KqzYeHS4yATvKRybSpimNRMXZhp6h3CJ5`). The program itself was never affected (it checks token accounts by mint and owner).
+
+**Live run (`npm run tips:devnet -- solana`, 2026-10-30).** Fan (tipper and buyer): the deployer. Creator: a fresh throwaway wallet `GZraKjoRqXffrzyhTTnjHooLW5ZQsDCHxpfVDVG1AVdP`. Built with the app's own transaction builders (the same bytes the key worker checks).
+
+| Step | Transaction |
+|---|---|
+| Fund the creator (0.02 SOL) | [`5WnjupxbyT74DgNV…`](https://explorer.solana.com/tx/5WnjupxbyT74DgNVoqdvcEBPBnz4bG6GD8SaRApotZ2zTMRYmH6qD6LjMsAxcufJMUdPu6VW3GDDJigXQ3qrRvtv?cluster=devnet) |
+| Tip 0.01 SOL | [`4d9vrSxGjWxw4XSd…`](https://explorer.solana.com/tx/4d9vrSxGjWxw4XSdecNZBbR3HwHRxkK7oVPbDRw49k1maVTk9b8cpkwKPKUGm15KPxfvaHCwBv5UCjYBYCWzZV65?cluster=devnet) |
+| Tip 0.5 devnet USDC (creates the creator's USDC account) | [`37V1v2rAYa94zcEo…`](https://explorer.solana.com/tx/37V1v2rAYa94zcEoGZDn67Gp6f8ZB12qU2CaSheU1MjcjMZC4BESDp4Ex3v8aBVr4HMYaQJqfcZ6MQRBv3yHJumU?cluster=devnet) |
+| Register a post at 0.02 SOL | [`21VX4U24X5VrMbtf…`](https://explorer.solana.com/tx/21VX4U24X5VrMbtfPwoLdUgP1TXHbR3KmNJiCyf3YQ3hWTP3PJzmh6y5aoHYYCXPZbcfyMcEjCdLkFg4mKzwTQ6V?cluster=devnet) |
+| Register a post at 0.25 devnet USDC | [`3ajn7w8HmiFRvHPZ…`](https://explorer.solana.com/tx/3ajn7w8HmiFRvHPZwW4hjkM4KF8TrbZowJPJzPZ2b7dgrZy1aMTpcFGTfAowXYgFqKCQwgqD4X4xV1tc6MjbGKZ4?cluster=devnet) |
+| Buy the SOL post | [`2cBUWpR7gmpMFqka…`](https://explorer.solana.com/tx/2cBUWpR7gmpMFqkadypRhnU1edsGUrEa458LtaM1MspbH3u1gKv51Atzja17nNmxTQQ7Wh2sK3NiY52AxZG46a3N?cluster=devnet) |
+| Buy the USDC post | [`31WFpV4spzd4b394…`](https://explorer.solana.com/tx/31WFpV4spzd4b3946VrqtkerHLrqjCcETdknmyLdunTVPejKh9QFKNooZMkj1NtuUTucYQrifi4YtuGFdULom6Nm?cluster=devnet) |
+
+Both access records exist on chain (`884ANsqCfLHcz6bXrw3ZzvETg7kdQ2q9L1cTq3eEaPqT` and `75k6qecj6dvWms8ijwHVHwoCsSDhxJQu3VN29e5GJhGt`), and the app's event index read back all six events.
+
+An earlier attempt of the same run was cut off by the public devnet RPC's rate limit (HTTP 429) while it followed transaction status; its transactions still landed (creator `9Z69XLURQkDSo3ywbA1yAaWMLtao1khRQTsQ7EZjtYey`: tips [`3K6fL5rD…`](https://explorer.solana.com/tx/3K6fL5rDkepRCJPYUPqNACJmNZDMRP9NGsBP4Ff2cfmQFGvsg3rqkUgjTQmQJa5WYFKinjKyPgCMf8Ai8ThCmcGX?cluster=devnet) and [`5KzYmmFN…`](https://explorer.solana.com/tx/5KzYmmFNpuwowPktZvbADErWoxBomQRLFjgZkePTxVidxeyKVEpdKbTD1to5DwEzP5AyZV4tofcrEZhUQReA1RLj?cluster=devnet), two registrations, and a SOL purchase `4TD2VniF…`). The script now backs off on 429s.
+
+**Found by the live index: two indexer fixes.**
+
+- **Solana:** the index read the newest 100 signatures down to its cursor and then jumped to the newest, so a burst of more than 100 between runs would have been skipped for good. It now pages back to the cursor, reads the oldest first (40 per run, because public devnet rate-limits) and moves the cursor only past what it stored.
+- **Sepolia:** Alchemy's free plan answers `eth_getLogs` only for 10-block ranges (2,000 and 500 are refused), so the index advanced about 100 blocks a run and fell behind the chain. It now reads 10-block ranges several at a time, up to 300 reads (3,000 blocks) per run, and moves the cursor only past what it read. At Sepolia's pace (about 7,200 blocks a day) that's roughly 1.6M of the free plan's 30M compute units a month. The six events of the Sepolia live run (2026-10-29) are now indexed.
+
+Both have tests in `tests/beryva/creator.test.ts`.
 
 ## Sepolia: BerylTips and BerylPaidPosts
 

@@ -15,7 +15,7 @@ export const TIPS_PROGRAM_ID = "B9oecLNJC7SCTMbZc6G7UJSwj9mUpL9AwF6r3CFE5CEf";
  */
 export const DEVNET_USDC_MINT = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
 export const TOKEN_PROGRAM_ID = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
-export const ASSOCIATED_TOKEN_PROGRAM_ID = "ATokenGPvbdJVxr1b6vjskcqcCwgPiyF3KcnBRpQ8sD";
+export const ASSOCIATED_TOKEN_PROGRAM_ID = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL";
 
 /** Sepolia (deployed 2026-10-29, verified on Etherscan and Sourcify). */
 export const SEPOLIA_CREATOR_CONTRACTS = {

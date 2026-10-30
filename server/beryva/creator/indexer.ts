@@ -17,7 +17,8 @@ import { walletAsset } from "@/lib/beryva/networks";
  *   one read), then each transaction's logs, decoded only where the
  *   program itself logged them.
  * - Sepolia: both contracts' logs through Alchemy's RPC, from the deploy
- *   block forward in chunks (smaller when the provider refuses a range).
+ *   block forward in the largest range the provider accepts (Alchemy's free
+ *   plan: 10 blocks), several reads at a time.
  *
  * At most one run per chain every INDEX_MIN_SECONDS (claimed atomically),
  * triggered when someone opens the dashboard. Price and sales changes
@@ -94,44 +95,83 @@ async function claim(chain: CreatorChain, force: boolean): Promise<boolean> {
   }
 }
 
+const SOL_PAGE = 100;
+const SOL_MAX_PAGES = 10;
+/** Transactions read per run (each is one RPC call; public devnet rate-limits). */
+export const SOL_TX_PER_RUN = 40;
+
+/**
+ * Pages back from the newest signature to the cursor, then reads the oldest
+ * first, at most SOL_TX_PER_RUN per run, moving the cursor after each one it
+ * stored. Nothing is skipped: a run cut short (rate limit, the cap) carries on
+ * from there next time.
+ */
 async function indexSolana(): Promise<number> {
   const reader = creatorChain();
   const cursor = await CreatorIndexCursor.findOne({ chain: "solana" }).lean();
-  const sigs = await reader.sol.programSignatures(cursor?.solanaSignature ?? null, 100);
-  if (sigs.length === 0) return 0;
-  let added = 0;
-  for (const s of [...sigs].reverse()) {
-    if (s.failed) continue;
-    const tx = await reader.sol.transaction(s.signature);
-    if (!tx || tx.failed) continue;
-    added += await store(eventsFromLogs(tx.logs).map((e, i) => solRow(e, s.signature, i, tx.blockTime)));
+  const until = cursor?.solanaSignature ?? null;
+  const pending: { signature: string; failed: boolean; blockTime: number | null }[] = [];
+  let before: string | null = null;
+  for (let page = 0; page < SOL_MAX_PAGES; page++) {
+    const rows = await reader.sol.programSignatures(until, SOL_PAGE, before);
+    pending.push(...rows);
+    if (rows.length < SOL_PAGE) break;
+    before = rows[rows.length - 1]!.signature;
   }
-  await CreatorIndexCursor.updateOne({ chain: "solana" }, { $set: { solanaSignature: sigs[0]!.signature, lastError: null } });
+  let added = 0;
+  for (const s of pending.reverse().slice(0, SOL_TX_PER_RUN)) {
+    if (!s.failed) {
+      const tx = await reader.sol.transaction(s.signature);
+      if (tx && !tx.failed) added += await store(eventsFromLogs(tx.logs).map((e, i) => solRow(e, s.signature, i, tx.blockTime)));
+    }
+    await CreatorIndexCursor.updateOne({ chain: "solana" }, { $set: { solanaSignature: s.signature, lastError: null } });
+  }
   return added;
 }
 
 const CHUNKS = [2_000n, 500n, 10n];
-const MAX_CHUNKS_PER_RUN = 10;
+/** Log reads per run. Alchemy's free plan allows 10-block ranges only, so this is up to 3,000 blocks a run there. */
+export const EVM_CALLS_PER_RUN = 300;
+const EVM_PARALLEL = 6;
 
+/**
+ * Reads both contracts' logs forward from the cursor in the largest block
+ * range the provider accepts (Alchemy's free plan: 10 blocks), several at a
+ * time, at most EVM_CALLS_PER_RUN reads per run. The cursor only moves past
+ * ranges that were read, in order, so nothing is skipped.
+ */
 async function indexSepolia(): Promise<number> {
   const reader = creatorChain();
   const cursor = await CreatorIndexCursor.findOne({ chain: "sepolia" }).lean();
   let from = cursor?.evmBlock ? BigInt(cursor.evmBlock) : SEPOLIA_CREATOR_CONTRACTS.deployBlock;
   const head = await reader.evm.blockNumber();
-  let added = 0;
+  if (from > head) return 0;
+  // The largest range the provider accepts, found on the first range.
   let size = CHUNKS[0]!;
-  const times = new Map<bigint, Date>();
-  for (let n = 0; n < MAX_CHUNKS_PER_RUN && from <= head; n++) {
-    const to = from + size - 1n < head ? from + size - 1n : head;
-    let logs: EvmLog[];
+  let first: EvmLog[] | null = null;
+  for (const s of CHUNKS) {
+    size = s;
     try {
-      logs = await reader.evm.logs(from, to);
+      first = await reader.evm.logs(from, from + s - 1n < head ? from + s - 1n : head);
+      break;
     } catch (err) {
-      const smaller = CHUNKS.find((c) => c < size);
-      if (!smaller) throw err;
-      size = smaller;
-      continue;
+      if (s === CHUNKS[CHUNKS.length - 1]) throw err;
     }
+  }
+  const ranges: [bigint, bigint][] = [];
+  for (let start = from; start <= head && ranges.length < EVM_CALLS_PER_RUN; start += size) ranges.push([start, start + size - 1n < head ? start + size - 1n : head]);
+  const results: (EvmLog[] | null)[] = new Array(ranges.length).fill(null);
+  results[0] = first;
+  for (let i = 1; i < ranges.length; i += EVM_PARALLEL) {
+    const batch = ranges.slice(i, i + EVM_PARALLEL);
+    const got = await Promise.all(batch.map(([a, b]) => reader.evm.logs(a, b).catch(() => null)));
+    got.forEach((g, j) => (results[i + j] = g));
+    if (got.some((g) => g === null)) break;
+  }
+  let added = 0;
+  const times = new Map<bigint, Date>();
+  for (const [i, logs] of results.entries()) {
+    if (!logs) break;
     const rows: Row[] = [];
     for (const log of logs) {
       const e = decodeCreatorLog(log);
@@ -140,9 +180,9 @@ async function indexSepolia(): Promise<number> {
       rows.push(evmRow(e, log, times.get(log.blockNumber)!));
     }
     added += await store(rows);
-    from = to + 1n;
-    await CreatorIndexCursor.updateOne({ chain: "sepolia" }, { $set: { evmBlock: from.toString(), lastError: null } });
+    from = ranges[i]![1] + 1n;
   }
+  await CreatorIndexCursor.updateOne({ chain: "sepolia" }, { $set: { evmBlock: from.toString(), lastError: null } });
   return added;
 }
 
@@ -155,7 +195,8 @@ export async function indexCreatorEvents(opts: { chains?: CreatorChain[]; force?
     try {
       out[chain] = chain === "solana" ? await indexSolana() : await indexSepolia();
     } catch (err) {
-      await CreatorIndexCursor.updateOne({ chain }, { $set: { lastError: err instanceof Error ? err.message.slice(0, 200) : "failed" } });
+      const network = chain === "solana" ? "Solana devnet" : "Sepolia";
+      await CreatorIndexCursor.updateOne({ chain }, { $set: { lastError: `${network} didn't answer (it may be rate-limiting). The next run carries on from here.` } });
     }
   }
   return out;

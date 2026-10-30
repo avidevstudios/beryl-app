@@ -207,6 +207,11 @@ describe("the app and the program agree", () => {
     }
   });
 
+  it("USDC accounts are derived exactly like the chain does (a real devnet account as the vector)", async () => {
+    // The W-2 deployer's devnet USDC account, read from devnet on 2026-10-30.
+    expect(await usdcAta(TREASURY)).toBe("HeGxh7PCSs7KqzYeHS4yATvKRybSpimNRMXZhp6h3CJ5");
+  });
+
   it("the fee maths matches the Rust vectors, and amounts are read within the limits", () => {
     expect(splitFee(999n, 250)).toEqual({ toCreator: 975n, fee: 24n });
     expect(splitFee(1_000_003n, 250)).toEqual({ toCreator: 975_003n, fee: 25_000n });
@@ -466,5 +471,56 @@ describe("the event index", () => {
     expect(rows[0]).toMatchObject({ name: "TipSent", payer: FAN_SOL, creator: CREATOR_SOL, asset: "USDC", amount: "500000" });
     // Within 30 seconds a second run is skipped.
     expect(await indexCreatorEvents({ chains: ["solana"] })).toEqual({ solana: null, sepolia: null });
+  });
+
+  it("Sepolia: works within a provider's 10-block log limit and moves the cursor only as far as it read", async () => {
+    const { encodeAbiParameters, encodeEventTopics, getAddress } = await import("viem");
+    const deploy = 12_021_003n;
+    const at = deploy + 1_234n;
+    const tip = {
+      address: tipsContract(),
+      topics: encodeEventTopics({ abi: TIPS_ABI, eventName: "TipSent", args: { tipper: B.evm as Hex, creator: CREATOR_EVM as Hex, token: "0x0000000000000000000000000000000000000000" } }) as Hex[],
+      data: encodeAbiParameters([{ type: "uint256" }, { type: "uint256" }, { type: "bytes32" }], [500n, 0n, `0x${"cc".repeat(32)}`]),
+      txHash: `0x${"ab".repeat(32)}`,
+      logIndex: 3,
+      blockNumber: at,
+    };
+    let calls = 0;
+    const reader = chain.reader();
+    reader.evm.blockNumber = async () => deploy + 5_000n;
+    reader.evm.logs = async (a, b) => {
+      calls++;
+      if (b - a + 1n > 10n) throw new Error("range too large");
+      return a <= at && at <= b ? [tip] : [];
+    };
+    setCreatorChainForTests(reader);
+    await indexCreatorEvents({ chains: ["sepolia"], force: true });
+    expect(await CreatorChainEvent.findOne({ chain: "sepolia" }).lean()).toMatchObject({ name: "TipSent", payer: getAddress(B.evm), creator: CREATOR_EVM, asset: "ETH", amount: "500", index: 3 });
+    // 300 reads of 10 blocks: 3,000 blocks this run, the rest next run.
+    expect((await CreatorIndexCursor.findOne({ chain: "sepolia" }).lean())!.evmBlock).toBe((deploy + 3_000n).toString());
+    expect(calls).toBeLessThanOrEqual(303);
+    await indexCreatorEvents({ chains: ["sepolia"], force: true });
+    expect((await CreatorIndexCursor.findOne({ chain: "sepolia" }).lean())!.evmBlock).toBe((deploy + 5_001n).toString());
+    expect(await CreatorChainEvent.countDocuments({ chain: "sepolia" })).toBe(1);
+  });
+
+  it("never skips a transaction: oldest first, a capped batch per run, the next run carries on", async () => {
+    // 45 tips, newest first like the RPC returns them; the fake honours `until` and `before`.
+    const all = Array.from({ length: 45 }, (_, i) => ({ signature: `${String(45 - i).padStart(3, "0")}${"8".repeat(85)}`, failed: false, blockTime: 1 }));
+    for (const [i, s] of all.entries()) {
+      chain.txs.set(s.signature, { logs: programLogs(tipSentBytes({ tipper: FAN_SOL, creator: CREATOR_SOL, mint: null, amount: BigInt(1_000 + i), fee: 0n, reference: "aa".repeat(32) })), failed: false, feePayer: FAN_SOL, blockTime: 1, slot: 1n });
+    }
+    const reader = chain.reader();
+    reader.sol.programSignatures = async (until, limit, before) => {
+      let rows = all;
+      if (before) rows = rows.slice(rows.findIndex((r) => r.signature === before) + 1);
+      if (until) rows = rows.slice(0, Math.max(0, rows.findIndex((r) => r.signature === until)));
+      return rows.slice(0, limit);
+    };
+    setCreatorChainForTests(reader);
+    expect(await indexCreatorEvents({ chains: ["solana"], force: true })).toMatchObject({ solana: 40 });
+    expect(await indexCreatorEvents({ chains: ["solana"], force: true })).toMatchObject({ solana: 5 });
+    expect(await CreatorChainEvent.countDocuments({ chain: "solana", name: "TipSent" })).toBe(45);
+    expect(await indexCreatorEvents({ chains: ["solana"], force: true })).toMatchObject({ solana: 0 });
   });
 });

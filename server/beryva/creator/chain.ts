@@ -35,8 +35,8 @@ export interface EvmLog {
 export interface CreatorChainReader {
   sol: {
     account(addr: string): Promise<Uint8Array | null>;
-    /** Newest first, down to (not including) `until`. */
-    programSignatures(until: string | null, limit: number): Promise<{ signature: string; failed: boolean; blockTime: number | null }[]>;
+    /** Newest first, down to (not including) `until`, starting below `before` when given. */
+    programSignatures(until: string | null, limit: number, before?: string | null): Promise<{ signature: string; failed: boolean; blockTime: number | null }[]>;
     transaction(signature: string): Promise<SolTxInfo | null>;
     balance(addr: string): Promise<bigint>;
     /** A token account's amount, or null when it doesn't exist. */
@@ -90,10 +90,10 @@ function liveReader(): CreatorChainReader {
           const { value } = await rpc.getAccountInfo(address(a), { encoding: "base64", commitment: "confirmed" }).send({ abortSignal: signal });
           return value ? Uint8Array.from(Buffer.from(value.data[0], "base64")) : null;
         }),
-      programSignatures: (until, limit) =>
+      programSignatures: (until, limit, before) =>
         solCall(async (rpc, signal) => {
           const rows = await rpc
-            .getSignaturesForAddress(TIPS_PROGRAM as Address, { limit, commitment: "confirmed", ...(until ? { until: until as Signature } : {}) })
+            .getSignaturesForAddress(TIPS_PROGRAM as Address, { limit, commitment: "confirmed", ...(until ? { until: until as Signature } : {}), ...(before ? { before: before as Signature } : {}) })
             .send({ abortSignal: signal });
           return rows.map((r) => ({ signature: r.signature, failed: r.err !== null, blockTime: r.blockTime === null ? null : Number(r.blockTime) }));
         }),

@@ -405,10 +405,16 @@ Making a post paid: each file is read from Cloudinary, **encrypted with AES-256-
 - Deleting or removing a post unpins its files and metadata (and a paid post's encrypted files and preview). Copies other people pinned can't be removed by anyone; the app says so.
 - Without `PINATA_JWT` posts stay "pending" and say why; paid posts can't be made. `npm run ipfs:backfill` pins posts that aren't on IPFS yet (older posts, failed pins).
 - Pinata is called with plain `fetch` (no SDK) from the server only. Links use `IPFS_GATEWAY_URL` (default `https://ipfs.io`).
+- **First live pins (2026-10-30, `npm run ipfs:backfill -- 1`):** a Community photo post, metadata [`bafkreifdjircufuy7zmu6jeeu3dhuciznefrzot67i5e6ikcer7netb6jy`](https://gateway.pinata.cloud/ipfs/bafkreifdjircufuy7zmu6jeeu3dhuciznefrzot67i5e6ikcer7netb6jy) and photo [`bafkreiahb3hj7fep2kv2oryb2lvjnbkb2j3hq7c2ra522rpjj6qhsrrswa`](https://gateway.pinata.cloud/ipfs/bafkreiahb3hj7fep2kv2oryb2lvjnbkb2j3hq7c2ra522rpjj6qhsrrswa); a Channels video post, metadata [`bafkreidcz3jnbm3v62utjxuvqidmvs656rpzxdba4wmdyz2yuidnspxp6i`](https://gateway.pinata.cloud/ipfs/bafkreidcz3jnbm3v62utjxuvqidmvs656rpzxdba4wmdyz2yuidnspxp6i) and video `bafybeiftakqs6ypz2vftb25urdyvutgo2njzcbsc7co5llg2iyp2wb5bea` (15.8 MB). Pinata's gateway served both metadata files; `ipfs.io` and `dweb.link` were rate-limiting (HTTP 429) from the test machine at the time.
 
 ### The event index and dashboard (`indexer.ts`, `dashboard.service.ts`)
 
-Both chains' events go into `CreatorChainEvent`: Solana from Beryl Tips' signatures and transaction logs (devnet RPC with failover), Sepolia from both contracts' logs through Alchemy's RPC (chunks of 2,000 blocks, smaller when refused). At most one run per chain every 30 seconds, triggered by the dashboard. Price and sales events keep `PaidPost` in step.
+Both chains' events go into `CreatorChainEvent`, and nothing is skipped: each cursor moves only past what was stored.
+
+- **Solana:** Beryl Tips' signatures (paged back to the cursor), then each transaction's logs, oldest first, 40 per run (public devnet rate-limits; set `BERYVA_SOLANA_RPC_URL` to a dedicated devnet RPC in production).
+- **Sepolia:** both contracts' logs through Alchemy's RPC in the largest range it accepts (the free plan: 10 blocks), several reads at a time, up to 300 reads (3,000 blocks) per run.
+
+At most one run per chain every 30 seconds, triggered by the dashboard. Price and sales events keep `PaidPost` in step.
 
 ### Admin console
 

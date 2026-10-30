@@ -36,20 +36,39 @@ async function solana(mode: "init" | "demo") {
   const fresh = (): Signer => fromSecret(ed25519.utils.randomPrivateKey());
   const u64 = (n: bigint) => new Uint8Array(new BigUint64Array([n]).buffer);
 
+  /** The public devnet RPC rate-limits (429): wait and try again. Resending the same signed transaction is harmless. */
+  async function calm<T>(fn: () => Promise<T>): Promise<T> {
+    for (let i = 0; ; i++) {
+      try {
+        return await fn();
+      } catch (err) {
+        const limited = /429|Too Many Requests/.test(String((err as Error)?.message ?? err)) || (err as { context?: { statusCode?: number } })?.context?.statusCode === 429;
+        if (!limited || i >= 8) throw err;
+        await new Promise((r) => setTimeout(r, 2000 * (i + 1)));
+      }
+    }
+  }
   async function life() {
-    const { value } = await rpc.getLatestBlockhash({ commitment: "confirmed" }).send();
+    const { value } = await calm(() => rpc.getLatestBlockhash({ commitment: "confirmed" }).send());
     return { blockhash: value.blockhash, lastValidBlockHeight: BigInt(value.lastValidBlockHeight) };
   }
   async function send(label: string, message: Uint8Array, signer: Signer): Promise<string> {
     const signature = ed25519.sign(message, signer.priv);
     const wire = toB64(concatBytes(Uint8Array.of(1), signature, message));
-    const sig = await rpc.sendTransaction(wire as never, { encoding: "base64", preflightCommitment: "confirmed" }).send();
+    let sig;
+    try {
+      sig = await calm(() => rpc.sendTransaction(wire as never, { encoding: "base64", preflightCommitment: "confirmed" }).send());
+    } catch (err) {
+      // Refused before it ran: ask the network to simulate it and say why (its error and the program's logs).
+      const { value } = await rpc.simulateTransaction(wire as never, { encoding: "base64", sigVerify: false, replaceRecentBlockhash: true }).send();
+      throw new Error(`${label} refused: ${JSON.stringify(value.err, (_, v) => (typeof v === "bigint" ? v.toString() : v))}\n${(value.logs ?? []).join("\n")}`, { cause: err });
+    }
     for (let i = 0; i < 60; i++) {
-      const { value } = await rpc.getSignatureStatuses([sig]).send();
+      const { value } = await calm(() => rpc.getSignatureStatuses([sig]).send());
       const s = value[0];
       if (s?.err) throw new Error(`${label} failed on chain: ${JSON.stringify(s.err)}`);
       if (s && (s.confirmationStatus === "confirmed" || s.confirmationStatus === "finalized")) break;
-      await new Promise((r) => setTimeout(r, 1000));
+      await new Promise((r) => setTimeout(r, 2000));
     }
     console.log(`${label.padEnd(30)} ${txExplorerUrl("solana", sig)}`);
     return sig;
@@ -100,7 +119,7 @@ async function solana(mode: "init" | "demo") {
   const { CreatorChainEvent } = await import("@/models/beryva/creator/CreatorChainEvent");
   const { connectToDatabase } = await import("@/lib/mongodb");
   const mongoose = (await import("mongoose")).default;
-  const config = t.decodeTipsConfig(Uint8Array.from(Buffer.from((await rpc.getAccountInfo(await t.tipsConfigPda(), { encoding: "base64" }).send()).value!.data[0], "base64")));
+  const config = t.decodeTipsConfig(Uint8Array.from(Buffer.from((await calm(async () => rpc.getAccountInfo(await t.tipsConfigPda(), { encoding: "base64" }).send())).value!.data[0], "base64")));
 
   const creator = fresh();
   const fan = deployer;
@@ -133,7 +152,7 @@ async function solana(mode: "init" | "demo") {
 
   for (const post of [solPost, usdcPost]) {
     const access = await t.accessPda(post, fan.address);
-    const { value } = await rpc.getAccountInfo(access, { encoding: "base64" }).send();
+    const { value } = await calm(() => rpc.getAccountInfo(access, { encoding: "base64" }).send());
     console.log(`access record ${access}: ${value ? "exists" : "MISSING"}`);
   }
   await connectToDatabase();
@@ -206,5 +225,12 @@ async function main() {
 
 main().catch((err) => {
   console.error(err instanceof Error ? err.message : "Failed.");
+  // A refused transaction: the program's own logs say why (they hold no keys).
+  const logs = (err as { context?: { logs?: string[] }; cause?: { context?: { logs?: string[] } } })?.context?.logs ?? (err as { cause?: { context?: { logs?: string[] } } })?.cause?.context?.logs;
+  if (logs) for (const line of logs) console.error(line);
+  else {
+    const ctx = (err as { context?: unknown; cause?: { context?: unknown } })?.context ?? (err as { cause?: { context?: unknown } })?.cause?.context;
+    if (ctx) console.error(JSON.stringify(ctx, (_, v) => (typeof v === "bigint" ? v.toString() : v)));
+  }
   process.exit(1);
 });
