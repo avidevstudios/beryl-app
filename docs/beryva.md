@@ -369,3 +369,70 @@ The balance cap stops incoming Beryva transfers; a deposit from a bank is never 
 ### CSP and dependencies
 
 No new browser origins (wallets talk to the page through window events, and explorer and faucet links are plain links). No new npm dependencies: Sign-In with Solana uses `@noble/curves`, the program client is hand-written on `@solana/kit`. Rust dependencies live in `solana/` (Anchor 1.2.1, LiteSVM 0.10, proptest 1).
+
+## Phase W-2: creator tips, paid posts and IPFS storage
+
+Contracts, the program, their tests and deployments: `docs/contracts.md`, "Creator tips and paid posts".
+
+### What a person sees
+
+- **Tip** on Channels posts (the action rail), Community posts (the action bar) and profiles. The sheet: the network (only those the creator can receive on), the coin (SOL or devnet USDC on Solana; ETH or test USDC on Sepolia), amount presets or your own amount (within `AMOUNT_LIMITS`), an optional note (up to 140 characters, only the creator sees it, never on chain), and how to pay: the **Beryva wallet** (the confirm key page with the Beryva lock) or one of your own **Phantom** or **MetaMask** wallets (it shows and sends the transaction itself). "Goes straight to the creator's wallet" and the test network label are always on the sheet.
+- **Paid posts.** The author's menu has "Make this a paid post" (posts with photos or a video): network, coin, price and the wallet that receives the money. The sheet first says what changes: the full photos or video leave public storage and are kept encrypted on IPFS, a blurred preview stays, and copies people already saved of a post that was public can't be taken back. Feeds then show the blurred preview with **"Unlock for X"** (or "Sales are closed", "Not on sale yet"); after buying, the post opens. The author sees "Paid post, 0.05 SOL" (or "registering…").
+- **Wallet → Creator** (`/wallet/creator`, behind the Beryva lock): earnings per network and coin after the protocol fee, top supporters (their Beryl name when the wallet is theirs), recent tips and sales with explorer links and notes, your paid posts with "Change price" and "Close sales" / "Reopen sales", and when each network was last read.
+- **A payment's page** (`/wallet/creator/pay/[id]`): its steps (on Sepolia a USDC payment first approves exactly its amount, "Step 1 of 2"), then the receipt.
+- **"Stored on IPFS"** under every Channels and Community post: the CID, and a sheet with each file's CID and gateway link, what IPFS is, and "Deleting the post removes Beryl's copy from IPFS. Copies that other people or services saved can't be removed by anyone." Paid posts: "Stored on IPFS, encrypted".
+- **Notifications** (`beryva_payment`, can't be switched off like other receipts): "Bo tipped you 0.05 SOL", "Bo bought your paid post for 0.25 devnet USDC", "Your tip of … went through", "You unlocked a paid post for …". Tips and purchases are in the one history ("Tip to Ada", "Paid post from Bo") with receipts.
+
+### How a tip or purchase works (`server/beryva/creator/payments.service.ts`)
+
+1. **Review** (`POST /api/beryva/creator/payments`, with an idempotency key). On the server: the post or profile exists and the payer may see it (a Community post only if they can read the community); **no block either way**; the creator isn't suspended or banned (so a banned creator's paid posts can't be bought, nor can they be tipped); the **"Tips and paid posts" kill switch** and the whole-money switch are off and the payer isn't frozen; the amount is within the limits; a purchase needs an active, open paid post not already bought; the payer can afford it (with fees and the rent of the access account, and of the creator's USDC account when it doesn't exist yet, which the payer creates in the same transaction); no paying yourself. Rate-limited. A `CreatorPayment` holds what was reviewed.
+2. **Pay.** From the Beryva wallet: `BeryvaSend` steps of kind `creator`, confirmed on the existing key page. The page and the **key worker** rebuild the reviewed intent's transaction and compare it byte for byte with what they're asked to sign (Solana: `checkTipsMessage`, only those instructions, those accounts in that order, those bytes, this wallet alone; Sepolia: `sameCreatorCall`, that contract, that calldata, that ETH, from this wallet). The Beryva lock is bound to that exact transaction (the I-5 approval), and the server relays only the approved transaction, checked again at submit along with the kill switch. From Phantom or MetaMask: the exact message or calls for that wallet (which must be one of the person's sign-in or linked wallets), then `POST …/payments/[id]/external` with the hash.
+3. **Settle.** Confirmed only when the program's or contract's **own event** in that transaction names this payer, this creator, this amount (a purchase: at most the reviewed price) and this reference or post. Solana events count only when Beryl Tips itself logged them. A transaction can pay for one payment only. A mismatch or a reverted transaction fails the payment. Then: history rows on both sides, notifications, the **audit log** (`creator_tip`, `creator_purchase`, `creator_payment_failed`, and `creator_paid_post` / `creator_paid_post_changed` for paid posts), and for a purchase the access cache and the post's sale count.
+
+Tips and purchases have their own limits (`AMOUNT_LIMITS` per payment) and their own kill switch; they don't count towards the send limits.
+
+### Paid posts and access (`paid-posts.service.ts`, `access.service.ts`)
+
+Making a post paid: each file is read from Cloudinary, **encrypted with AES-256-GCM** (a fresh key and nonce per file, bound to the paid post and the file's position; the file key is wrapped with the server's `IPFS_CONTENT_KEY`) and **pinned to IPFS as ciphertext**; a blurred preview is made on Cloudinary; only then the post points at the paid post, its public IPFS copy is unpinned and the original Cloudinary files are deleted. Then the creator registers the price on chain from their wallet (the Beryva wallet or Phantom / MetaMask), and that wallet is where buyers' money goes. If registering fails, the post stays paid (nothing is public again) and "Make this a paid post" offers to register it again.
+
+**Who sees the full media:** `GET /api/beryva/creator/paid/[id]/media/[n]` decrypts on the server for the creator, and for someone whose wallet (Beryva, sign-in or linked) holds an **on-chain access record**: Beryl Tips' `Access` account on Solana, `hasAccess(key, buyer)` on Sepolia, cached for 60 seconds. Never across a block. A locked request gets the same "Not found" as a missing one. `Cache-Control: private, no-store`, byte ranges for video.
+
+**Plainly: this is server-gated with on-chain proof, not trustless.** The encrypted files are public on IPFS, but only Beryl's server holds the key that opens them, so Beryl decides who sees them, and the chain is what it checks. A buyer who saves the decrypted media can share it, as with any paid content. Losing `IPFS_CONTENT_KEY` makes paid media unreadable. Making it trustless would need the key itself sold on chain (for example threshold encryption or a key-release network), which is out of scope for W-2. Feeds decide "locked or open" from Beryl's own records (confirmed purchases and the access cache), so a page of posts never waits for the chains; the media route checks the chain.
+
+### IPFS (`server/services/ipfs`, owner decision 2026-10-29: Pinata)
+
+- Every new Channels and Community post starts as "pending" and is pinned after the response (Next's `after()`): each file, then a metadata JSON (`beryl.post.v1`: type, id, kind, text, time and the files' CIDs; never the author's account id, email or anything else personal). Cloudinary keeps delivering the post.
+- Deleting or removing a post unpins its files and metadata (and a paid post's encrypted files and preview). Copies other people pinned can't be removed by anyone; the app says so.
+- Without `PINATA_JWT` posts stay "pending" and say why; paid posts can't be made. `npm run ipfs:backfill` pins posts that aren't on IPFS yet (older posts, failed pins).
+- Pinata is called with plain `fetch` (no SDK) from the server only. Links use `IPFS_GATEWAY_URL` (default `https://ipfs.io`).
+
+### The event index and dashboard (`indexer.ts`, `dashboard.service.ts`)
+
+Both chains' events go into `CreatorChainEvent`: Solana from Beryl Tips' signatures and transaction logs (devnet RPC with failover), Sepolia from both contracts' logs through Alchemy's RPC (chunks of 2,000 blocks, smaller when refused). At most one run per chain every 30 seconds, triggered by the dashboard. Price and sales events keep `PaidPost` in step.
+
+### Admin console
+
+- Kill switch **"Tips and paid posts"** (`creator`): pauses new reviews and every not-yet-submitted step (checked at review, prepare and submit). Turning it back on is four-eyes, like the others.
+- **Tips and paid posts** (`/admin/creator`, read only, money roles): every tip and purchase (who, whom, amount, status, note, explorer link), every paid post (creator, price, status, sales, encrypted files), when the index last ran, and links to the program and contracts. Nothing can be reversed there: the money moved wallet to wallet on chain.
+
+### Routes (behind `BERYVA_ENABLED`, sign-in and per-user rate limits, `CREATOR_RATE_LIMITS`)
+
+`GET /api/beryva/creator/options`, `GET /api/beryva/creator/wallets`, `POST /api/beryva/creator/payments`, `GET /api/beryva/creator/payments/[id]`, `POST …/payments/[id]/external`, `POST /api/beryva/creator/paid-posts`, `GET|PATCH /api/beryva/creator/paid-posts/[id]`, `POST …/paid-posts/[id]/external`, `GET /api/beryva/creator/paid/[id]/media/[n]`, `GET /api/beryva/creator/dashboard` (Beryva lock); `GET /api/admin/creator`. Paying with the Beryva wallet goes through the Beryva lock; paying from your own wallet doesn't need it (Beryl can't move that wallet).
+
+### Data
+
+- **New** (`models/beryva/creator/`): `CreatorPayment`, `PaidPost`, `CreatorChainEvent`, `CreatorIndexCursor`, `CreatorAccessCache` (TTL). `models/PostIpfs.ts` (the `ipfs` record).
+- **Changed:** `ChannelVideo` and `CommunityPost` get `ipfs` and `paidPostId`; `BeryvaSend.kind` `creator` with `creator` (chain, action, the reviewed intent, payment or paid post); `BeryvaTransfer.kind` `tip` and `purchase` with `creator`; `WalletAuditLog` actions `creator_*`; kill switch `creator`; `beryva_payment` events `tip_received`, `sale_received`, `tip_sent`, `purchase_done`. Post views get `ipfs` and `paid`; a locked paid post's `url`, `photos` and `posterUrl` are the blurred preview only.
+
+### Env vars added in W-2 (server-only)
+
+| Name | What it is | What to do |
+|---|---|---|
+| `PINATA_JWT` | Pinata API key (JWT) with file upload and delete rights. A secret. | Create a free Pinata account, make an API key, put the JWT in `.env.local`. |
+| `IPFS_GATEWAY_URL` | The gateway for "Stored on IPFS" links and the first one paid media is read from. | Optional (default `https://ipfs.io`; a Pinata dedicated gateway is faster). |
+| `IPFS_CONTENT_KEY` | 32 bytes, hex. Wraps paid media's file keys. A secret. | Generated into `.env.local` on 2026-10-29. Required in production; set it once. |
+
+### CSP and dependencies
+
+- **CSP: no change.** The browser never talks to Pinata or a gateway: uploads and decryption happen on the server, "Stored on IPFS" links are plain navigation (not governed by CSP), and paid media comes from Beryl's own route. The server's IPFS origins are recorded with reasons in `lib/security/allowed-origins.ts` (`IPFS_SERVER_ORIGINS`), deliberately outside the CSP lists.
+- **No new npm dependencies.** Rust crates in `solana/` only (`anchor-spl`, `litesvm-token`, owner decision). Solidity uses the existing OpenZeppelin Contracts v5.7.0.

@@ -12,7 +12,20 @@
  * - Fonts: none of Beryl's own are loaded from outside. The only outside font
  *   is WalletConnect's QR window (below), and only when it's configured.
  * - `data:` URLs: nothing uses them (no data: images, fonts or media).
+ * - Phase W-2, IPFS (IPFS_SERVER_ORIGINS below): only the server talks to them.
+ *   The browser opens gateway links as plain links (navigation, which CSP
+ *   doesn't govern), and paid media comes decrypted from Beryl's own route.
  */
+
+/**
+ * Phase W-2: IPFS origins the SERVER uses. Recorded here so every outside
+ * origin is in one file, but deliberately not in any CSP list:
+ * - https://uploads.pinata.cloud: pinning uploads (Pinata, owner decision 2026-10-29), with the server-only PINATA_JWT.
+ * - https://api.pinata.cloud: unpinning when a post is deleted.
+ * - https://ipfs.io (or IPFS_GATEWAY_URL), https://gateway.pinata.cloud, https://dweb.link: gateways the
+ *   server reads paid posts' encrypted files from, in that order; ipfs.io is also the "Stored on IPFS" link.
+ */
+export const IPFS_SERVER_ORIGINS = ["https://uploads.pinata.cloud", "https://api.pinata.cloud", "https://ipfs.io", "https://gateway.pinata.cloud", "https://dweb.link"] as const;
 
 /**
  * Cloudinary delivery: images, avatars, attachments, voice notes, status and channel videos (`<img>`, `<video>`, `<audio>`).

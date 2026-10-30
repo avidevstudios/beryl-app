@@ -2,7 +2,7 @@ import { deleteDevice, getDevice, putDevice, type DeviceRecord } from "@/lib/ber
 import { deriveWallet, lockProofKeyFromEntropy } from "@/lib/beryva/keys/derive";
 import { entropyToWords, newEntropy, wordsToEntropy } from "@/lib/beryva/keys/phrase";
 import { deviceSlotKey, gateInput, gateSlotKey, openSlot, passkeySlotKey, sealSlot, slotAad, stretchPin, type SealedSlot } from "@/lib/beryva/keys/slots";
-import { btcChangeFromEntropy, signName, signSend } from "@/lib/beryva/keys/sign";
+import { btcChangeFromEntropy, signCreatorSol, signName, signSend } from "@/lib/beryva/keys/sign";
 import { oprfBlind, oprfFinalize } from "@/lib/beryva/oprf";
 import { signLockProof } from "@/lib/beryva/lock-proof";
 import { fromB64u, toB64u, utf8, wipe } from "@/lib/beryva/keys/bytes";
@@ -182,7 +182,10 @@ async function handle(req: KeyRequest): Promise<unknown> {
     case "tx.sign": {
       try {
         // Phase W-1: a Beryl Names action is checked against its name intent.
-        return req.req.expect.kind === "name" ? await signName(needHeld(), req.req) : signSend(needHeld(), req.req);
+        if (req.req.expect.kind === "name") return await signName(needHeld(), req.req);
+        // Phase W-2: creator actions on Solana are read back first; on Sepolia signSend checks them.
+        if (req.req.expect.kind === "creator" && req.req.asset === "SOL") return await signCreatorSol(needHeld(), req.req);
+        return signSend(needHeld(), req.req);
       } finally {
         wipeAll();
       }

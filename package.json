@@ -23,7 +23,9 @@
     "admin:revoke": "tsx scripts/admin.ts revoke",
     "admin:list": "tsx scripts/admin.ts list",
     "db:migrate-w1": "tsx scripts/migrate-w1.ts",
-    "names:devnet": "tsx scripts/names-devnet.ts"
+    "names:devnet": "tsx scripts/names-devnet.ts",
+    "ipfs:backfill": "tsx scripts/ipfs-backfill.ts",
+    "tips:devnet": "tsx scripts/tips-devnet.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "3.9.0",

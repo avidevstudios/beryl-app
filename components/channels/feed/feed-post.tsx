@@ -11,6 +11,9 @@ import { effectiveMuted, feedSound, useFeedSound } from "@/components/channels/f
 import { SongLabel } from "@/components/songs/song-label";
 import { useSongPlayback } from "@/hooks/use-song-playback";
 import type { VideoPost } from "@/types/api";
+import { TipButton } from "@/components/beryva/creator/tip-button";
+import { LockedOverlay, OwnPaidBadge } from "@/components/beryva/creator/locked-overlay";
+import { IpfsLine } from "@/components/ipfs-line";
 
 export interface FeedPostState {
   liked: boolean;
@@ -63,7 +66,9 @@ export function FeedPost({ post, state, active, preload, onLike, onFollow, onCom
   const song = post.song ?? null;
   // "Mute original sound": the video plays silent under its song.
   const videoMuted = muted || (song !== null && song.originalVolume === 0);
-  const hasSound = post.kind === "video" || song !== null;
+  // Phase W-2: a locked paid post shows only its blurred preview (an image), never the media.
+  const locked = Boolean(post.paid && !post.paid.unlocked);
+  const hasSound = (post.kind === "video" && !locked) || song !== null;
   const [paused, setPaused] = useState(false);
   const [progress, setProgress] = useState(0);
   const [photoIndex, setPhotoIndex] = useState(0);
@@ -72,8 +77,8 @@ export function FeedPost({ post, state, active, preload, onLike, onFollow, onCom
   const pointer = useRef<{ x: number; y: number } | null>(null);
   const lastTap = useRef(0);
   const tapTimer = useRef<number | null>(null);
-  const isVideo = post.kind === "video";
-  const photos = post.photos;
+  const isVideo = post.kind === "video" && !locked;
+  const photos = locked && post.photos.length === 0 ? [{ url: post.posterUrl, width: post.width, height: post.height }] : post.photos;
   const name = post.channel.displayName;
 
   // Leaving the screen resets the post: paused state, photo, caption.
@@ -281,6 +286,9 @@ export function FeedPost({ post, state, active, preload, onLike, onFollow, onCom
         )}
       </div>
 
+      {/* Phase W-2: "Unlock for X" over a paid post's preview. */}
+      {locked && post.paid && !preview && <LockedOverlay paid={post.paid} target={{ type: "channel_post", id: post.videoId }} className="sm:rounded-xl" />}
+
       {/* Desktop and keyboard: buttons to move between photos (swiping does the same on touch). */}
       {!isVideo && photos.length > 1 && (
         <>
@@ -354,6 +362,13 @@ export function FeedPost({ post, state, active, preload, onLike, onFollow, onCom
             )}
           </div>
         )}
+        {/* Phase W-2: the creator's own paid post, and "Stored on IPFS". */}
+        {post.paid && <OwnPaidBadge paid={post.paid} className="mt-1 text-white/85" />}
+        {!preview && (
+          <div className="pointer-events-auto">
+            <IpfsLine ipfs={post.ipfs} paid={post.paid} tone="overlay" />
+          </div>
+        )}
         {/* Phase C-3: the song (its page) or "Original sound". Photo posts without a song have no sound to name. */}
         {(isVideo || song) && (
           <div className="mt-2">
@@ -394,6 +409,8 @@ export function FeedPost({ post, state, active, preload, onLike, onFollow, onCom
             icon={<MessageCircle className="h-7 w-7" aria-hidden="true" />}
           />
           <RailButton label={`Share, ${state.shareCount} shares`} count={state.shareCount} onClick={onShare} icon={<Share2 className="h-7 w-7" aria-hidden="true" />} />
+          {/* Phase W-2: tip the creator, straight to their wallet. */}
+          {!post.isMine && <TipButton variant="rail" target={{ type: "channel_post", id: post.videoId }} name={name} />}
           <button
             type="button"
             aria-label="More options"

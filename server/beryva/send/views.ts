@@ -37,7 +37,9 @@ export interface SwapDetailsView {
 export interface SendView {
   sendId: string;
   /** Phase I-6: "transfer", or a Beryva Swap step ("swap", "approve"). */
-  kind: "transfer" | "swap" | "approve" | "name";
+  kind: "transfer" | "swap" | "approve" | "name" | "creator";
+  /** Phase W-2: a tip, purchase or paid-post step: its chain, action and the exact reviewed intent. */
+  creator: { chain: "solana" | "sepolia"; action: string; intent: Record<string, unknown>; paymentId: string | null; paidPostId: string | null } | null;
   swap: SwapDetailsView | null;
   /** Phase W-1: the Beryl Names action a "name" step does. */
   names: SendNameDetails | null;
@@ -154,6 +156,15 @@ export async function toSendView(send: IBeryvaSend, opts: { recipient?: PersonVi
       : null,
     call: send.call ? { to: send.call.to, data: send.call.data, value: send.call.value } : null,
     recipientName: send.recipient.name ? `${send.recipient.name}.beryl` : null,
+    creator: send.creator
+      ? {
+          chain: send.creator.chain,
+          action: send.creator.action,
+          intent: send.creator.intent,
+          paymentId: send.creator.paymentId?.toString() ?? null,
+          paidPostId: send.creator.paidPostId?.toString() ?? null,
+        }
+      : null,
     names: send.names
       ? {
           action: send.names.action,

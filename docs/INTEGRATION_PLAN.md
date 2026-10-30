@@ -220,3 +220,10 @@ Beryva must show real Web3 engineering across Solidity and the EVM, Rust and Sol
 - **Wallet login (W-1):** Beryl's email code stops being the only way in. A person can sign in with an Ethereum or Solana wallet alone. This changes the "sign-in is Beryl's email code for everyone" rule (section 13 and `CLAUDE.md`): email stays available, and can be added to a wallet-only account for recovery and notifications.
 - **S-1 splits Beryva out** into its own app with a new name. Until then the "one app" rule holds, and money code stays in its own route groups and folders so the split is a move, not a rewrite. The admin console (A-1) moves with it.
 - **DEMO** gives visitors seeded demo accounts so they can try everything without signing up, and an automated walkthrough video.
+
+### W-2: creator tips, paid posts and IPFS (built 2026-10-29)
+
+- Owner decisions (2026-10-29): **Pinata** for IPFS pinning (server-side, plain fetch); Rust crates `anchor-spl` and `litesvm-token` in `solana/` only.
+- Built: Beryl Tips (Rust/Anchor, Solana devnet) and BerylTips / BerylPaidPosts (Solidity, Sepolia), the same non-custodial design with an optional fee (0 by default, capped at 5%); every post on IPFS; paid posts encrypted on IPFS and server-gated with on-chain proof; Tip, "Make this a paid post", "Unlock for X", the creator dashboard, notifications, history, the kill switch and a read-only admin page. How it works: `docs/beryva.md`. Contracts, tests, deployments: `docs/contracts.md`.
+- **Paid posts are server-gated, not trustless**: only Beryl's server holds the key that opens the encrypted media, and it checks the chain for an access record. Said plainly in `docs/beryva.md`.
+- Sepolia contracts deployed and verified with a live run. The Beryl Tips program waits on devnet SOL to deploy (the deployer has 3.48 SOL; about 5 are needed).

@@ -170,7 +170,8 @@ export function TransferRow({ transfer: t }: { transfer: TransferView | NairaAct
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex items-baseline justify-between gap-2">
           <span className="truncate text-base font-medium text-text">
-            {t.direction === "in" ? "From" : "To"} {who}
+            {/* Phase W-2: "Tip from", "Paid post to". */}
+            {t.creator ? `${t.creator.label} ${t.direction === "in" ? "from" : "to"}` : t.direction === "in" ? "From" : "To"} {who}
           </span>
           <span className={cn("shrink-0 font-medium tabular-nums", t.direction === "in" ? "text-success" : "text-text")}>
             {t.direction === "in" ? "+" : "−"}

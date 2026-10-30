@@ -1,3 +1,4 @@
+import { postIpfsSchema, type IPostIpfs } from "@/models/PostIpfs";
 import { Schema, model, models, Types, type Document, type Model } from "mongoose";
 import { songChoiceSchema, type ISongChoice } from "@/models/Song";
 
@@ -47,6 +48,10 @@ export interface IChannelVideo extends Document {
   shareCount: number;
   /** Phase C-3: a song from the library, mixed in at playback (the video file is never changed). */
   song?: ISongChoice;
+  /** Phase W-2: the post's copy on IPFS. */
+  ipfs?: IPostIpfs | null;
+  /** Phase W-2: set when the creator made it a paid post (its media then lives encrypted on IPFS). */
+  paidPostId?: Types.ObjectId | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -86,6 +91,8 @@ const channelVideoSchema = new Schema<IChannelVideo>(
     viewCount: { type: Number, default: 0 },
     shareCount: { type: Number, default: 0 },
     song: { type: songChoiceSchema },
+    ipfs: { type: postIpfsSchema, default: null },
+    paidPostId: { type: Schema.Types.ObjectId, ref: "PaidPost", default: null },
   },
   { timestamps: true }
 );

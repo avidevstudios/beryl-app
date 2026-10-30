@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Phase W-1: build the program, then run every check: rustfmt, clippy, and the
-# LiteSVM tests (each instruction, each failure path, fuzzing of the name rules).
+# Phase W-1 (W-2: both programs): build the programs, then run every check: rustfmt,
+# clippy, and the LiteSVM tests (each instruction, each failure path, proptest fuzzing).
 #
 #   wsl -d Ubuntu-24.04 -- bash solana/scripts/test.sh      (from the repo, in PowerShell)
 #   bash solana/scripts/test.sh                              (inside Ubuntu)

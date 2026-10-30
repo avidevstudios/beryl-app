@@ -81,6 +81,8 @@ export type NairaNotificationEvent =
   | "naira_buy_failed"
   | "naira_sell_done"
   | "naira_sell_failed";
+/** Phase W-2: tips and paid-post sales, for the creator; a tip sent or a post unlocked, for the payer. */
+export type CreatorNotificationEvent = "tip_received" | "sale_received" | "tip_sent" | "purchase_done";
 const LISTED_NOTIFICATION_TYPES: readonly string[] = [...APP_NOTIFICATION_TYPES, ...SECURITY_NOTIFICATION_TYPES, ...PAYMENT_NOTIFICATION_TYPES];
 
 export const NOTIFICATION_READ_RATE_LIMIT = { limit: 120, windowSeconds: 60 };
@@ -305,7 +307,7 @@ export async function createNotifications(
 export async function createPaymentNotification(input: {
   userId: string | Types.ObjectId;
   actorId?: Types.ObjectId | null;
-  event: "sent" | "confirmed" | "failed" | "received" | "received_from" | "swap_sent" | "swap_confirmed" | "swap_failed" | NairaNotificationEvent;
+  event: "sent" | "confirmed" | "failed" | "received" | "received_from" | "swap_sent" | "swap_confirmed" | "swap_failed" | NairaNotificationEvent | CreatorNotificationEvent;
   detail: string;
   transferId: Types.ObjectId;
   /** Phase I-7: "naira_op" when `transferId` is a naira operation (its receipt is /wallet/naira/op/…). */

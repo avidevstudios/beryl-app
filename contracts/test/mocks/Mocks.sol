@@ -64,3 +64,26 @@ contract EthRefuser {
         revert("no ETH");
     }
 }
+
+/// @notice Phase W-2: a creator wallet that refuses ETH (a contract with no receive).
+contract RejectingCreator {}
+
+/// @notice Phase W-2: a creator that tries to re-enter when it receives ETH, with any call.
+contract ReentrantCreator {
+    address public target;
+    bytes public reentryCall;
+    bool public reentered;
+    bool public reentryBlocked;
+
+    function arm(address target_, bytes calldata call_) external {
+        target = target_;
+        reentryCall = call_;
+    }
+
+    receive() external payable {
+        if (reentered || target == address(0)) return;
+        reentered = true;
+        (bool ok,) = target.call{value: msg.value}(reentryCall);
+        reentryBlocked = !ok;
+    }
+}

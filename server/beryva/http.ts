@@ -10,6 +10,7 @@ import { MAX_LINKED_WALLETS, PIN_LIMITS } from "@/lib/beryva/limits";
 import { requireUnlockedIfWallet, type KeyActor, type LockFailure, type LockReason } from "@/server/beryva/lock/lock.service";
 import type { NairaFailure, NairaReason } from "@/server/beryva/naira/common";
 import type { NameActionFailure, NameActionReason } from "@/server/beryva/names/actions.service";
+import type { CreatorFailure } from "@/server/beryva/creator/common";
 
 /**
  * Phase I-3: shared by every /api/beryva route. Beryva switched off
@@ -143,6 +144,8 @@ const SEND_STATUS: Record<Exclude<SendReason, "rate_limited">, number> = {
   // Phase A-1.
   paused: 503,
   frozen: 403,
+  // Phase W-2.
+  creator_step: 409,
 };
 
 export function sendFailure(failure: SendFailure): Response {
@@ -237,4 +240,38 @@ const NAME_STATUS: Record<NameActionReason, number> = {
 export function nameFailure(failure: NameActionFailure): Response {
   if (failure.reason === "rate_limited") return Errors.rateLimited(failure.resetAt ?? new Date());
   return NextResponse.json({ error: { message: failure.message, code: failure.reason, ...(failure.faucetUrl ? { faucetUrl: failure.faucetUrl } : {}) } }, { status: NAME_STATUS[failure.reason] });
+}
+
+const CREATOR_STATUS: Record<Exclude<CreatorFailure["reason"], "rate_limited">, number> = {
+  bad_input: 400,
+  not_found: 404,
+  blocked: 403,
+  creator_unavailable: 403,
+  self: 400,
+  paused: 503,
+  frozen: 403,
+  not_opened: 403,
+  no_wallet: 403,
+  locked: 423,
+  not_your_wallet: 403,
+  creator_no_wallet: 409,
+  not_for_sale: 409,
+  already_bought: 409,
+  insufficient: 402,
+  needs_gas: 402,
+  not_registered: 409,
+  not_draft: 409,
+  bad_hash: 400,
+  hash_used: 409,
+  not_creator: 403,
+  already_paid: 409,
+  no_media: 400,
+  ipfs_unavailable: 503,
+  unavailable: 503,
+};
+
+/** Phase W-2: a tip, purchase or paid-post failure as a response (with the faucet link when it helps). */
+export function creatorFailure(failure: CreatorFailure): Response {
+  if (failure.reason === "rate_limited") return Errors.rateLimited(failure.resetAt ?? new Date());
+  return NextResponse.json({ error: { message: failure.message, code: failure.reason, ...(failure.faucetUrl ? { faucetUrl: failure.faucetUrl } : {}) } }, { status: CREATOR_STATUS[failure.reason] });
 }

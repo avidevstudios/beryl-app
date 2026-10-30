@@ -8,6 +8,7 @@ import {
   Bookmark,
   Flag,
   Heart,
+  Lock,
   MessageCircle,
   MoreHorizontal,
   Pin,
@@ -46,6 +47,10 @@ import { formatRelativeTime } from "@/lib/notifications";
 import { ApiError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import type { CommunityPostItem } from "@/types/api";
+import { TipButton } from "@/components/beryva/creator/tip-button";
+import { LockedOverlay, OwnPaidBadge } from "@/components/beryva/creator/locked-overlay";
+import { MakePaidSheet } from "@/components/beryva/creator/make-paid-sheet";
+import { IpfsLine } from "@/components/ipfs-line";
 
 export function postHref(
   post: Pick<CommunityPostItem, "postId" | "community">,
@@ -61,6 +66,7 @@ type Dialogs =
   | "report"
   | "block"
   | "ban"
+  | "paid"
   | null;
 
 interface PostCardProps {
@@ -183,6 +189,13 @@ export function PostCard({
   };
 
   const menu: MenuEntry[] = [];
+  // Phase W-2: a post with photos or a video can become a paid post.
+  if (post.isMine && (!post.paid || post.paid.status === "failed") && post.media && !post.deleted)
+    menu.push({
+      label: "Make this a paid post",
+      icon: <Lock className="h-5 w-5" aria-hidden="true" />,
+      onSelect: () => setDialog("paid"),
+    });
   if (post.isMine)
     menu.push({
       label: "Delete post",
@@ -357,7 +370,22 @@ export function PostCard({
                 />
               </div>
             ))}
-          {post.media && <PostMedia media={post.media} authorName={name} />}
+          {post.media &&
+            (post.paid && !post.paid.unlocked ? (
+              // Phase W-2: only the blurred preview, with "Unlock for X" over it.
+              <div className="relative mt-2 overflow-hidden rounded-card">
+                <PostMedia media={post.media} authorName={name} />
+                <LockedOverlay
+                  paid={post.paid}
+                  target={{ type: "community_post", id: post.postId }}
+                  className="mt-2 rounded-card"
+                />
+              </div>
+            ) : (
+              <PostMedia media={post.media} authorName={name} />
+            ))}
+          {post.paid && <OwnPaidBadge paid={post.paid} className="mt-1" />}
+          {!post.deleted && <IpfsLine ipfs={post.ipfs} paid={post.paid} />}
           {focused && (
             <p className="mt-3 border-b-hairline border-border pb-3 text-sm text-text-muted">
               <time dateTime={post.createdAt}>{time}</time>
@@ -407,6 +435,13 @@ export function PostCard({
                 />
               }
             />
+            {/* Phase W-2: tip the author, straight to their wallet. */}
+            {!post.isMine && !post.deleted && (
+              <TipButton
+                target={{ type: "community_post", id: post.postId }}
+                name={name}
+              />
+            )}
             <ActionButton
               label="Share"
               onClick={() => setDialog("share")}
@@ -441,6 +476,13 @@ export function PostCard({
             text: post.text,
           }}
           onClose={close}
+        />
+      )}
+      {dialog === "paid" && (
+        <MakePaidSheet
+          postType="community_post"
+          postId={post.postId}
+          onClose={() => setDialog(null)}
         />
       )}
       {dialog === "share" && (

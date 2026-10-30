@@ -8,6 +8,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { PersonalProfileActions } from "@/components/profile/personal-profile-actions";
 import { AccountSetupCard } from "@/components/profile/account-setup-card";
 import { BlockUserButton } from "@/components/settings/block-user-button";
+import { TipButton } from "@/components/beryva/creator/tip-button";
 import { usePersonalProfile } from "@/hooks/use-personal-profile";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { ApiError } from "@/lib/api-client";
@@ -53,8 +54,10 @@ export default function PersonalProfilePage(props: { params: Promise<{ userId: s
         </p>
       )}
       {/* Phase 8: Follow / Following / Friends / Blocked + Message (only when canMessage allows). */}
-      <div className="mt-2">
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
         <PersonalProfileActions profile={profile} queryKeyToUpdate={["personal-profile", params.userId]} />
+        {/* Phase W-2: tip this person, straight to their wallet. */}
+        {!profile.relationship.isSelf && !profile.relationship.isBlocked && <TipButton variant="button" target={{ type: "profile", id: profile.userId }} name={profile.name} />}
       </div>
       {profile.relationship.isSelf && me && <AccountSetupCard me={me} />}
       {/* Phase 14 */}

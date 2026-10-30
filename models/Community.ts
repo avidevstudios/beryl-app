@@ -1,3 +1,4 @@
+import { postIpfsSchema, type IPostIpfs } from "@/models/PostIpfs";
 import {
   Schema,
   model,
@@ -163,6 +164,10 @@ export interface ICommunityPost extends Document {
   /** Deleted by its author or removed by a moderator: the content is gone, the row keeps the thread together. */
   deletedAt?: Date;
   deletedBy?: "author" | "moderator";
+  /** Phase W-2: the post's copy on IPFS. */
+  ipfs?: IPostIpfs | null;
+  /** Phase W-2: set when the author made it a paid post. */
+  paidPostId?: Types.ObjectId | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -202,6 +207,8 @@ const communityPostSchema = new Schema<ICommunityPost>(
     repostCount: { type: Number, default: 0 },
     deletedAt: Date,
     deletedBy: { type: String, enum: ["author", "moderator"] },
+    ipfs: { type: postIpfsSchema, default: null },
+    paidPostId: { type: Schema.Types.ObjectId, ref: "PaidPost", default: null },
   },
   { timestamps: true },
 );

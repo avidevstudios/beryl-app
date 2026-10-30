@@ -14,6 +14,7 @@ import { SEPOLIA_CHAIN_ID } from "@/lib/beryva/chains";
 import { walletAsset } from "@/lib/beryva/networks";
 import { swapContracts, type SwapAsset } from "@/lib/beryva/swap-config";
 import { describeSwapCall } from "@/lib/beryva/tx/swap";
+import { isCreatorCallTarget } from "@/lib/beryva/creator/evm";
 
 /**
  * Phase I-5: ETH and USDC sends on Sepolia as EIP-1559 (type 2)
@@ -73,12 +74,18 @@ interface EvmBase {
 export type EvmDescription =
   | (EvmBase & { kind: "transfer"; asset: "ETH" | "USDC"; to: string; amount: bigint })
   | (EvmBase & { kind: "approve"; asset: "USDC"; to: string; amount: bigint })
-  | (EvmBase & { kind: "swap"; asset: SwapAsset; to: string; amount: bigint; output: SwapAsset; minOut: bigint; recipient: string; deadline: number });
+  | (EvmBase & { kind: "swap"; asset: SwapAsset; to: string; amount: bigint; output: SwapAsset; minOut: bigint; recipient: string; deadline: number })
+  /**
+   * Phase W-2: a call to BerylTips or BerylPaidPosts, or a USDC approval for
+   * one of them. Only the raw call is described here; the key worker and the
+   * server compare it byte for byte with the reviewed intent (sameCreatorCall).
+   */
+  | (EvmBase & { kind: "creator"; asset: "ETH" | "USDC"; to: string; amount: bigint; call: { to: string; data: Hex; value: bigint } });
 
 /**
  * What an unsigned transaction does, read from its bytes. Throws when it's
  * anything other than a plain Sepolia ETH transfer, a USDC transfer(), or
- * (phase I-6) a Beryva Swap approval or swap.
+ * (phase I-6) a Beryva Swap approval or swap, or (phase W-2) a creator call.
  */
 export function describeEvm(unsigned: Hex): EvmDescription {
   const tx = parseTransaction(unsigned);
@@ -90,6 +97,11 @@ export function describeEvm(unsigned: Hex): EvmDescription {
   const maxFee = tx.gas * tx.maxFeePerGas;
   const base = { maxFee, nonce: tx.nonce };
   const swap = swapContracts();
+  // Phase W-2: the creator contracts (and USDC approvals for them).
+  if (isCreatorCallTarget(tx.to, tx.data)) {
+    const value = tx.value ?? 0n;
+    return { ...base, kind: "creator", asset: value > 0n ? "ETH" : "USDC", to: getAddress(tx.to), amount: value, call: { to: getAddress(tx.to), data: tx.data ?? "0x", value } };
+  }
   if (getAddress(tx.to) === usdcAddress()) {
     if ((tx.value ?? 0n) !== 0n || !tx.data) throw new Error("Unexpected USDC call.");
     const call = decodeFunctionData({ abi: erc20Abi, data: tx.data });

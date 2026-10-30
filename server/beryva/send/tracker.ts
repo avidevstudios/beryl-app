@@ -205,6 +205,12 @@ async function applyOutcome(send: IBeryvaSend, outcome: Outcome): Promise<IBeryv
     const { onTradeSendOutcome } = await import("@/server/beryva/naira/trade.service");
     await onTradeSendOutcome(updated);
   }
+  // Phase W-2: a tip, purchase or paid-post step settles from the program's own event.
+  if (statusChanged && updated.creator && (outcome.status === "confirmed" || outcome.status === "failed")) {
+    const { onPaymentSendOutcome } = await import("@/server/beryva/creator/payments.service");
+    const { onPaidPostSendOutcome } = await import("@/server/beryva/creator/paid-posts.service");
+    await (updated.creator.paymentId ? onPaymentSendOutcome(updated) : onPaidPostSendOutcome(updated)).catch((err) => console.error("[creator] settling a step failed", err));
+  }
   await publishPaymentUpdate(updated);
   return updated;
 }

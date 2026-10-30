@@ -76,6 +76,13 @@ export const WALLET_AUDIT_ACTIONS = [
   "signin_wallet_removed",
   "account_created_by_wallet",
   "account_email_added",
+  // Phase W-2: every tip, paid-post purchase and paid-post change, with the payment or paid post in `detail`.
+  "creator_tip",
+  "creator_purchase",
+  "creator_payment_failed",
+  "creator_payment_rejected",
+  "creator_paid_post",
+  "creator_paid_post_changed",
 ] as const;
 export type WalletAuditAction = (typeof WALLET_AUDIT_ACTIONS)[number];
 

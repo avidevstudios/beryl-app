@@ -86,3 +86,21 @@ export async function destroyResource(publicId: string, resourceType: Cloudinary
   configured();
   await cloudinary.uploader.destroy(publicId, { resource_type: resourceType, invalidate: true });
 }
+
+/**
+ * Phase W-2: a paid post's public preview. Cloudinary makes a heavily
+ * blurred, small JPEG from one of Beryl's own files (for a video, its first
+ * frame) and stores it as a new image; the original is deleted afterwards
+ * by the caller. Nothing of the full-quality file stays public.
+ */
+export async function uploadBlurredPreview(source: { publicId: string; resourceType: CloudinaryResourceType }, folder: string): Promise<{ url: string; publicId: string }> {
+  const creds = configured();
+  const frame = source.resourceType === "video" ? "so_0/" : "";
+  const sourceUrl = `https://res.cloudinary.com/${creds.cloudName}/${source.resourceType}/upload/${frame}${source.publicId}.jpg`;
+  const res = (await cloudinary.uploader.upload(sourceUrl, {
+    folder,
+    resource_type: "image",
+    transformation: [{ width: 480, crop: "limit" }, { effect: "blur:2000" }, { quality: "auto:low" }],
+  })) as { secure_url: string; public_id: string };
+  return { url: res.secure_url, publicId: res.public_id };
+}

@@ -237,3 +237,106 @@ Status: **deployed on 2026-10-27** (slot 515781846, 290,832 bytes, SBPF v2, prog
 | `release` | [`4jrwHrP2GnB9D6YJ…`](https://explorer.solana.com/tx/4jrwHrP2GnB9D6YJtnzksmisNoUZopEwWVgUQbmaf8WtCD9znXYqkwmH3F9pXiT4UDXVwzCZZedpF2bJvGZ4T97F?cluster=devnet) | the name is free again |
 
 **Verifiable build: not done yet.** `anchor build --verifiable` needs Docker inside WSL, and Docker Desktop's WSL integration isn't on for Ubuntu-24.04. The deployed binary is the normal build the Rust tests ran against. To finish: turn on Docker Desktop → Settings → Resources → WSL integration → Ubuntu-24.04, run `wsl -d Ubuntu-24.04 -- bash solana/scripts/names-deploy.sh verifiable` (an upgrade, same program ID), then `solana-verify` (`cargo install solana-verify`) to submit it to the public registry.
+
+---
+
+# Creator tips and paid posts (phase W-2)
+
+Creators earn crypto straight into their own wallets: tips, and paid posts that a buyer unlocks. The same design is written twice, as a Rust/Anchor program on **Solana devnet** and as Solidity contracts on **Ethereum Sepolia**. Test networks only. Mainnet is a pause point (`docs/INTEGRATION_PLAN.md` section 13).
+
+## The shared design
+
+- **Non-custodial.** The money goes from the payer's wallet to the creator's wallet inside the one transaction. Neither the program nor the contracts ever hold it.
+- **What goes on chain about a post or a profile** is a 32-byte hash of Beryl's own id (`lib/beryva/creator/reference.ts`): a tip's `reference`, and a paid post's `post_id`. Never content, names or anything personal. Notes stay in Beryl's database.
+- **Paid posts.** A creator registers a post with a price in the chain's coin or USDC. A buyer pays the creator and gets an access record: a PDA `["access", post, buyer]` on Solana, `hasAccess[key][buyer]` on Sepolia. The creator can change the price or close and reopen sales, and access records are never touched, so buyers keep access. A buyer passes the price they saw (`max_price` on Solana, `maxPrice` for USDC on Sepolia; ETH must be exactly the price), so a price raised in between can't charge more.
+- **Protocol fee.** Basis points of each payment to a treasury. **0 by default**, **hard-capped at 5%** (500 bps) inside the program and the contracts, so even the owner can't set more. Settable only by the program's authority or the contracts' owner. Authority and ownership change hands in two steps (propose, then accept; OpenZeppelin's Ownable2Step on Sepolia), so a typo can't hand them to a dead address. The fee is rounded down, so the creator gets any fraction. Why have one at all: a later public launch could fund itself, and the 5% cap is a promise to creators enforced by code, not by policy.
+- **No self-tips or self-purchases.** Refused outright. They'd only move money from a wallet to itself (less any fee) and inflate "top supporters" and sales counts. No counters are kept on chain: totals are built from events, so there's no shared state to inflate or contend on.
+- **One token per chain**: Circle's devnet USDC on Solana (mint `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`, classic SPL Token, 6 decimals, handed out by Circle's own faucet), Circle's test USDC on Sepolia. Classic SPL Token only on Solana, so no transfer fees or hooks can change what arrives.
+- **Events for everything**: tips, registrations, price changes, sales opened or closed, purchases, fee, treasury and authority changes.
+
+## Solana: Beryl Tips
+
+| Path | What |
+|---|---|
+| `solana/programs/beryl-tips/src/lib.rs` | The program: `initialize`, `set_fee`, `set_treasury`, `propose_authority`, `accept_authority`, `tip_sol`, `tip_token`, `register_post`, `update_price`, `set_sales_open`, `buy_sol`, `buy_token`; account checks and events. |
+| `.../src/fees.rs` | The fee split and the cap (`MAX_FEE_BPS = 500`). `lib/beryva/creator/fees.ts` is the same maths, tested with the same vectors. |
+| `.../src/state.rs` | `Config` (`["config"]`), `Post` (`["post", creator, post_id]`), `Access` (`["access", post, buyer]`). |
+| `.../tests/` | LiteSVM tests and proptest. |
+| `solana/idl/beryl_tips.json` | The IDL. `tests/beryva/creator.test.ts` checks the app's hand-written client (`lib/beryva/creator/solana.ts`) against it. |
+| `solana/scripts/tips-deploy.sh` | Builds (SBPF v2, as W-1) and deploys with the W-1 deployer, which stays the upgrade authority. |
+| `scripts/tips-devnet.ts` | `npm run tips:devnet -- init` (the config), `-- solana` and `-- sepolia` (the live runs). |
+
+New Rust crates (owner decision, 2026-10-29): `anchor-spl` 1.2.1 (Apache-2.0; its `token_2022` module is compiled only because its IDL builder needs it) and `litesvm-token` 0.10 (Apache-2.0, tests only).
+
+**Security.** Every account is a typed Anchor account with its owner checked; signers are `Signer`; every PDA is checked against its seeds and stored bump; `initialize` only by the program's upgrade authority, once; the creator and treasury must be wallets (system-owned), never program accounts; token accounts are checked for the configured mint and their owner (`token::mint`, `token::authority`), the mint against the config, and the treasury's token account (required only while the fee is above 0) for its owner and mint; checked maths (`overflow-checks` is on in release too); effects (access record, sale count) before the transfers; `transfer_checked` with the mint's decimals.
+
+**Tests** (`wsl -d Ubuntu-24.04 -- bash solana/scripts/test.sh`, 2026-10-29): rustfmt, build, clippy `-D warnings` clean; **27 Beryl Tips tests passed**:
+
+- 3 fee unit tests.
+- 5 config tests: only the upgrade authority initializes, once; not a mint; zero keys; the fee cap (501 and u16 max); only the authority sets fee and treasury; two-step handover, wrong acceptor, cancel.
+- 7 tip tests: SOL straight to the creator with the program holding nothing; the exact fee split; zero, self, wrong treasury, a program account as creator, too much, a missing signature; token tips with and without a fee, a missing or impostor treasury account, someone else's destination or source account, another mint, self, balance.
+- 8 paid-post tests: register once per creator and id, others can't squat; only the creator changes price or sales; buy in SOL with fee and access record; no double buy; closed sales refuse new buyers and old buyers keep access; reopen; a raised price is refused and a lower one charges the actual price; self, wrong creator, wrong treasury, someone else's access address, wrong currency, a fake post account; token purchases with fee, missing treasury account, max price, wrong currency, other people's accounts, another mint, a short balance.
+- 4 proptest properties: the split always adds up and never passes the cap (5,000 cases); any fee above the cap is refused (5,000 cases); random SOL tips pay exactly amount minus fee (48 full LiteSVM runs); random token purchases pay exactly price minus fee and give access only after full payment (48 runs).
+
+Beryl Names' 24 tests still pass.
+
+### Deployment (Solana devnet)
+
+Program ID: [`B9oecLNJC7SCTMbZc6G7UJSwj9mUpL9AwF6r3CFE5CEf`](https://explorer.solana.com/address/B9oecLNJC7SCTMbZc6G7UJSwj9mUpL9AwF6r3CFE5CEf?cluster=devnet). Deployer and upgrade authority: `21FxQJZ4xA4jXf2gJ4WPzY3RgT3bbzW3t9qkkZstRrVe` (the W-1 deployer). Config after `init`: authority and treasury the deployer, fee 0, accepted token Circle's devnet USDC.
+
+Status (2026-10-29): **built and tested, not deployed yet.** The deployer holds 3.48 devnet SOL and the 351 KB program needs about 5 SOL while it deploys. To finish: fund the deployer, then `wsl -d Ubuntu-24.04 -- bash solana/scripts/tips-deploy.sh`, `npm run tips:devnet -- init`, `npm run tips:devnet -- solana`.
+
+## Sepolia: BerylTips and BerylPaidPosts
+
+| Path | What |
+|---|---|
+| `contracts/src/BerylFees.sol` | The shared fee: `feeBps` (0 by default), `MAX_FEE_BPS = 500`, `treasury`, `quote()`, Ownable2Step, a checked ETH send. |
+| `contracts/src/BerylTips.sol` | `tipEth(creator, ref)` and `tipToken(creator, amount, ref)`, paid straight to the creator, `TipSent` event. |
+| `contracts/src/BerylPaidPosts.sol` | `registerPost(postId, price, currency)` (key `keccak256(abi.encode(creator, postId))`, so nobody can register someone else's post), `updatePrice`, `setSalesOpen`, `buyWithEth(key)` (exactly the price), `buyWithToken(key, maxPrice)`, `hasAccess`. |
+| `contracts/test/BerylTips.t.sol`, `BerylPaidPosts.t.sol`, `invariant/BerylCreator.invariant.t.sol` | Unit, fuzz and invariant tests. |
+| `contracts/script/DeployCreator.s.sol` | The deployment, Sepolia only (checked without `--broadcast`; deployed with `cast send --create`, see I-6). |
+
+**Security.** `nonReentrant` on every payment; checks, then effects (access, sale count, the event), then the transfers; `SafeERC20`; no `receive` or `fallback`, so plain ETH sent to either contract reverts; a creator that refuses ETH makes the payment revert, so nothing is ever stuck; zero addresses refused.
+
+**Tests** (`cd contracts && forge test`, 2026-10-29): **68 passed** (37 Beryva Swap, as before, and 31 new):
+
+- BerylTips, 16: deployment; ETH tip straight through; fee split and rounding; zero, self, zero creator; a creator refusing ETH; a re-entering creator blocked; plain ETH refused; token tips with and without a fee; no allowance; owner-only fee with the cap; two-step ownership; 4 fuzz tests at 1,000 runs (ETH and token tips pay amount minus fee, `quote` adds up within the cap, any fee above the cap refused).
+- BerylPaidPosts, 15: register once, no squatting, zero price; only the creator changes price or sales; buy with ETH and fee, no double buy; ETH must be exactly the price, also after a price change; closed sales and kept access; self, unknown post, wrong currency; a refusing creator; a re-entering creator blocked; plain ETH refused; token buy with fee and max price; a lower price charges the actual price; currency and balance; 3 fuzz tests (an ETH purchase pays price minus fee, access only after full token payment, a wrong ETH amount never buys).
+- **Invariant suite**, 256 runs × 64 calls (16,384 calls, no reverts) of random ETH and token tips, full and short purchases, price changes, sales closed and reopened and fee changes by four people. It holds: neither contract ever holds ETH or USDC; the treasury holds exactly the fees; every person's balance is exactly start minus what they paid plus what they received (so every creator got exactly price or tip minus the fee); access exists exactly for those who paid in full.
+
+**Static analysis.** Slither 0.11.6 on the three new contracts: **1 result**, `low-level-calls` in `BerylFees._sendEth` (the checked ETH send; accepted, as for Beryva Swap). forge lint, all accepted: `missing-events-access-control` on `hasAccess` (`PostPurchased` is emitted in the same call; the linter doesn't follow it into the caller), `arbitrary-send-eth` (paying the creator is the point, and only the caller's own `msg.value` moves), immutables not in SCREAMING_SNAKE_CASE, and an inline-assembly keccak suggestion.
+
+### Deployment (Sepolia)
+
+Deployed 2026-10-29 from `0x84857708F2a373afd841c7507db739030bE80b13` (owner and treasury; fee 0). Addresses in `lib/beryva/creator/config.ts`.
+
+| Contract | Address | Verified |
+|---|---|---|
+| BerylTips | [`0x60C687622a8dDABe6aB4F9A935211cAC1D26113a`](https://sepolia.etherscan.io/address/0x60C687622a8dDABe6aB4F9A935211cAC1D26113a) | [Etherscan](https://sepolia.etherscan.io/address/0x60C687622a8dDABe6aB4F9A935211cAC1D26113a#code) and [Sourcify, exact match](https://repo.sourcify.dev/11155111/0x60C687622a8dDABe6aB4F9A935211cAC1D26113a) |
+| BerylPaidPosts | [`0x08410EEE4f0F558Bf17Aa6c6488faF9B866fa04b`](https://sepolia.etherscan.io/address/0x08410EEE4f0F558Bf17Aa6c6488faF9B866fa04b) | [Etherscan](https://sepolia.etherscan.io/address/0x08410EEE4f0F558Bf17Aa6c6488faF9B866fa04b#code) and [Sourcify, exact match](https://repo.sourcify.dev/11155111/0x08410EEE4f0F558Bf17Aa6c6488faF9B866fa04b) |
+
+Deploy transactions: BerylTips [`0x3d03f98e…`](https://sepolia.etherscan.io/tx/0x3d03f98ed3d74a5bcf272a73fc573698fc08a1dd34b0195d489e326e3967bd13) (block 12021003, gas 4,791,089), BerylPaidPosts [`0x13f008e0…`](https://sepolia.etherscan.io/tx/0x13f008e00da105a73feebd149574d4222597a765f3a00074012a796cd6a7d8f4) (block 12021004, gas 7,710,838).
+
+**Live run (`npm run tips:devnet -- sepolia`, 2026-10-29).** Fan (tipper and buyer): the deployer. Creator: a fresh throwaway wallet `0x75a811A2E326decbEcfDeF69837E36b9a85675f0`. Built with the app's own call builders.
+
+| Step | Transaction |
+|---|---|
+| Fund the creator (0.003 ETH) | [`0x2a00f3e9…`](https://sepolia.etherscan.io/tx/0x2a00f3e96d787d81d5f80744524c2e501af6018e6da6a1c738e336f1b133fd4b) |
+| Tip 0.0005 ETH | [`0x7f8399a9…`](https://sepolia.etherscan.io/tx/0x7f8399a97977c9f491c0f95e094c67779ae70a7473be029c7d235fe6ac4ebc01) |
+| Approve exactly 0.5 USDC | [`0x9b423064…`](https://sepolia.etherscan.io/tx/0x9b4230647623bd14f08b846de0e69d9a9ff26478fe6f7944e5094f722fe8a877) |
+| Tip 0.5 test USDC | [`0xeccaa67b…`](https://sepolia.etherscan.io/tx/0xeccaa67bdbb9bd73c884c630e033d0350602f6d6a109c57c60236cea1ab08c68) |
+| Register a post at 0.001 ETH | [`0x369bb55e…`](https://sepolia.etherscan.io/tx/0x369bb55e2a502f58e8da5828146fe2611d1fde82009c7c7fb5cad566b5bf34cd) |
+| Register a post at 0.25 USDC | [`0x1b4e1cb4…`](https://sepolia.etherscan.io/tx/0x1b4e1cb48a726b27d5a0b75f99fd29264e45952ab48a5abce6a6608f31467c91) |
+| Buy the ETH post | [`0x09b96870…`](https://sepolia.etherscan.io/tx/0x09b96870121ae74719c2a1f85e58b1df5fd77c0b1c2dec83b94e338fb2e4765f) |
+| Approve exactly 0.25 USDC | [`0xd172197b…`](https://sepolia.etherscan.io/tx/0xd172197be97af59c54956d05e8279706ce9a2d9e17b0b56dc0318fa2a1845c20) |
+| Buy the USDC post | [`0x219eb2da…`](https://sepolia.etherscan.io/tx/0x219eb2daa85de837cf2265cb6af96e4cda38cc62b2c2f3ce694c01079daab95a) |
+
+`hasAccess` read back `true` for both posts, and the app decoded every event (2 `TipSent`, 2 `PostRegistered`, 2 `PostPurchased`).
+
+## What the professional audit must check before any mainnet use
+
+1. Both implementations in full, including that the fee cap can't be bypassed and that the two-step authority handover can't be pushed into a bad state.
+2. Token assumptions: USDC can blacklist an address (a blacklisted creator can't be paid, so the payment reverts and nothing is stranded); fee-on-transfer and rebasing tokens aren't supported, and only one token is accepted per chain.
+3. Price changes racing purchases (the max-price argument) and front-running in general.
+4. Who holds the authority and the Solana upgrade key (today the throwaway devnet deployer), and whether the program should become immutable.
+5. The app side: the key worker's read-back of every creator transaction (`lib/beryva/creator`, `lib/beryva/keys/sign.ts`), and the server-gated access to paid media (`docs/beryva.md`).

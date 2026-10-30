@@ -23,7 +23,25 @@ import { Schema, model, models, Types, type Document, type Model } from "mongoos
  * steps as a send. `swap` holds the reviewed quote; `call` the exact call a
  * linked wallet must send.
  */
-export type SendKind = "transfer" | "swap" | "approve" | "name";
+export type SendKind = "transfer" | "swap" | "approve" | "name" | "creator";
+
+/**
+ * Phase W-2: kind "creator" is a tip, a paid-post purchase, or a paid-post
+ * registration or change (price, open or closed), on Solana devnet (Beryl
+ * Tips) or Sepolia (BerylTips, BerylPaidPosts, and the exact USDC approval
+ * before a token payment). `creator.intent` is the reviewed action the key
+ * worker and the server check the transaction against byte for byte
+ * (lib/beryva/creator). `amount` is what leaves the wallet ("0" for
+ * registrations, changes and approvals).
+ */
+export interface SendCreatorDetails {
+  chain: "solana" | "sepolia";
+  action: "tip" | "buy" | "approve" | "register" | "set_price" | "set_open";
+  /** TipsIntent or EvmCreatorIntent, as reviewed. */
+  intent: Record<string, unknown>;
+  paymentId?: Types.ObjectId | null;
+  paidPostId?: Types.ObjectId | null;
+}
 
 /**
  * Phase W-1: kind "name" is a Beryl Names action (claim, records, primary,
@@ -69,6 +87,7 @@ export interface IBeryvaSend extends Document {
   swap?: SendSwapDetails | null;
   call?: { to: string; data: string; value: string } | null;
   names?: SendNameDetails | null;
+  creator?: SendCreatorDetails | null;
   source: "beryva" | "linked";
   linkedWalletId?: Types.ObjectId | null;
   asset: SendAsset;
@@ -125,7 +144,20 @@ const beryvaSendSchema = new Schema<IBeryvaSend>(
   {
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     idempotencyKey: { type: String, required: true, maxlength: 64 },
-    kind: { type: String, enum: ["transfer", "swap", "approve", "name"], default: "transfer" },
+    kind: { type: String, enum: ["transfer", "swap", "approve", "name", "creator"], default: "transfer" },
+    creator: {
+      type: new Schema(
+        {
+          chain: { type: String, enum: ["solana", "sepolia"], required: true },
+          action: { type: String, enum: ["tip", "buy", "approve", "register", "set_price", "set_open"], required: true },
+          intent: { type: Schema.Types.Mixed, required: true },
+          paymentId: { type: Schema.Types.ObjectId, ref: "CreatorPayment", default: null },
+          paidPostId: { type: Schema.Types.ObjectId, ref: "PaidPost", default: null },
+        },
+        { _id: false }
+      ),
+      default: null,
+    },
     swap: {
       type: new Schema(
         {

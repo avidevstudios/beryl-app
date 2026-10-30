@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase W-1: the shared setup for every Beryl Names script (run inside WSL Ubuntu).
+# Phase W-1 (W-2: also Beryl Tips): the shared setup for every Solana script (run inside WSL Ubuntu).
 # - Tools: Rust (rustup, pinned in rust-toolchain.toml), Agave 4.3.2, Anchor 1.2.1.
 # - Build output lives on Ubuntu's own disk (CARGO_TARGET_DIR): building on the
 #   Windows drive (/mnt/c) is many times slower.
@@ -19,8 +19,10 @@ cd "$SOLANA_DIR"
 # Anchor and the tests look for the build in ./target: point it at the fast one.
 if [ ! -e target ]; then ln -s "$CARGO_TARGET_DIR" target; fi
 mkdir -p "$CARGO_TARGET_DIR/deploy"
-# The program's own keypair (its address) is kept outside the repo.
-PROGRAM_KEY="$HOME/.config/beryl/beryl_names-program-keypair.json"
-if [ -f "$PROGRAM_KEY" ] && [ ! -f "$CARGO_TARGET_DIR/deploy/beryl_names-keypair.json" ]; then
-  cp "$PROGRAM_KEY" "$CARGO_TARGET_DIR/deploy/beryl_names-keypair.json"
-fi
+# Each program's own keypair (its address) is kept outside the repo.
+for PROGRAM in beryl_names beryl_tips; do
+  PROGRAM_KEY="$HOME/.config/beryl/$PROGRAM-program-keypair.json"
+  if [ -f "$PROGRAM_KEY" ] && [ ! -f "$CARGO_TARGET_DIR/deploy/$PROGRAM-keypair.json" ]; then
+    cp "$PROGRAM_KEY" "$CARGO_TARGET_DIR/deploy/$PROGRAM-keypair.json"
+  fi
+done

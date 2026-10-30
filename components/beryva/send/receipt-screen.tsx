@@ -29,6 +29,8 @@ export function receiptText(t: TransferView): string {
       ? `Swapped ${t.swap.amountInFormatted} ${t.swap.from} for ${t.swap.final ? "" : "about "}${t.swap.amountOutFormatted} ${t.swap.to} on Beryva Swap, ${t.network}.`
       : t.kind === "approve"
         ? `Allowed Beryva Swap to use ${t.amountFormatted} USDC on ${t.network}.`
+        : t.creator
+          ? `${t.creator.label === "Tip" ? (t.direction === "in" ? "Tip received" : "Tip sent") : t.direction === "in" ? "Paid post sold" : "Paid post bought"}: ${t.amountFormatted} ${t.symbol} on ${t.network}.`
         : `${verb} ${t.amountFormatted} ${t.symbol} on ${t.network}.`;
   return [
     `Beryva receipt: ${what}`,
@@ -105,7 +107,7 @@ export function ReceiptScreen({ transferId, justSent }: { transferId: string; ju
               <DirectionIcon direction={t.direction} />
               <div className="flex min-w-0 flex-col">
                 <h1 className="font-display text-xl font-semibold text-text">
-                  {t.kind === "swap" ? "Swap" : t.kind === "approve" ? "USDC approval" : justSent && t.direction === "out" ? "Sent" : t.direction === "in" ? "Received" : "Sent"}
+                  {t.kind === "swap" ? "Swap" : t.kind === "approve" ? "USDC approval" : t.creator ? (t.direction === "in" ? `${t.creator.label} received` : `${t.creator.label} paid`) : justSent && t.direction === "out" ? "Sent" : t.direction === "in" ? "Received" : "Sent"}
                 </h1>
                 {t.kind === "swap" && t.swap ? (
                   <p className="font-display text-2xl font-medium tabular-nums text-text">

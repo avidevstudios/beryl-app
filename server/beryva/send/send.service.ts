@@ -84,6 +84,8 @@ export type SendReason =
   // Phase A-1: a kill switch is on, or this person's money is frozen.
   | "paused"
   | "frozen"
+  // Phase W-2: a tip, purchase or paid-post step can't be built right now (the message says why).
+  | "creator_step"
   | QuoteFailureReason;
 
 export type SendFailure = { ok: false; reason: SendReason; message: string; resetAt?: Date; recipient?: PersonView | null };
@@ -122,6 +124,8 @@ const failSend = (reason: SendReason, message?: string, extra: Partial<SendFailu
 
 /** Phase A-1: the kill switches a send answers to (a sell's crypto leg also answers to "trades"). */
 function sendFeatures(send: IBeryvaSend): MoneyFeature[] {
+  // Phase W-2: tips, purchases and paid-post steps have their own switch.
+  if (send.kind === "creator") return ["creator"];
   const features: MoneyFeature[] = [send.kind === "swap" || send.kind === "approve" ? "swaps" : "sends"];
   if (send.naira) features.push("trades");
   return features;
@@ -394,6 +398,27 @@ export async function prepareSend(actor: KeyActor, sendId: string): Promise<{ ok
   if (!wallet) return failSend("no_wallet");
 
   const stale = !send.unsigned || send.asset === "SOL" || Date.now() - send.unsigned.preparedAt.getTime() > PREPARE_FRESH_SECONDS * 1000;
+  // Phase W-2: a creator step is always built fresh from its reviewed intent (fresh blockhash, or fresh nonce and fees).
+  if (send.kind === "creator") {
+    const blocked = await moneyBlock(send.userId, "creator");
+    if (blocked) return failSend(blocked.code, blocked.message);
+    const { rebuildCreatorStep } = await import("@/server/beryva/creator/build");
+    let rebuilt;
+    try {
+      rebuilt = await rebuildCreatorStep(send);
+    } catch (err) {
+      if (err instanceof ChainUnavailableError) return failSend("chain_unavailable", err.message);
+      throw err;
+    }
+    if (!rebuilt.ok) return failSend("creator_step", rebuilt.message);
+    const updated = await BeryvaSend.findOneAndUpdate(
+      { _id: send._id, status: "draft" },
+      { $set: { unsigned: rebuilt.unsigned, "fee.estimated": rebuilt.fee.estimated, "fee.max": rebuilt.fee.max } },
+      { new: true }
+    );
+    if (!updated) return failSend("not_draft");
+    return { ok: true, prepared: await preparedView(updated, wallet.addresses.btc, wallet.btcChange ?? null) };
+  }
   // Phase W-1: a Beryl Names action gets a fresh blockhash; the action stays as reviewed.
   if (stale && send.kind === "name") {
     const { rebuildNameStep } = await import("@/server/beryva/names/actions.service");
@@ -588,7 +613,7 @@ export async function submitSend(actor: KeyActor, sendId: string, signed: string
       await auditSend({ userId: actor.userId, action: "send_failed", context: actor.context, send: claimed, detail: "limit_daily" });
       return failSend("limit_daily_swap", swapLimitMessage(from, "daily", swapped));
     }
-  } else if (claimed.kind !== "approve" && claimed.kind !== "name") {
+  } else if (claimed.kind !== "approve" && claimed.kind !== "name" && claimed.kind !== "creator") {
     const used = await sentToday(claimed.userId, claimed.asset, claimed._id);
     if (used + BigInt(claimed.amount) > limitsFor(claimed.asset).daily) {
       await BeryvaSend.updateOne({ _id: claimed._id }, { $set: { status: "failed", failureReason: "limit_daily" } });
@@ -636,6 +661,8 @@ export async function recordSendTransfers(send: IBeryvaSend): Promise<void> {
   if (send.kind === "swap" || send.kind === "approve") return recordSwapTransfers(send, at, status);
   // Phase W-1: a name action moves no coins, so it has no history row (the Names screen lists it).
   if (send.kind === "name") return;
+  // Phase W-2: a tip or purchase gets its rows when the program's event confirms it (creator/payments.service.ts).
+  if (send.kind === "creator") return;
   const base = { network: send.network, asset: send.asset, hash: send.hash, fromAddress: send.fromAddress, toAddress: send.toAddress, amount: send.amount, sendId: send._id };
   const owner = await beryvaOwnerOf(send.asset, send.toAddress);
   const counterparty = send.recipient.userId ?? (owner?.showName ? owner.userId : null);

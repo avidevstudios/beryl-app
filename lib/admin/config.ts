@@ -159,7 +159,7 @@ export const ADMIN_RATE_LIMITS = {
 // ---------------------------------------------------------------------------
 // Kill switches
 
-export const KILL_SWITCHES = ["money", "sends", "swaps", "naira_transfers", "trades"] as const;
+export const KILL_SWITCHES = ["money", "sends", "swaps", "naira_transfers", "trades", "creator"] as const;
 export type KillSwitchKey = (typeof KILL_SWITCHES)[number];
 
 export const KILL_SWITCH_LABELS: Record<KillSwitchKey, string> = {
@@ -168,6 +168,7 @@ export const KILL_SWITCH_LABELS: Record<KillSwitchKey, string> = {
   swaps: "Swaps",
   naira_transfers: "Naira transfers and bank payouts",
   trades: "Buying and selling crypto with naira",
+  creator: "Tips and paid posts",
 };
 
 /** What people see while a switch is on, unless the admin writes their own. */
@@ -177,6 +178,7 @@ export const KILL_SWITCH_DEFAULT_MESSAGES: Record<KillSwitchKey, string> = {
   swaps: "Swaps are paused for a short while. Your money is safe. Try again later.",
   naira_transfers: "Naira transfers are paused for a short while. Your money is safe. Try again later.",
   trades: "Buying and selling crypto is paused for a short while. Your money is safe. Try again later.",
+  creator: "Tips and paid posts are paused for a short while. Your money is safe. Try again later.",
 };
 
 // ---------------------------------------------------------------------------

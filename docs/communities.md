@@ -57,6 +57,11 @@ The Community tab in Channels, built like X Communities on Beryl's own stack.
 
 Create a community 5 a day; join or ask 30 an hour; posts 20 an hour; replies 60 an hour; likes 120 a minute; reposts 30 a minute; bookmarks 120 a minute; reports 20 an hour; moderator actions 120 an hour.
 
+## Phase W-2
+
+- Every post is also stored on IPFS ("Stored on IPFS" with its CID); deleting or removing a post unpins it. Copies others pinned can't be removed.
+- Tip on posts (not on your own), and "Make this a paid post" in the author's menu for posts with photos or a video. A paid post's media is a blurred preview until it's bought. How it works: `docs/beryva.md`, "Phase W-2".
+
 ## Known gaps
 
 - No transfer of ownership; an owner who wants out deletes the community.

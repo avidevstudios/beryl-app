@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { EyeOff, Flag, Pencil, Trash2 } from "lucide-react";
+import { EyeOff, Flag, Lock, Pencil, Trash2 } from "lucide-react";
+import { MakePaidSheet } from "@/components/beryva/creator/make-paid-sheet";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
@@ -29,7 +30,7 @@ interface PostMenuProps {
   onRemoved: () => void;
 }
 
-type View = "menu" | "report" | "edit" | "delete";
+type View = "menu" | "report" | "edit" | "delete" | "paid";
 
 const errorText = (err: unknown, fallback: string) =>
   err instanceof ApiError ? err.message : fallback;
@@ -228,6 +229,8 @@ export function PostMenu({
 
   const option =
     "flex min-h-tap w-full items-center gap-3 rounded px-2 text-left text-base text-text hover:bg-surface-raised disabled:opacity-50";
+  // Phase W-2: its own sheet (a money screen: solid surfaces, its own steps).
+  if (view === "paid") return <MakePaidSheet postType="channel_post" postId={post.videoId} onClose={onClose} />;
   if (view === "menu") {
     body = (
       <div className="flex flex-col gap-1">
@@ -241,6 +244,11 @@ export function PostMenu({
               <Pencil className="h-5 w-5 text-text-muted" aria-hidden="true" />{" "}
               Edit caption
             </button>
+            {(!post.paid || post.paid.status === "failed") && (
+              <button type="button" className={option} onClick={() => setView("paid")}>
+                <Lock className="h-5 w-5 text-text-muted" aria-hidden="true" /> Make this a paid post
+              </button>
+            )}
             <button
               type="button"
               className={cn(option, "text-danger")}
@@ -275,7 +283,7 @@ export function PostMenu({
   }
 
   // One dialog for every step, so closing it returns focus to the "..." button.
-  const titles: Record<View, string> = {
+  const titles: Record<Exclude<View, "paid">, string> = {
     menu: "More options",
     report: "Report this post",
     edit: "Edit caption",
@@ -287,7 +295,7 @@ export function PostMenu({
   };
   return (
     <Dialog
-      title={titles[view]}
+      title={titles[view as Exclude<View, "paid">]}
       description={descriptions[view]}
       role={view === "delete" ? "alertdialog" : "dialog"}
       onClose={onClose}

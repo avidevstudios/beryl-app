@@ -33,7 +33,7 @@ export function maskPhone(phone: string | null | undefined): string | null {
 export interface AdminSendRow {
   sendId: string;
   user: PersonRef | null;
-  kind: "transfer" | "swap" | "approve" | "name";
+  kind: "transfer" | "swap" | "approve" | "name" | "creator";
   /** Set for the on-chain leg of a naira trade. */
   nairaRole: "buy" | "sell" | null;
   asset: string;

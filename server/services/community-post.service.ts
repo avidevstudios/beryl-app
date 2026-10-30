@@ -1,3 +1,5 @@
+import { ipfsView, onPostGone, PENDING_IPFS, schedulePostPin, type PostIpfsView } from "@/server/services/ipfs/ipfs.service";
+import { paidViewsFor, type PaidPostView } from "@/server/beryva/creator/post-views";
 import { Types, type FilterQuery } from "mongoose";
 import { connectToDatabase } from "@/lib/mongodb";
 import {
@@ -87,6 +89,8 @@ type LeanPost = Pick<
   | "deletedAt"
   | "deletedBy"
   | "createdAt"
+  | "ipfs"
+  | "paidPostId"
 >;
 
 function clamp(limit?: number) {
@@ -146,6 +150,10 @@ export interface CommunityPostView {
   /** Feed entries for a repost: who reposted it, and when. */
   repostedBy: { name: string; username: string } | null;
   depth: number;
+  /** Phase W-2: "Stored on IPFS" (CIDs and gateway links). */
+  ipfs: PostIpfsView | null;
+  /** Phase W-2: a paid post. While it's locked, media holds only the blurred preview. */
+  paid: PaidPostView | null;
 }
 
 interface ViewContext {
@@ -202,7 +210,7 @@ async function toViews(
     ...posts.map((p) => p.authorId),
     ...parents.map((p) => p.authorId),
   ];
-  const [users, likes, reposts, bookmarks] = await Promise.all([
+  const [users, likes, reposts, bookmarks, paid] = await Promise.all([
     User.find({ _id: { $in: authorIds } })
       .select("name username avatarUrl")
       .lean(),
@@ -219,6 +227,10 @@ async function toViews(
     CommunityBookmark.find({ userId: ctx.viewer, postId: { $in: ids } })
       .select("postId")
       .lean(),
+    paidViewsFor(
+      ctx.viewer,
+      posts.map((p) => p.paidPostId),
+    ),
   ]);
   const userBy = new Map(users.map((u) => [u._id.toString(), u]));
   const parentAuthor = new Map(
@@ -239,6 +251,30 @@ async function toViews(
     const replyingTo = parentAuthorId ? userBy.get(parentAuthorId) : undefined;
     const deleted = p.deletedAt ? (p.deletedBy ?? "author") : null;
     const e = extra.get(key) ?? {};
+    const paidView =
+      !deleted && p.paidPostId
+        ? (paid.get(p.paidPostId.toString()) ?? null)
+        : null;
+    // Phase W-2: locked, only the blurred preview; unlocked, the gated links.
+    const items = paidView
+      ? paidView.unlocked
+        ? p.media.map((m, i) => ({
+            url: paidView.mediaUrls[i] ?? "",
+            width: m.width ?? null,
+            height: m.height ?? null,
+          }))
+        : [
+            {
+              url: paidView.previewUrl ?? "",
+              width: p.media[0]?.width ?? null,
+              height: p.media[0]?.height ?? null,
+            },
+          ]
+      : p.media.map((m) => ({
+          url: m.url,
+          width: m.width ?? null,
+          height: m.height ?? null,
+        }));
     return {
       postId: key,
       entryId: e.entryId ?? key,
@@ -265,12 +301,11 @@ async function toViews(
       media:
         !deleted && p.mediaKind && p.media.length
           ? {
-              kind: p.mediaKind,
-              items: p.media.map((m) => ({
-                url: m.url,
-                width: m.width ?? null,
-                height: m.height ?? null,
-              })),
+              kind:
+                paidView && !paidView.unlocked
+                  ? ("photos" as const)
+                  : p.mediaKind,
+              items,
             }
           : null,
       mentions: deleted
@@ -295,6 +330,8 @@ async function toViews(
       deleted,
       repostedBy: e.repostedBy ?? null,
       depth: e.depth ?? 0,
+      ipfs: deleted ? null : ipfsView(p.ipfs),
+      paid: paidView,
     };
   });
 }
@@ -496,7 +533,9 @@ export async function createPost(
       ? { parentId: parent._id, ancestors: [...parent.ancestors, parent._id] }
       : {}),
     mentions: mentioned.map((m) => ({ userId: m._id, username: m.username })),
+    ipfs: PENDING_IPFS,
   });
+  schedulePostPin("community_post", created._id);
 
   if (parent) {
     await CommunityPost.updateOne(
@@ -1204,6 +1243,8 @@ async function wipe(post: LeanPost, by: "author" | "moderator") {
       m.publicId,
       wiped.mediaKind === "video" ? "video" : "image",
     ).catch(() => {});
+  // Phase W-2: its IPFS copy is unpinned (and a paid post's encrypted files and preview go).
+  await onPostGone("community_post", wiped._id, wiped.ipfs, wiped.paidPostId);
   return true;
 }
 

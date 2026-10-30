@@ -1,3 +1,5 @@
+import { ipfsView, onPostGone, PENDING_IPFS, schedulePostPin, type PostIpfsView } from "@/server/services/ipfs/ipfs.service";
+import { paidViewsFor, type PaidPostView } from "@/server/beryva/creator/post-views";
 import { Types, type FilterQuery } from "mongoose";
 import { connectToDatabase } from "@/lib/mongodb";
 import { ChannelProfile } from "@/models/ChannelProfile";
@@ -58,7 +60,7 @@ function clamp(limit: number | undefined, fallback = DEFAULT_LIMIT): number {
 
 type LeanVideo = Pick<
   IChannelVideo,
-  "_id" | "authorId" | "kind" | "media" | "photos" | "caption" | "likeCount" | "commentCount" | "viewCount" | "shareCount" | "song" | "createdAt"
+  "_id" | "authorId" | "kind" | "media" | "photos" | "caption" | "likeCount" | "commentCount" | "viewCount" | "shareCount" | "song" | "createdAt" | "ipfs" | "paidPostId"
 >;
 
 /** Everyone with a block against `viewer`, either direction. */
@@ -109,6 +111,10 @@ export interface VideoPostView {
   followingChannel: boolean;
   /** Phase C-3: the song and how it plays, or null for "Original sound" (no song, or the song was turned off). */
   song: PostSongView | null;
+  /** Phase W-2: "Stored on IPFS" (CIDs and gateway links). */
+  ipfs: PostIpfsView | null;
+  /** Phase W-2: a paid post. While it's locked, url, photos and posterUrl are the blurred preview only. */
+  paid: PaidPostView | null;
 }
 
 export interface VideoPage {
@@ -122,13 +128,14 @@ async function toViews(videos: LeanVideo[], viewer: Types.ObjectId, blocked: Typ
   const videoIds = videos.map((v) => v._id);
   const authorIds = Array.from(new Set(videos.map((v) => v.authorId.toString()))).map((id) => new Types.ObjectId(id));
 
-  const [channels, users, myLikes, follows, blockedCounts, songs] = await Promise.all([
+  const [channels, users, myLikes, follows, blockedCounts, songs, paid] = await Promise.all([
     ChannelProfile.find({ userId: { $in: authorIds } }).select("userId username displayName avatarUrl").lean(),
     User.find({ _id: { $in: authorIds } }).select("avatarUrl name username").lean(),
     VideoLike.find({ videoId: { $in: videoIds }, userId: viewer }).select("videoId").lean(),
     Follow.find({ followerId: viewer, followingId: { $in: authorIds } }).select("followingId").lean(),
     blocked.length ? countsBy(videoIds, blocked) : Promise.resolve(null),
     songsForChoices(videos.map((v) => v.song)),
+    paidViewsFor(viewer, videos.map((v) => v.paidPostId)),
   ]);
   const channelBy = new Map(channels.map((c) => [c.userId.toString(), c]));
   const userBy = new Map(users.map((u) => [u._id.toString(), u]));
@@ -141,7 +148,11 @@ async function toViews(videos: LeanVideo[], viewer: Types.ObjectId, blocked: Typ
     const user = userBy.get(key);
     const minus = blockedCounts?.get(v._id.toString()) ?? { likes: 0, comments: 0, views: 0 };
     const isPhotos = v.kind === "photos";
-    const photos = isPhotos ? (v.photos ?? []).map((p) => ({ url: p.url, width: p.width ?? null, height: p.height ?? null })) : [];
+    const paidView = v.paidPostId ? (paid.get(v.paidPostId.toString()) ?? null) : null;
+    // Phase W-2: a paid post's originals are gone from Cloudinary; locked it shows only the preview, unlocked the gated links.
+    const mediaUrl = (i: number, own: string) => (paidView ? (paidView.unlocked ? (paidView.mediaUrls[i] ?? "") : (paidView.previewUrl ?? "")) : own);
+    const shownPhotos = paidView && !paidView.unlocked ? (v.photos ?? []).slice(0, 1) : (v.photos ?? []);
+    const photos = isPhotos ? shownPhotos.map((p, i) => ({ url: mediaUrl(i, p.url), width: p.width ?? null, height: p.height ?? null })) : [];
     const first = photos[0];
     return {
       videoId: v._id.toString(),
@@ -152,9 +163,9 @@ async function toViews(videos: LeanVideo[], viewer: Types.ObjectId, blocked: Typ
         displayName: channel?.displayName ?? user?.name ?? "Channel",
         avatarUrl: channel?.avatarUrl ?? user?.avatarUrl ?? null,
       },
-      url: isPhotos ? (first?.url ?? "") : (v.media?.url ?? ""),
+      url: isPhotos ? (first?.url ?? "") : mediaUrl(0, v.media?.url ?? ""),
       photos,
-      posterUrl: isPhotos ? (first?.url ?? "") : videoPosterUrl(v.media?.url ?? ""),
+      posterUrl: isPhotos ? (first?.url ?? "") : paidView ? (paidView.previewUrl ?? "") : videoPosterUrl(v.media?.url ?? ""),
       width: isPhotos ? (first?.width ?? null) : (v.media?.width ?? null),
       height: isPhotos ? (first?.height ?? null) : (v.media?.height ?? null),
       durationSeconds: isPhotos ? null : (v.media?.durationSeconds ?? null),
@@ -168,6 +179,8 @@ async function toViews(videos: LeanVideo[], viewer: Types.ObjectId, blocked: Typ
       isMine: v.authorId.equals(viewer),
       followingChannel: following.has(key),
       song: songs[index] ?? null,
+      ipfs: ipfsView(v.ipfs),
+      paid: paidView,
     };
   });
 }
@@ -278,7 +291,9 @@ export async function postVideo(userId: string | Types.ObjectId, input: PostInpu
     },
     ...(caption ? { caption } : {}),
     ...(song ? { song } : {}),
+    ipfs: PENDING_IPFS,
   });
+  schedulePostPin("channel_post", created._id);
   await ChannelProfile.updateOne({ userId: author }, { $inc: { videoCount: 1 } });
   await countSongUse(song?.songId, 1);
   const [view] = await toViews([created.toObject() as unknown as LeanVideo], author, []);
@@ -304,7 +319,8 @@ async function postPhotos(author: Types.ObjectId, refs: UploadedAssetRef[], capt
     };
   });
   const trimmed = caption?.trim() || undefined;
-  const created = await ChannelVideo.create({ authorId: author, kind: "photos", photos, ...(trimmed ? { caption: trimmed } : {}), ...(song ? { song } : {}) });
+  const created = await ChannelVideo.create({ authorId: author, kind: "photos", photos, ...(trimmed ? { caption: trimmed } : {}), ...(song ? { song } : {}), ipfs: PENDING_IPFS });
+  schedulePostPin("channel_post", created._id);
   await ChannelProfile.updateOne({ userId: author }, { $inc: { videoCount: 1 } });
   await countSongUse(song?.songId, 1);
   const [view] = await toViews([created.toObject() as unknown as LeanVideo], author, []);
@@ -371,6 +387,8 @@ async function destroyVideo(videoId: Types.ObjectId): Promise<LeanVideo | null> 
   // Reports stay for review even after the post is gone.
   if (deleted.media) destroyResource(deleted.media.publicId, "video").catch(() => {});
   for (const photo of deleted.photos ?? []) destroyResource(photo.publicId, "image").catch(() => {});
+  // Phase W-2: its IPFS copy is unpinned (and a paid post's encrypted files and preview go).
+  await onPostGone("channel_post", deleted._id, deleted.ipfs, deleted.paidPostId);
   return deleted;
 }
 

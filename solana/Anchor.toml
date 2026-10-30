@@ -8,9 +8,11 @@ skip-lint = false
 
 [programs.localnet]
 beryl_names = "92jgXoEDydnpZhUFbcqoFf7aPasLGPP1S2E7CcpLYuPR"
+beryl_tips = "B9oecLNJC7SCTMbZc6G7UJSwj9mUpL9AwF6r3CFE5CEf"
 
 [programs.devnet]
 beryl_names = "92jgXoEDydnpZhUFbcqoFf7aPasLGPP1S2E7CcpLYuPR"
+beryl_tips = "B9oecLNJC7SCTMbZc6G7UJSwj9mUpL9AwF6r3CFE5CEf"
 
 [provider]
 cluster = "devnet"

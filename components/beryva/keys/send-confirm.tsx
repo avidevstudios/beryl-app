@@ -26,6 +26,10 @@ import { PREPARE_FRESH_SECONDS, SOL_SIGNATURE_FEE } from "@/lib/beryva/send-conf
 import { checkNameMessage, type NameIntent } from "@/lib/beryva/names/tx";
 import { fullName } from "@/lib/beryva/names/rules";
 import type { NameStepView, PreparedSendView, SendView } from "@/types/beryva";
+import { checkTipsMessage, type TipsIntent } from "@/lib/beryva/creator/solana";
+import { evmSignerOf, sameCreatorCall, type EvmCreatorIntent } from "@/lib/beryva/creator/evm";
+import type { CreatorIntent } from "@/lib/beryva/keys/sign";
+import { CreatorRows, CREATOR_WARNING } from "@/components/beryva/creator/confirm-rows";
 
 /**
  * Phase I-5: the confirm key page (docs/beryva-key-design.md 6.3). It
@@ -50,9 +54,14 @@ import type { NameStepView, PreparedSendView, SendView } from "@/types/beryva";
  * Phase W-1: Beryl Names actions too. The page reads the transaction back
  * (lib/beryva/names/tx.ts: one Beryl Names instruction, that name, this
  * wallet, the reviewed new owner or records) before it offers the lock.
+ *
+ * Phase W-2: tips, paid-post purchases and paid-post changes. The page
+ * rebuilds the reviewed intent's transaction and compares it with the bytes
+ * (Solana: checkTipsMessage; Sepolia: sameCreatorCall), and shows the
+ * action from that intent only once they match.
  */
 interface Decoded {
-  kind: "transfer" | "approve" | "swap" | "name";
+  kind: "transfer" | "approve" | "swap" | "name" | "creator";
   to: string;
   amount: bigint;
   fee: bigint;
@@ -60,6 +69,7 @@ interface Decoded {
   recipient?: string;
   deadline?: number;
   intent?: NameIntent;
+  creator?: CreatorIntent;
 }
 
 function nameIntent(n: NameStepView): NameIntent {
@@ -73,6 +83,22 @@ async function decodeName(p: PreparedSendView): Promise<Decoded | null> {
   const check = await checkNameMessage(decodeSolMessage(p.unsigned.payload), intent);
   if (!check.ok || check.from !== p.send.from) return null;
   return { kind: "name", to: p.send.to, amount: 0n, fee: SOL_SIGNATURE_FEE, intent };
+}
+
+/** Phase W-2: a creator step, read back from its bytes. Null when it isn't exactly the reviewed intent from this wallet. */
+async function decodeCreator(p: PreparedSendView): Promise<Decoded | null> {
+  const c = p.send.creator;
+  if (!c) return null;
+  if (c.chain === "solana") {
+    const intent = c.intent as unknown as TipsIntent;
+    const check = await checkTipsMessage(decodeSolMessage(p.unsigned.payload), intent);
+    if (!check.ok || check.from !== p.send.from) return null;
+    return { kind: "creator", to: p.send.to, amount: BigInt(p.send.amount), fee: SOL_SIGNATURE_FEE, creator: { chain: "solana", intent } };
+  }
+  const intent = c.intent as unknown as EvmCreatorIntent;
+  const d = describeEvm(p.unsigned.payload as Hex);
+  if (d.kind !== "creator" || !sameCreatorCall(d.call, intent) || evmSignerOf(intent).toLowerCase() !== p.send.from.toLowerCase()) return null;
+  return { kind: "creator", to: d.to, amount: d.amount, fee: d.maxFee, creator: { chain: "sepolia", intent } };
 }
 
 function decode(p: PreparedSendView): Decoded {
@@ -105,6 +131,7 @@ const AFTER: Record<Decoded["kind"], { button: string; again: string; againHref:
   swap: { button: "Confirm and swap", again: "Start a new swap", againHref: "/wallet/swap", cancel: "Cancel swap" },
   approve: { button: "Confirm approval", again: "Back to Swap", againHref: "/wallet/swap?from=usdc", cancel: "Cancel approval" },
   name: { button: "Confirm", again: "Back to Names", againHref: "/wallet/names", cancel: "Cancel" },
+  creator: { button: "Confirm", again: "Back to your creator page", againHref: "/wallet/creator", cancel: "Cancel" },
 };
 
 type Stage = { kind: "loading" } | { kind: "ready" } | { kind: "sending" } | { kind: "done"; send: SendView } | { kind: "blocked"; message: string; sendKind?: SendView["kind"] };
@@ -122,7 +149,7 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
       const view = await api.post<PreparedSendView>(`/api/beryva/sends/${sendId}/prepare`);
       let decoded: Decoded | null;
       try {
-        decoded = view.send.kind === "name" ? await decodeName(view) : decode(view);
+        decoded = view.send.kind === "name" ? await decodeName(view) : view.send.kind === "creator" ? await decodeCreator(view) : decode(view);
       } catch {
         decoded = null;
       }
@@ -130,7 +157,7 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
         setStage({ kind: "blocked", message: "This transaction isn't one Beryva can show you clearly, so it won't be signed. Start again.", sendKind: view.send.kind });
         return null;
       }
-      if (decoded.kind !== "name" && !matches(view, decoded)) {
+      if (decoded.kind !== "name" && decoded.kind !== "creator" && !matches(view, decoded)) {
         setStage({ kind: "blocked", message: "The transaction doesn't match the send you reviewed, so it won't be signed. Start again.", sendKind: view.send.kind });
         return null;
       }
@@ -176,7 +203,7 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
   const after = AFTER[kind];
 
   /** The lock check opened the wallet in the worker: register the change address if needed, sign, relay. */
-  const finish = async (current: { view: PreparedSendView }) => {
+  const finish = async (current: { view: PreparedSendView; decoded: Decoded }) => {
     setStage({ kind: "sending" });
     if (!ctx.status.btcChangeRegistered) await registerBtcChange(userId);
     const res = await signAndSubmit<{ send: SendView }>(sendId, {
@@ -188,7 +215,9 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
           ? { to: current.view.send.to, amount: current.view.send.amount }
           : current.view.send.kind === "name" && current.view.send.names
             ? { to: current.view.send.to, amount: "0", kind: "name", name: nameIntent(current.view.send.names) }
-            : { to: current.view.send.to, amount: current.view.send.amount, kind: current.view.send.kind, minOut: current.view.send.swap?.minOut },
+            : current.view.send.kind === "creator" && current.decoded.creator
+              ? { to: current.view.send.to, amount: current.view.send.amount, kind: "creator", creator: current.decoded.creator }
+              : { to: current.view.send.to, amount: current.view.send.amount, kind: current.view.send.kind as "approve" | "swap", minOut: current.view.send.swap?.minOut },
     });
     if (res.send.status === "failed") {
       setStage({ kind: "done", send: res.send });
@@ -196,6 +225,8 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
     }
     // Phase W-1: back to Names, which follows the change until it confirms.
     if (res.send.kind === "name") window.location.assign(`/wallet/names?step=${res.send.sendId}`);
+    // Phase W-2: a tip or purchase goes to its payment page (the next step or the receipt); a paid-post step to the creator page.
+    else if (res.send.kind === "creator") window.location.assign(res.send.creator?.paymentId ? `/wallet/creator/pay/${res.send.creator.paymentId}` : `/wallet/creator?step=${res.send.sendId}`);
     // Phase I-6: after an approval, back to the swap (which follows it until it confirms).
     else if (res.send.kind === "approve") window.location.assign(`/wallet/swap?approval=${res.send.sendId}`);
     // Phase I-7: a sale for naira goes back to its naira receipt.
@@ -308,7 +339,9 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-text">This is what your Beryva wallet will sign.</p>
-      {kind === "name" && prepared.decoded.intent ? (
+      {kind === "creator" && prepared.decoded.creator ? (
+        <CreatorRows creator={prepared.decoded.creator} send={s} feeText={feeText} />
+      ) : kind === "name" && prepared.decoded.intent ? (
         <NameRows intent={prepared.decoded.intent} network={s.network} feeText={feeText} />
       ) : kind === "swap" ? (
         <SwapRows decoded={prepared.decoded} send={s} feeText={feeText} />
@@ -363,7 +396,9 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
             ? "Swaps can't be reversed."
             : kind === "name"
               ? NAME_WARNING[prepared.decoded.intent?.action ?? "register"]
-              : "Approvals stay until they're used by a swap."}{" "}
+              : kind === "creator"
+                ? CREATOR_WARNING[(prepared.decoded.creator?.intent.action ?? "tip") as keyof typeof CREATOR_WARNING]
+                : "Approvals stay until they're used by a swap."}{" "}
         This is a test network: nothing here has real money value.
       </Notice>
 
@@ -422,7 +457,7 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
                 .catch(() => undefined)
                 .finally(() =>
                   window.location.assign(
-                    kind === "name" ? "/wallet/names" : kind !== "transfer" ? "/wallet/swap" : s.naira ? "/wallet/naira/trade" : s.chat?.chatId ? `/chat/${s.chat.chatId}` : s.chat?.groupId ? `/groups/${s.chat.groupId}` : "/wallet"
+                    kind === "name" ? "/wallet/names" : kind === "creator" ? "/wallet/creator" : kind !== "transfer" ? "/wallet/swap" : s.naira ? "/wallet/naira/trade" : s.chat?.chatId ? `/chat/${s.chat.chatId}` : s.chat?.groupId ? `/groups/${s.chat.groupId}` : "/wallet"
                   )
                 );
             }}

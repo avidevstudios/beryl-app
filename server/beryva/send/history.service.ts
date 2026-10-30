@@ -48,8 +48,10 @@ export interface TransferView {
   sendId: string | null;
   source: "beryva" | "linked" | "chain";
   /** Phase I-6: a Beryva Swap side or its approval, with both amounts of the swap. */
-  kind: "transfer" | "swap" | "approve";
+  kind: "transfer" | "swap" | "approve" | "tip" | "purchase";
   swap: { from: string; to: string; amountInFormatted: string; amountOutFormatted: string; final: boolean } | null;
+  /** Phase W-2: a tip or paid-post purchase ("Tip", "Paid post"), and its payment. */
+  creator: { paymentId: string; label: string } | null;
 }
 
 /**
@@ -111,6 +113,7 @@ async function toViews(viewer: Types.ObjectId, rows: IBeryvaTransfer[]): Promise
       sendId: r.sendId ? r.sendId.toString() : null,
       source: r.source,
       kind: r.kind ?? "transfer",
+      creator: r.creator ? { paymentId: r.creator.paymentId.toString(), label: r.creator.label } : null,
       swap:
         r.swap && (r.swap.from === "ETH" || r.swap.from === "USDC") && (r.swap.to === "ETH" || r.swap.to === "USDC")
           ? {

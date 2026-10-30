@@ -598,6 +598,36 @@ export interface VideoPost {
   followingChannel: boolean;
   /** Phase C-3: the song and how it plays, or null for "Original sound". */
   song?: PostSong | null;
+  /** Phase W-2: "Stored on IPFS". */
+  ipfs?: PostIpfsInfo | null;
+  /** Phase W-2: a paid post (while locked, url, photos and posterUrl are the blurred preview). */
+  paid?: PaidPostInfo | null;
+}
+
+/** Phase W-2: a post's copy on IPFS (server/services/ipfs/ipfs.service.ts ipfsView). */
+export interface PostIpfsInfo {
+  status: "pending" | "pinned" | "failed" | "unpinned" | "private";
+  metadataCid: string | null;
+  metadataUrl: string | null;
+  files: { cid: string; url: string; mime: string }[];
+}
+
+/** Phase W-2: a paid post as one viewer sees it (server/beryva/creator/post-views.ts). */
+export interface PaidPostInfo {
+  paidPostId: string;
+  chain: "solana" | "sepolia";
+  chainLabel: string;
+  asset: "SOL" | "ETH" | "USDC";
+  price: string;
+  priceText: string;
+  open: boolean;
+  status: "registering" | "active" | "failed";
+  isCreator: boolean;
+  unlocked: boolean;
+  previewUrl: string | null;
+  mediaUrls: string[];
+  kinds: ("photo" | "video")[];
+  encryptedCids: { cid: string; url: string }[];
 }
 
 export interface VideoPage {
@@ -699,6 +729,9 @@ export interface CommunityPostItem {
   deleted: "author" | "moderator" | null;
   repostedBy: { name: string; username: string } | null;
   depth: number;
+  /** Phase W-2. */
+  ipfs?: PostIpfsInfo | null;
+  paid?: PaidPostInfo | null;
 }
 
 export interface CommunityPostPage {
