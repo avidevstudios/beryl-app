@@ -176,7 +176,7 @@ export const KILL_SWITCH_LABELS: Record<KillSwitchKey, string> = {
 
 /** What people see while a switch is on, unless the admin writes their own. */
 export const KILL_SWITCH_DEFAULT_MESSAGES: Record<KillSwitchKey, string> = {
-  money: "Beryva is paused for maintenance. Your money is safe. Check back soon.",
+  money: "BitKorra is paused for maintenance. Your money is safe. Check back soon.",
   sends: "Sending crypto is paused for a short while. Your money is safe. Try again later.",
   swaps: "Swaps are paused for a short while. Your money is safe. Try again later.",
   naira_transfers: "Naira transfers are paused for a short while. Your money is safe. Try again later.",

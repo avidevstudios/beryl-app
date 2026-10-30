@@ -22,7 +22,7 @@ import { listNames } from "@/server/admin/names.service";
 import { signName, signSend, SignRefusedError } from "@/lib/beryva/keys/sign";
 import { buildNameMessage, checkNameMessage, type NameIntent } from "@/lib/beryva/names/tx";
 import { configPda, decodeNamesIx, discriminator, namePda, primaryPda, decodeNameRecord, EMPTY_RECORDS, type NameRecords } from "@/lib/beryva/names/program";
-import { canonicalName, checkName, nameForRegistration, nameFromRecipient } from "@/lib/beryva/names/rules";
+import { canonicalName, checkName, fullName, nameForRegistration, nameFromRecipient } from "@/lib/beryva/names/rules";
 import { MIN_SOL_FOR_NAME_LAMPORTS, NAMES_PROGRAM_ID, RESERVED_NAMES } from "@/lib/beryva/names/config";
 import { decodeSolMessage, encodeSolMessage, solIntentHash } from "@/lib/beryva/tx/sol";
 import { FakeNetworks } from "@/tests/helpers/fake-chains";
@@ -298,7 +298,7 @@ describe("reading names", () => {
     await forgetBadge(ctx.userId);
     await names.setPrimary(B.sol, "ada");
     expect(await verifiedNameOf(ctx.userId)).toEqual({ name: "ada", wallet: B.sol });
-    expect(await profileVerifiedName(ctx.userId)).toBe("ada.beryl");
+    expect(await profileVerifiedName(ctx.userId)).toBe(fullName("ada"));
     // Transferred away: the old primary no longer counts.
     await names.setName("ada", OTHER_SOL);
     await NameCache.deleteMany({});
@@ -309,7 +309,7 @@ describe("reading names", () => {
     expect(await verifiedNameOf(ctx.userId)).toBeNull();
   });
 
-  it("a person's names come from their Beryva wallet and Solana sign-in wallets", async () => {
+  it("a person's names come from their BitKorra wallet and Solana sign-in wallets", async () => {
     const ctx = await walletUser(JUNK());
     await SignInWallet.create({ userId: ctx.userId, chain: "solana", address: OTHER_SOL, addedAt: new Date() });
     await names.setName("ada", B.sol);
@@ -327,7 +327,7 @@ describe("reading names", () => {
   });
 });
 
-describe("changing a name from the Beryva wallet", () => {
+describe("changing a name from the BitKorra wallet", () => {
   async function confirmAndSubmit(ctx: Awaited<ReturnType<typeof walletUser>>, sendId: string) {
     const p = await prepareSend(ctx.actor, sendId);
     if (!p.ok) throw new Error(p.reason);

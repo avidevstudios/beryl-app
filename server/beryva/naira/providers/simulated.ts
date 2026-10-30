@@ -33,7 +33,7 @@ import type { AccountsProvider, BankView, CryptoDesk, DeskQuote, KycProvider, Pa
  * Simulated crypto desk (until Busha): CoinGecko's NGN price of the real
  * coin, with a spread each way and a fee (SIMULATED_DESK).
  */
-export const SIMULATED_BANK = { code: "999999", name: "Beryva Simulated Bank" } as const;
+export const SIMULATED_BANK = { code: "999999", name: "BitKorra Simulated Bank" } as const;
 
 const SIM_BANKS: BankView[] = [
   { code: "044", name: "Access Bank" },
@@ -77,7 +77,7 @@ const pendingPayouts = new Map<string, number>();
 
 export function simulatedBank(): AccountsProvider {
   return {
-    info: { name: "simulated", label: "Beryva simulator", mode: "simulated" },
+    info: { name: "simulated", label: "BitKorra simulator", mode: "simulated" },
 
     async createAccount(p) {
       return { accountReference: p.accountReference, bankName: SIMULATED_BANK.name, bankCode: SIMULATED_BANK.code, accountNumber: simulatedAccountNumber(p.accountReference), accountName: p.name.toUpperCase().slice(0, 120) };
@@ -185,7 +185,7 @@ const titleCase = (s: string) => s.trim().toLowerCase().replace(/(^|[\s'-])\p{L}
 
 export function simulatedKyc(): KycProvider {
   return {
-    info: { name: "simulated", label: "Beryva simulator", mode: "simulated" },
+    info: { name: "simulated", label: "BitKorra simulator", mode: "simulated" },
 
     async verifyIdentity(p) {
       if (!/^\d{11}$/.test(p.number)) return { ok: false, reason: "not_found" };
@@ -225,7 +225,7 @@ const MAX_PRICE_AGE_MS = 60 * 60 * 1000;
 
 export function simulatedDesk(prices: () => Promise<{ asset: string; ngn: number }[] | null> = defaultPrices): CryptoDesk {
   return {
-    info: { name: "simulated", label: "Beryva simulator", mode: "simulated" },
+    info: { name: "simulated", label: "BitKorra simulator", mode: "simulated" },
 
     async quote(p) {
       const list = await prices();

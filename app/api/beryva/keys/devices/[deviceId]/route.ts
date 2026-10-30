@@ -9,7 +9,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ d
   const route = await keyRoute(req);
   if (!route.ok) return route.response;
   const parsed = keyDeviceParamsSchema.safeParse(await params);
-  if (!parsed.success) return jsonError(404, "That device isn't set up for your Beryva wallet.", "device_unknown");
+  if (!parsed.success) return jsonError(404, "That device isn't set up for your BitKorra wallet.", "device_unknown");
   const result = await revokeDevice(route.actor, parsed.data.deviceId);
   if (!result.ok) return lockFailure(result);
   return jsonOk({ ok: true });

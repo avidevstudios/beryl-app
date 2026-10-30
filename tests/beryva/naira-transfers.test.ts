@@ -63,7 +63,7 @@ describe("KYC tiers", () => {
     await User.updateOne({ _id: ctx.user._id }, { $set: { phoneVerified: true } });
     expect((await kycStatus(ctx.userId)).tier).toBe(1);
     const acc = await openNairaAccount(ctx.actor);
-    expect(acc).toMatchObject({ ok: true, account: { bankName: "Beryva Simulated Bank" } });
+    expect(acc).toMatchObject({ ok: true, account: { bankName: "BitKorra Simulated Bank" } });
     // Asking again returns the same account.
     const again = await openNairaAccount(ctx.actor);
     expect(again.ok && acc.ok && again.account.accountNumber === acc.account.accountNumber).toBe(true);
@@ -105,8 +105,8 @@ describe("KYC tiers", () => {
   });
 });
 
-describe("transfers to Beryva users", () => {
-  it("reviews, needs the Beryva lock for exactly this transfer, then moves the naira instantly and for free", async () => {
+describe("transfers to BitKorra users", () => {
+  it("reviews, needs the BitKorra lock for exactly this transfer, then moves the naira instantly and for free", async () => {
     const alice = await nairaUser(JUNK(), { deposit: N(20_000) });
     const bob = await nairaUser(ABANDON());
     const d = await draftTransfer(alice.actor, { idempotencyKey: key(), username: bob.user.username, amount: N(5_000), note: "Lunch" });
@@ -220,7 +220,7 @@ describe("transfers to Beryva users", () => {
     expect(await draftTransfer(alice.actor, { idempotencyKey: key(), username: bob.user.username, amount: N(99_000) })).toMatchObject({ ok: true });
   });
 
-  it("a locked Beryva can't see or move naira", async () => {
+  it("a locked BitKorra can't see or move naira", async () => {
     const alice = await nairaUser(JUNK(), { deposit: N(1_000) });
     await lockSession(alice.userId, alice.sessionId);
     expect(await nairaSummary(alice.actor)).toMatchObject({ ok: false, reason: "locked" });

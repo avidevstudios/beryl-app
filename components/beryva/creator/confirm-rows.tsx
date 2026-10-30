@@ -57,7 +57,7 @@ export function CreatorRows({ creator, send, feeText }: { creator: CreatorIntent
         <ReviewRow label="Paid to">
           <span className="flex flex-col gap-1">
             {send.recipient && <span className="font-medium">{send.recipient.name}</span>}
-            <span className="text-xs text-text-muted">The creator&apos;s wallet, directly. Beryl never holds it.</span>
+            <span className="text-xs text-text-muted">The creator&apos;s wallet, directly. BitKorra never holds it.</span>
             <code className="break-all font-mono text-sm">{String(i.creator ?? send.to)}</code>
           </span>
         </ReviewRow>
@@ -73,7 +73,7 @@ export function CreatorRows({ creator, send, feeText }: { creator: CreatorIntent
         </ReviewRow>
       )}
       <ReviewRow label="From">
-        <Addr label="Your Beryva wallet" value={send.from} />
+        <Addr label="Your BitKorra wallet" value={send.from} />
       </ReviewRow>
       <ReviewRow label="Network">{network}</ReviewRow>
       <ReviewRow label="Network fee">Up to {feeText}</ReviewRow>

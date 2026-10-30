@@ -63,7 +63,7 @@ export function securityAlertEmail(p: { event: SecurityEvent; name?: string; con
     `When: ${p.at.toUTCString()}`,
     `From: ${p.context.device || "an unknown device"}`,
     "",
-    "Beryva runs on test networks only. Beryl can never recover a lost recovery phrase, and will never ask for it, by email or anywhere else.",
+    "BitKorra runs on test networks only. BitKorra can never recover a lost recovery phrase, and will never ask for it, by email or anywhere else.",
   ];
   return {
     subject,

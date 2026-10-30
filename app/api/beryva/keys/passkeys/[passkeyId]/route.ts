@@ -9,7 +9,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ p
   const route = await keyRoute(req);
   if (!route.ok) return route.response;
   const parsed = passkeyParamsSchema.safeParse(await params);
-  if (!parsed.success) return jsonError(404, "That passkey isn't set up for your Beryva wallet.", "passkey_unknown");
+  if (!parsed.success) return jsonError(404, "That passkey isn't set up for your BitKorra wallet.", "passkey_unknown");
   const result = await removePasskey(route.actor, parsed.data.passkeyId);
   if (!result.ok) return lockFailure(result);
   return jsonOk({ ok: true });

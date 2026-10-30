@@ -7,6 +7,12 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { MAIN_NAV, isFocusedScreen, isImmersiveScreen } from "@/components/nav/nav-config";
 import { themeInitScript } from "@/lib/theme";
 
+// Phase S-1: Beryl's shell, whichever brand the test run is built as.
+vi.mock("@/lib/brand", async (importOriginal) => {
+  const m = await importOriginal<typeof import("@/lib/brand")>();
+  return { ...m, APP_BRAND: "beryl", BRAND: m.BRANDS.beryl };
+});
+
 let pathname = "/chat";
 vi.mock("next/navigation", () => ({ usePathname: () => pathname, useRouter: () => ({ push: vi.fn() }) }));
 

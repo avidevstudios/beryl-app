@@ -76,7 +76,7 @@ export function AdsScreen() {
                   {ad.bankName && ` · ${ad.bankName}`}
                 </p>
                 <p className="text-sm text-text">
-                  {ad.status === "active" ? "Live" : ad.status === "auto_paused" ? "Paused by Beryl" : "Paused"}
+                  {ad.status === "active" ? "Live" : ad.status === "auto_paused" ? "Paused by BitKorra" : "Paused"}
                   {ad.pausedReason && <span className="block text-text-muted">{ad.pausedReason}</span>}
                 </p>
                 <div className="flex flex-wrap gap-2">

@@ -186,7 +186,7 @@ export async function openOrder(actor: KeyActor, input: OpenInput): Promise<{ ok
   if (mine) return mine;
   const theirs = await limitFor(ad.userId, input.naira, "they");
   if (theirs) return theirs;
-  if (input.method === "bank" && ad.side === "buy") return fail("bad_input", "Bank transfer orders on buy ads aren't available yet. Pay with the Beryva naira balance.");
+  if (input.method === "bank" && ad.side === "buy") return fail("bad_input", "Bank transfer orders on buy ads aren't available yet. Pay with the BitKorra naira balance.");
   const price = await currentPrice(ad);
   if (!price) return fail("unavailable", "Couldn't get a price right now. Try again in a minute.");
   const decimals = walletAsset(ad.asset)!.decimals;
@@ -336,7 +336,7 @@ async function checkNairaPaid(o: IP2pOrder): Promise<IP2pOrder> {
   if (!op || op.status !== "completed" || op.kind !== "transfer" || !op.userId.equals(o.buyerId) || !op.counterpartyUserId?.equals(o.sellerId) || op.amount !== o.naira) return o;
   const updated = await P2pOrder.findOneAndUpdate({ _id: o._id, nairaPaidAt: null }, { $set: { nairaPaidAt: new Date() } }, { new: true });
   if (!updated) return o;
-  await systemMessage(updated, `${nairaText(updated.naira)} arrived in the seller's Beryva naira balance. Buyer: mark the order paid now.`);
+  await systemMessage(updated, `${nairaText(updated.naira)} arrived in the seller's BitKorra naira balance. Buyer: mark the order paid now.`);
   await auditP2p({ userId: updated.buyerId, action: "p2p_naira_paid", detail: `order ${updated.ref}: ${nairaText(updated.naira)} through the naira ledger` });
   return updated;
 }
@@ -491,7 +491,7 @@ export async function orderStep(actor: KeyActor, orderId: string, input: { actio
     ids.push(send._id);
   }
   await P2pOrder.updateOne({ _id: o._id }, { $addToSet: { sendIds: { $each: ids } } });
-  await auditP2p({ userId: me, action: "p2p_step", context: actor.context, asset: o.asset, sendId: ids[ids.length - 1], detail: `order ${o.ref}: ${input.action} from the Beryva wallet` });
+  await auditP2p({ userId: me, action: "p2p_step", context: actor.context, asset: o.asset, sendId: ids[ids.length - 1], detail: `order ${o.ref}: ${input.action} from the BitKorra wallet` });
   const fresh = (await P2pOrder.findById(o._id))!;
   return { ok: true, step: { order: await toOrderView(fresh, me), sendIds: ids.map((x) => x.toString()), external: null } };
 }
@@ -616,7 +616,7 @@ export async function applyEvent(orderId: Types.ObjectId, e: NormalEvent, hash: 
       { $setOnInsert: { userId: u.sellerId, network, hash, asset: u.asset, direction: "out", fromAddress: u.seller.address, toAddress: u.escrowKey, at: new Date(), source: u.seller.source === "beryva" ? "beryva" : "linked" }, $set: { amount: u.amount, status: "confirmed", kind: "p2p", p2p: { orderId: u._id, ref: u.ref, label: "Locked in P2P escrow" }, notifiedAt: new Date() } },
       { upsert: true }
     );
-    await systemMessage(u, `The seller locked ${formatUnitsDown(BigInt(u.amount), u.asset)} ${u.asset} in escrow. Buyer: pay ${nairaText(u.naira)} ${u.method === "bank" ? "by bank transfer to the account shown" : "from your Beryva naira balance"}, then tap "I've paid" within ${u.windowMinutes} minutes.`);
+    await systemMessage(u, `The seller locked ${formatUnitsDown(BigInt(u.amount), u.asset)} ${u.asset} in escrow. Buyer: pay ${nairaText(u.naira)} ${u.method === "bank" ? "by bank transfer to the account shown" : "from your BitKorra naira balance"}, then tap "I've paid" within ${u.windowMinutes} minutes.`);
     await notify(u, u.buyerId, u.sellerId, "p2p_escrow_funded");
     await auditP2p({ userId: u.sellerId, action: "p2p_step_confirmed", context, asset: u.asset, amount: u.amount, hash, detail: `order ${u.ref}: escrow funded` });
     return true;
@@ -624,7 +624,7 @@ export async function applyEvent(orderId: Types.ObjectId, e: NormalEvent, hash: 
   if (e.kind === "paid") {
     const u = await P2pOrder.findOneAndUpdate({ _id: o._id, status: "escrowed" }, { $set: { status: "paid", paidAt: new Date() }, $push: { txs: tx } }, { new: true });
     if (!u) return false;
-    await systemMessage(u, `The buyer says they paid. Seller: check your ${u.method === "bank" ? "bank account" : "Beryva naira balance"} yourself, then release. Never release before the money is in your account.`);
+    await systemMessage(u, `The buyer says they paid. Seller: check your ${u.method === "bank" ? "bank account" : "BitKorra naira balance"} yourself, then release. Never release before the money is in your account.`);
     await notify(u, u.sellerId, u.buyerId, "p2p_marked_paid");
     await auditP2p({ userId: u.buyerId, action: "p2p_step_confirmed", context, hash, detail: `order ${u.ref}: marked paid` });
     return true;
@@ -634,7 +634,7 @@ export async function applyEvent(orderId: Types.ObjectId, e: NormalEvent, hash: 
     if (!u) return false;
     const by = sameAddr(u.chain, e.by, u.buyer.address) ? u.buyerId : u.sellerId;
     await openCase(u, by);
-    await systemMessage(u, "A dispute is open. Beryl will review the order, this chat and the proof, and decide. Keep everything here.");
+    await systemMessage(u, "A dispute is open. BitKorra will review the order, this chat and the proof, and decide. Keep everything here.");
     await notify(u, by.equals(u.buyerId) ? u.sellerId : u.buyerId, by, "p2p_dispute_opened");
     await auditP2p({ userId: by, action: "p2p_dispute", context, hash, detail: `order ${u.ref}: dispute opened` });
     return true;
@@ -653,8 +653,8 @@ export async function applyEvent(orderId: Types.ObjectId, e: NormalEvent, hash: 
     released: `The seller released ${formatUnitsDown(e.toBuyer, u.asset)} ${u.asset} to the buyer. Order complete.`,
     refunded: "The payment window ended without payment, and the seller took the crypto back.",
     cancelled: "The buyer cancelled, and the crypto went back to the seller.",
-    resolved_buyer: `Beryl resolved the dispute for the buyer: ${formatUnitsDown(e.toBuyer, u.asset)} ${u.asset} released to them.`,
-    resolved_seller: "Beryl resolved the dispute for the seller: the crypto went back to them.",
+    resolved_buyer: `BitKorra resolved the dispute for the buyer: ${formatUnitsDown(e.toBuyer, u.asset)} ${u.asset} released to them.`,
+    resolved_seller: "BitKorra resolved the dispute for the seller: the crypto went back to them.",
   };
   await systemMessage(u, TEXT[e.outcome]!);
   const EVENT: Record<string, P2pNotificationEvent> = { released: "p2p_released", refunded: "p2p_refunded", cancelled: "p2p_cancelled", resolved_buyer: "p2p_resolved_buyer", resolved_seller: "p2p_resolved_seller" };

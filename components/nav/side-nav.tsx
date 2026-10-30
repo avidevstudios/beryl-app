@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 import { Search } from "lucide-react";
 import { LogoTile } from "@/components/brand/logo";
 import { AccountMenu } from "@/components/nav/account-menu";
-import { MAIN_NAV, isActive } from "@/components/nav/nav-config";
+import { MAIN_NAV, SHOW_SEARCH, activeNavKey, isActive } from "@/components/nav/nav-config";
+import { BRAND } from "@/lib/brand";
 import { badgeLabel, useNavBadges } from "@/components/nav/nav-badges";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { DotBadge } from "@/components/ui/badge";
@@ -20,6 +21,7 @@ import { cn } from "@/lib/utils";
 export function SideNav() {
   const pathname = usePathname() ?? "";
   const badges = useNavBadges();
+  const activeKey = activeNavKey(pathname);
   const searchActive = isActive(pathname, ["/search"]);
 
   return (
@@ -27,14 +29,14 @@ export function SideNav() {
       aria-label="Main"
       className="fixed inset-y-0 left-0 z-nav hidden w-rail flex-col overflow-y-auto border-r-hairline border-border bg-bg py-4 sm:flex lg:w-sidebar lg:px-3"
     >
-      <Link href="/chat" className="mx-auto mb-6 flex items-center gap-3 rounded-lg lg:mx-0 lg:px-2" aria-label="Beryl, go to chats">
+      <Link href={BRAND.homePath} className="mx-auto mb-6 flex items-center gap-3 rounded-lg lg:mx-0 lg:px-2" aria-label={BRAND.homeLabel}>
         <LogoTile size={40} />
-        <span className="hidden font-display text-[22px] font-medium text-text lg:inline">Beryl</span>
+        <span className="hidden font-display text-[22px] font-medium text-text lg:inline">{BRAND.name}</span>
       </Link>
 
       <ul className="flex flex-col items-center gap-1 lg:items-stretch">
         {MAIN_NAV.map((item) => {
-          const active = isActive(pathname, item.match);
+          const active = activeKey === item.key;
           const count = item.badge ? badges[item.badge] : 0;
           const extra = item.badge ? badgeLabel(item.badge, count) : null;
           const Icon = item.icon;
@@ -64,7 +66,8 @@ export function SideNav() {
 
       {/* Laptop: Search and Notifications as rows under a divider. */}
       <div className="mt-4 hidden flex-col gap-1 border-t-hairline border-border pt-4 lg:flex">
-        <Link
+        {SHOW_SEARCH && (
+          <Link
           href="/search"
           aria-current={searchActive ? "page" : undefined}
           className={cn(
@@ -74,13 +77,15 @@ export function SideNav() {
         >
           <Search className={cn("h-[22px] w-[22px]", !searchActive && "text-text-muted")} aria-hidden="true" />
           Search
-        </Link>
+          </Link>
+        )}
         <NotificationBell variant="row" active={isActive(pathname, ["/notifications"])} />
       </div>
 
       <div className="mt-auto flex flex-col items-center gap-2 pt-4 lg:items-stretch lg:border-t-hairline lg:border-border lg:pt-3">
-        {/* Tablet rail: Search, the bell and the avatar at the bottom. */}
-        <Link
+        {/* Tablet rail: Search (Beryl), the bell and the avatar at the bottom. */}
+        {SHOW_SEARCH && (
+          <Link
           href="/search"
           aria-label="Search"
           aria-current={searchActive ? "page" : undefined}
@@ -90,7 +95,8 @@ export function SideNav() {
           )}
         >
           <Search className="h-[22px] w-[22px]" aria-hidden="true" />
-        </Link>
+          </Link>
+        )}
         <div className="lg:hidden">
           <NotificationBell variant="rail" />
         </div>

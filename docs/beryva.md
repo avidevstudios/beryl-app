@@ -499,3 +499,52 @@ The same gap-free indexers as W-2: Solana pages back to its cursor and reads the
 
 - **CSP: no change.** The pages talk only to Beryl's API; Phantom and MetaMask are reached through their injected providers, as in W-2.
 - **No new npm dependencies.** Rust crates as W-2 (`anchor-spl`, `litesvm-token`). Solidity uses OpenZeppelin Contracts v5.7.0 (`Ownable2Step`, `ReentrancyGuard`, `SafeERC20`).
+
+## Phase S-1: BitKorra, the money app on its own
+
+Owner decisions (2026-10-30): the money area is now **BitKorra**, launched publicly on test networks. One codebase, two Vercel deployments (`NEXT_PUBLIC_APP_BRAND`, `lib/brand.ts`); Beryl's Wallet hands off to BitKorra; one names registry with `.korra` on BitKorra and `.beryl` on Beryl; Resend kept as it is (no domain yet); Sentry; the admin console on BitKorra only. Deploying: `docs/DEPLOY.md`.
+
+### What each app serves (`lib/brand-routes.ts`, enforced in `middleware.ts`)
+
+- **BitKorra:** the landing page (`/`), sign-in, every `/wallet` page and the key pages, Settings (profile, sign-in, devices, notifications, appearance), notifications and `/admin`; the money, admin, auth and account APIs. A Beryl page opened here goes to Beryl (307); any other API answers 404.
+- **Beryl:** everything social. `/wallet` is the "Powered by BitKorra" screen (no balances: they need the BitKorra lock). Every other `/wallet` page, the key pages and `/admin` go to BitKorra. Of the money APIs it keeps only a chat payment's status and a paid post's media for buyers; nothing that can move money, no key or lock route.
+- Both: static files, icons, `/api/health`, `/api/health/ready`, `/api/cron/daily` and Sentry's `/monitoring` tunnel.
+- Defence in depth: the key pages' and the admin console's layouts answer 404 on Beryl even if middleware were bypassed.
+
+### Hand-offs from Beryl
+
+- **Tip, Unlock for X, Make this a paid post** open a short sheet, then BitKorra's `/wallet/creator/act?do=tip|unlock|paid&type&id&back` in a new tab. BitKorra opens the same sheets as before; `back` is only kept when it's a Beryl address (`safeBerylBack`). The tip sheet's options now carry the post's paid view (`paid`), which the unlock page needs.
+- **"+", Crypto** in chats and groups opens BitKorra's send screen (`/wallet/send?chat=` or `?group=`) in a new tab. The payment bubble appears in Beryl on its own (one database); its receipt opens in BitKorra.
+
+### Branding
+
+- BitKorra's mark: the orange tile with its own drawn K, a small square ("a bit") where the arms meet (`components/brand/logo.tsx`, `public/brand/bitkorra/`). Beryl's icons moved to `public/brand/beryl/`; `app/layout.tsx` and `app/manifest.ts` pick the brand's files, and `next.config.js` points `/favicon.ico` there. The share image was rendered once with Next's own image renderer in the spec's fonts.
+- User-visible "Beryva" is "BitKorra" everywhere, and "Beryl" in the money area's text (it meant the app) too. Deployed contract and program names (Beryl Names, Beryl Tips, BerylEscrow…) stay.
+- A "Test networks only. No real money" banner on every BitKorra page. Sign-in and the code email carry the app's own name; Sign-In with Ethereum and Solana messages say which app they're for.
+
+### Names: one registry, two endings
+
+The program stores the bare name. `NAME_SUFFIX` is the brand's ending; both `.korra` and `.beryl` are accepted wherever a name is typed. No program change. The program authority holds `bitkorra` and `korra` on devnet (`npm run names:devnet -- claim bitkorra korra`, 2026-10-30; transactions in `docs/contracts.md`).
+
+### Launch pieces
+
+- **Security headers per brand** (`lib/security/headers.ts`): BitKorra allows passkeys and WalletConnect and turns camera and microphone off; Beryl allows camera and microphone for calls and turns passkeys and WalletConnect off. `X-Frame-Options: DENY` on both, next to `frame-ancestors 'none'`.
+- **Email:** sending failures now answer 503 "Sign in with a wallet instead" instead of an unhandled error. Resend can only reach the owner's own address until a domain is verified (`docs/DEPLOY.md` section 6).
+- **Error tracking:** `@sentry/nextjs` 10.76.2 (owner approved). Scrubbing in `lib/sentry-scrub.ts`: nothing from key pages, no cookies, headers, bodies, query strings, users or console lines. Browser events go through `/monitoring` (no CSP change).
+- **Health:** `/api/health` (liveness) and `/api/health/ready` (database and required settings, `server/services/platform/health.service.ts`).
+- **Cron:** `vercel.json` runs `/api/cron/daily` once a day with `CRON_SECRET`: on BitKorra the naira reconciliation (new trigger `cron`) and both on-chain indexers; nothing on Beryl yet.
+- **Robots:** BitKorra lists `/` and `/login` (sitemap); Beryl keeps only `/login`.
+- **Each app signs its own sessions** (`AUTH_SECRET` per deployment): a Beryl session token can't be used on BitKorra.
+
+### Public contracts repo
+
+The repository is https://github.com/avidevstudios/bitkorra-contracts (MIT, owner decision 2026-10-30). `scripts/export-contracts.sh` copies the tracked files of `contracts/` and `solana/` with `docs/public-contracts/README.md`, `LICENSE`, a `.gitignore` and this repo's `docs/contracts.md` (as `docs/deployments.md`) into a separate folder, then scans for anything key-shaped. `solana/scripts/verify.sh` makes and submits the verifiable builds once the repo is public.
+
+### Env vars added in S-1
+
+`NEXT_PUBLIC_APP_BRAND`, `NEXT_PUBLIC_BITKORRA_URL`, `NEXT_PUBLIC_BERYL_URL`, `NEXT_PUBLIC_CONTRACTS_REPO_URL`, `CRON_SECRET`, `NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, and optionally `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT`. Every setting per app: `docs/DEPLOY.md` section 4.
+
+### Dependencies
+
+`@sentry/nextjs` 10.76.2, exact (owner approved 2026-10-30). Its `@sentry/cli` install script was not run (`npm approve-scripts` wasn't used); it's only needed to upload source maps, which happens on Vercel.
+

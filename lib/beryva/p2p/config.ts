@@ -22,7 +22,7 @@ export const P2P_MAX_FEE_BPS = 200;
 export const PAYMENT_WINDOWS = [15, 30, 60] as const;
 export type PaymentWindow = (typeof PAYMENT_WINDOWS)[number];
 export type PaymentMethod = "bank" | "naira_balance";
-export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = { bank: "Bank transfer", naira_balance: "Beryva naira balance" };
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = { bank: "Bank transfer", naira_balance: "BitKorra naira balance" };
 
 /** How long a seller has to fund the escrow after an order opens, before it expires. */
 export const FUND_WITHIN_MINUTES = 15;

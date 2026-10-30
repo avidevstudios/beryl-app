@@ -32,7 +32,7 @@ describe("addresses (ported)", () => {
 });
 
 describe("addresses (added in Beryl)", () => {
-  it("checks EIP-55 checksums on mixed case, which Beryva's regex didn't", () => {
+  it("checks EIP-55 checksums on mixed case, which BitKorra's regex didn't", () => {
     const bad = ACCOUNT.address.replace(/[a-f]/, (c) => c.toUpperCase()).replace(/[A-F](?=[^A-F]*$)/, (c) => c.toLowerCase());
     expect(/^0x[a-fA-F0-9]{40}$/.test(bad)).toBe(true); // Beryva's old check would accept it
     expect(isValidEvmAddress(bad)).toBe(false);

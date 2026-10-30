@@ -112,7 +112,7 @@ describe("P2P market", () => {
     expect(within(card).getByText(/Ada Seller/)).toBeInTheDocument();
     expect(within(card).getByText(/12 orders, 92% completed, releases in about 4 min/)).toBeInTheDocument();
     expect(within(card).getByText("₦1,600 per USDC")).toBeInTheDocument();
-    expect(within(card).getByText(/₦5,000 to ₦50,000 · Solana devnet · Bank transfer, Beryva naira balance · pay within 15 min/)).toBeInTheDocument();
+    expect(within(card).getByText(/₦5,000 to ₦50,000 · Solana devnet · Bank transfer, BitKorra naira balance · pay within 15 min/)).toBeInTheDocument();
     expect(screen.getByText(/locked in escrow on chain before you pay/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/—/);
   });
@@ -138,7 +138,7 @@ describe("P2P market", () => {
     const dialog = await screen.findByRole("dialog");
     await userEvent.type(within(dialog).getByLabelText(/Amount in naira/), "16000");
     expect(within(dialog).getByText("About 10 USDC")).toBeInTheDocument();
-    await waitFor(() => expect(within(dialog).getByRole("radio", { name: "Your Beryva wallet" })).toBeInTheDocument());
+    await waitFor(() => expect(within(dialog).getByRole("radio", { name: "Your BitKorra wallet" })).toBeInTheDocument());
     await userEvent.click(within(dialog).getByRole("button", { name: "Open the order" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith(`/wallet/p2p/order/${"e".repeat(24)}`));
     expect(bodyOf("POST", "/api/beryva/p2p/orders")).toMatchObject({ adId: "a".repeat(24), naira: 1_600_000, method: "bank", wallet: { source: "beryva" }, idempotencyKey: expect.any(String) });
@@ -177,7 +177,7 @@ describe("P2P order", () => {
     expect(await screen.findByRole("link", { name: /receipt.png/ })).toHaveAttribute("href", `${base}/proof/p1`);
   });
 
-  it("release asks first, then hands the Beryva step to the lock screen", async () => {
+  it("release asks first, then hands the BitKorra step to the lock screen", async () => {
     stubFetch({
       [`GET ${base}`]: { order: order() },
       [`GET ${base}/chat`]: { chat: { messages: [] } },
@@ -201,7 +201,7 @@ describe("P2P order", () => {
       [`GET ${base}/proof`]: { items: [] },
     });
     withClient(<OrderScreen orderId={"c".repeat(24)} />);
-    expect(await screen.findByText("Case D-42. Beryl will message you here.")).toBeInTheDocument();
+    expect(await screen.findByText("Case D-42. BitKorra will message you here.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Release the crypto" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Open a dispute" })).not.toBeInTheDocument();
   });

@@ -15,7 +15,7 @@ export interface EmailProvider {
  * to implement EmailProvider and be swapped in at the bottom of this
  * file — nothing else in the codebase talks to Resend directly.
  */
-class ResendEmailProvider implements EmailProvider {
+export class ResendEmailProvider implements EmailProvider {
   async send(message: EmailMessage): Promise<void> {
     const apiKey = process.env.RESEND_API_KEY;
     const from = process.env.EMAIL_FROM;

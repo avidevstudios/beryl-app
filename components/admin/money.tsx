@@ -94,7 +94,7 @@ function NairaOps({ stuckFirst }: { stuckFirst: boolean }) {
   return (
     <>
       <div className="flex flex-wrap gap-3">
-        <Select label="Kind" value={kind} onChange={(v) => (setKind(v), setCursor(null))} options={[["", "All"], ["deposit", "Deposits"], ["transfer", "Beryva transfers"], ["payout", "Bank payouts"], ["buy", "Buys"], ["sell", "Sells"]]} />
+        <Select label="Kind" value={kind} onChange={(v) => (setKind(v), setCursor(null))} options={[["", "All"], ["deposit", "Deposits"], ["transfer", "BitKorra transfers"], ["payout", "Bank payouts"], ["buy", "Buys"], ["sell", "Sells"]]} />
         <Select label="Status" value={status} onChange={(v) => (setStatus(v), setCursor(null))} options={[["", "All"], ["stuck", "Stuck"], ["processing", "Processing"], ["completed", "Done"], ["failed", "Failed"], ["cancelled", "Cancelled"]]} />
       </div>
       <QueryState isLoading={q.isLoading} error={q.error} empty={(q.data?.items.length ?? 0) === 0} emptyTitle="Nothing matches">

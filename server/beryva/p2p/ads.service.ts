@@ -98,10 +98,10 @@ const nairaToKobo = (text: string): number | null => {
 /** The person's wallet on a chain for P2P: the unlocked Beryva wallet, or one of their own outside wallets. */
 export async function ownWallet(actor: KeyActor, chain: P2pChain, wallet: { source: "beryva" | "external"; address?: string }): Promise<{ source: "beryva" | "external"; address: string } | P2pFailure> {
   if (wallet.source === "beryva") {
-    if (!(await hasOpenedBeryva(actor.userId))) return fail("not_opened", "Open your Beryva wallet first.");
+    if (!(await hasOpenedBeryva(actor.userId))) return fail("not_opened", "Open your BitKorra wallet first.");
     const w = await getWallet(actor.userId);
-    if (!w) return fail("no_wallet", "Create your Beryva wallet first.");
-    if (!(await checkGrant(actor.userId, actor.sessionId))) return fail("locked", "Beryva is locked. Unlock it to continue.");
+    if (!w) return fail("no_wallet", "Create your BitKorra wallet first.");
+    if (!(await checkGrant(actor.userId, actor.sessionId))) return fail("locked", "BitKorra is locked. Unlock it to continue.");
     return { source: "beryva", address: chain === "solana" ? w.addresses.sol : getAddress(w.addresses.evm) };
   }
   const a = (wallet.address ?? "").trim();
@@ -109,7 +109,7 @@ export async function ownWallet(actor: KeyActor, chain: P2pChain, wallet: { sour
   if (!valid) return fail("bad_input", "Pick one of your wallets.");
   const n = chain === "solana" ? a : getAddress(a);
   const mine = await addressesOf(oid(actor.userId), chain);
-  if (!mine.some((m) => m.address === n && m.source !== "beryva")) return fail("not_your_wallet", "Add this wallet to your account first, so Beryl knows it's yours.");
+  if (!mine.some((m) => m.address === n && m.source !== "beryva")) return fail("not_your_wallet", "Add this wallet to your account first, so BitKorra knows it's yours.");
   return { source: "external", address: n };
 }
 

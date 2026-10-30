@@ -7,6 +7,7 @@ import { ProfileSettingsForm } from "@/components/settings/profile-settings-form
 import { Spinner } from "@/components/ui/spinner";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useUpdateChannel, useUpdateProfile } from "@/hooks/use-settings";
+import { APP_BRAND } from "@/lib/brand";
 
 /** Phase 14 — Settings → Profile: personal name/bio/photo, and the channel's if you have one. */
 export default function ProfileSettingsPage() {
@@ -40,8 +41,9 @@ export default function ProfileSettingsPage() {
         />
       </section>
 
-      <h2 className="mb-2 mt-6 text-sm font-semibold text-text">Channel</h2>
-      {channelProfile ? (
+      {/* Phase S-1: channels are a Beryl feature. */}
+      {APP_BRAND === "beryl" && <h2 className="mb-2 mt-6 text-sm font-semibold text-text">Channel</h2>}
+      {APP_BRAND !== "beryl" ? null : channelProfile ? (
         <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4">
           <PhotoSetting kind="channel" userId={user.userId} name={channelProfile.displayName} avatarUrl={channelProfile.avatarUrl} />
           <ProfileSettingsForm

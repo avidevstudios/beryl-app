@@ -41,7 +41,7 @@ const CONFIRM: Partial<Record<Step, { title: string; text: string; destructive?:
   mark_paid: { title: "Have you paid?", text: "Only mark it paid after the naira has left your account. Marking it paid when you haven't is fraud and gets your account closed." },
   release: { title: "Release the crypto?", text: `${NEVER_RELEASE_EARLY} Releasing can't be undone.`, destructive: true },
   cancel: { title: "Cancel the order?", text: "The crypto goes back to the seller. Only cancel if you haven't paid.", destructive: true },
-  dispute: { title: "Open a dispute?", text: "Beryl reviews the chat, the proof and the network, then decides. Add your proof of payment in the order." },
+  dispute: { title: "Open a dispute?", text: "BitKorra reviews the chat, the proof and the network, then decides. Add your proof of payment in the order." },
 };
 
 export function OrderScreen({ orderId }: { orderId: string }) {
@@ -144,7 +144,7 @@ function Order({ o }: { o: OrderView }) {
         {(o.status === "escrowed" || o.status === "paid") && o.deadline && <Countdown until={o.deadline} label={o.status === "escrowed" ? "Pay within" : "Payment window"} />}
         {nextDraft && (
           <>
-            <p className="text-sm text-text">{nextDraft.action === "approve" ? "Step 1 of 2: allow exactly this much test USDC for the escrow." : "Confirm the next step with your Beryva lock."}</p>
+            <p className="text-sm text-text">{nextDraft.action === "approve" ? "Step 1 of 2: allow exactly this much test USDC for the escrow." : "Confirm the next step with your BitKorra lock."}</p>
             <a href={`/wallet/keys/send/${nextDraft.sendId}`} className="inline-flex h-11 items-center self-start rounded bg-accent px-4 text-sm font-medium text-on-accent hover:bg-accent-hover">
               Continue
             </a>
@@ -174,7 +174,7 @@ function Order({ o }: { o: OrderView }) {
             )}
           </div>
         )}
-        {o.disputeRef && <p className="text-sm text-text-muted">Case {o.disputeRef}. Beryl will message you here.</p>}
+        {o.disputeRef && <p className="text-sm text-text-muted">Case {o.disputeRef}. BitKorra will message you here.</p>}
         {o.actions.includes("rate") && !o.rated && (
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-text">How was trading with {o.counterparty.name}?</span>
@@ -274,7 +274,7 @@ function Proof({ orderId, canAdd }: { orderId: string; canAdd: boolean }) {
       <h2 id="proof-title" className="font-medium text-text">
         Proof of payment
       </h2>
-      <p className="text-sm text-text-muted">Only you, the other side and, in a dispute, Beryl&apos;s reviewers can see these files.</p>
+      <p className="text-sm text-text-muted">Only you, the other side and, in a dispute, BitKorra&apos;s reviewers can see these files.</p>
       {items.map((p) => (
         <a key={p.proofId} href={`/api/beryva/p2p/orders/${orderId}/proof/${p.proofId}`} className="text-sm text-accent-text hover:underline">
           {p.fileName} ({Math.ceil(p.size / 1024)} KB{p.mine ? ", yours" : ""})
@@ -336,7 +336,7 @@ function Chat({ orderId, live }: { orderId: string; live: boolean }) {
           </Button>
         </form>
       )}
-      <p className="text-xs text-text-muted">Keep the conversation here. Beryl never asks you to release early or to trade outside the order.</p>
+      <p className="text-xs text-text-muted">Keep the conversation here. BitKorra never asks you to release early or to trade outside the order.</p>
       {error && <Notice tone="warning">{error}</Notice>}
     </section>
   );

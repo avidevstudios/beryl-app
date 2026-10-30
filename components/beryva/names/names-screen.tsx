@@ -16,7 +16,7 @@ import { isLockedError, unlockPath, useAutoLock, useKeyStatus } from "@/hooks/be
 import { newIdempotencyKey } from "@/hooks/beryva/use-send";
 import { useDebounced, useSendStatus } from "@/hooks/beryva/use-swap";
 import { api, ApiError } from "@/lib/api-client";
-import { explorerAddressUrl, explorerTxUrl, NAMES_PROGRAM_ID, SOLANA_FAUCET_URL } from "@/lib/beryva/names/config";
+import { explorerAddressUrl, explorerTxUrl, NAME_SUFFIX, NAMES_PROGRAM_ID, SOLANA_FAUCET_URL } from "@/lib/beryva/names/config";
 import { fullName, nameForRegistration } from "@/lib/beryva/names/rules";
 import type { NameRecords } from "@/lib/beryva/names/program";
 import { connectSolanaWallet, discoverSolanaWallets, signAndSendOnDevnet, solanaWalletErrorMessage } from "@/lib/wallet-auth/solana-wallet";
@@ -59,7 +59,7 @@ type Action = "register" | "transfer_name" | "update_records" | "set_primary" | 
 
 const MINE = ["beryva", "names", "mine"] as const;
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
-const walletLabel = (w: WalletRow) => (w.source === "beryva" ? "Beryva wallet" : `Sign-in wallet ${short(w.address)}`);
+const walletLabel = (w: WalletRow) => (w.source === "beryva" ? "BitKorra wallet" : `Sign-in wallet ${short(w.address)}`);
 
 export function NamesScreen({ stepId }: { stepId: string | null }) {
   const status = useKeyStatus();
@@ -105,7 +105,7 @@ export function NamesScreen({ stepId }: { stepId: string | null }) {
       </div>
       <h1 className="font-display text-xl font-semibold text-text">Names</h1>
       <p className="text-sm text-text-muted">
-        A name.beryl is yours on the Solana network: people can send to it, and your profile shows it as verified when it&apos;s your primary name. Names are free;
+        A {fullName("name")} is yours on the Solana network: people can send to it, and your profile shows it as verified when it&apos;s your primary name. Names are free;
         each one locks a little test SOL as rent, which comes back when you release it.
       </p>
 
@@ -133,7 +133,7 @@ export function NamesScreen({ stepId }: { stepId: string | null }) {
         </Notice>
       ) : wallets.length === 0 ? (
         <Notice title="You need a Solana wallet first">
-          Create your Beryva wallet, or add a Solana wallet such as Phantom in{" "}
+          Create your BitKorra wallet, or add a Solana wallet such as Phantom in{" "}
           <a href="/settings/sign-in" className="font-medium text-accent-text hover:underline">
             Settings, Sign-in
           </a>
@@ -275,7 +275,7 @@ function SearchAndClaim({ wallets, onExternalDone }: { wallets: WalletRow[]; onE
           {(p) => (
           <span className="flex items-center gap-2">
             <Input {...p} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} placeholder="yourname" maxLength={40} />
-            <span className="text-sm text-text-muted">.beryl</span>
+            <span className="text-sm text-text-muted">{NAME_SUFFIX}</span>
           </span>
           )}
         </Field>
@@ -283,7 +283,7 @@ function SearchAndClaim({ wallets, onExternalDone }: { wallets: WalletRow[]; onE
           {debounced.length === 0 ? null : local.problem && local.problem !== "reserved" ? (
             <span className="text-text">{lookupProblem(local.problem)}</span>
           ) : local.problem === "reserved" ? (
-            <span className="text-text">That name is reserved for Beryl.</span>
+            <span className="text-text">That name is reserved.</span>
           ) : lookup.isLoading ? (
             <span className="text-text-muted">Checking…</span>
           ) : lookup.error ? (

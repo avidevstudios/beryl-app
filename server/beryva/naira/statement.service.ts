@@ -91,7 +91,7 @@ function describe(kind: string, line: { debit: string; credit: string }, me: str
     case "transfer": {
       const other = line.credit === me ? op?.userId.toString() : op?.counterpartyUserId?.toString();
       const who = other ? names.get(other) : undefined;
-      return line.credit === me ? `From ${who ? `@${who}` : "a Beryva user"} (Beryva)` : `To ${who ? `@${who}` : "a Beryva user"} (Beryva)`;
+      return line.credit === me ? `From ${who ? `@${who}` : "a BitKorra user"} (BitKorra)` : `To ${who ? `@${who}` : "a BitKorra user"} (BitKorra)`;
     }
     case "payout":
       return toFees ? "Bank transfer fee" : `Bank transfer to ${bank}`;
@@ -173,7 +173,7 @@ const nairaCell = (kobo: number) => (kobo === 0 ? "" : (kobo / 100).toFixed(2));
 
 export function statementCsv(st: Statement): string {
   const out: string[][] = [
-    ["Beryva statement", st.mode],
+    ["BitKorra statement", st.mode],
     ["Account holder", st.holder],
     ["Naira account", st.account ? `${st.account.bankName} ${st.account.accountNumber}` : "None"],
     ["Period (WAT)", `${watTime(st.start)} to ${watTime(st.end)}`],
@@ -197,9 +197,9 @@ export function pdfText(s: string): string {
 
 export async function statementPdf(st: Statement): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  doc.setTitle("Beryva statement");
-  doc.setProducer("Beryva");
-  doc.setCreator("Beryva");
+  doc.setTitle("BitKorra statement");
+  doc.setProducer("BitKorra");
+  doc.setCreator("BitKorra");
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const ink = rgb(0.12, 0.12, 0.12);
@@ -227,7 +227,7 @@ export async function statementPdf(st: Statement): Promise<Uint8Array> {
     if (y - h < M + 20) newPage();
   };
 
-  text("Beryva statement", M, 18, bold);
+  text("BitKorra statement", M, 18, bold);
   y -= 20;
   text(st.mode, M, 10, bold, warn);
   y -= 22;

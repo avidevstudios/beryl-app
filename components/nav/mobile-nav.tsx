@@ -5,14 +5,15 @@ import { usePathname } from "next/navigation";
 import { Search } from "lucide-react";
 import { LogoTile } from "@/components/brand/logo";
 import { AccountMenu } from "@/components/nav/account-menu";
-import { MAIN_NAV, isActive } from "@/components/nav/nav-config";
+import { MAIN_NAV, SHOW_SEARCH, activeNavKey } from "@/components/nav/nav-config";
+import { BRAND } from "@/lib/brand";
 import { badgeLabel, useNavBadges } from "@/components/nav/nav-badges";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { DotBadge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 /**
- * Phase D-1: phone top bar on main screens: the Beryl mark, then Search,
+ * Phase D-1: phone top bar on main screens: the brand mark, then Search (Beryl only),
  * the bell and the avatar menu. Each screen keeps its own title below it
  * until D-2 moves titles into this bar.
  */
@@ -21,18 +22,20 @@ export function MobileTopBar() {
     // z-popover, not z-nav: the account sheet and notification panel open from
     // here and must cover the floating tab bar.
     <header className="sticky top-0 z-popover flex h-14 items-center justify-between bg-bg pl-gutter pr-2 sm:hidden">
-      <Link href="/chat" aria-label="Beryl, go to chats" className="flex items-center gap-2 rounded-lg">
+      <Link href={BRAND.homePath} aria-label={BRAND.homeLabel} className="flex items-center gap-2 rounded-lg">
         <LogoTile size={32} />
-        <span className="font-display text-xl font-medium text-text">Beryl</span>
+        <span className="font-display text-xl font-medium text-text">{BRAND.name}</span>
       </Link>
       <div className="flex items-center">
-        <Link
+        {SHOW_SEARCH && (
+          <Link
           href="/search"
           aria-label="Search"
           className="flex h-11 w-11 items-center justify-center rounded-full text-text transition-colors duration-fast hover:bg-surface-raised"
         >
           <Search className="h-[22px] w-[22px]" aria-hidden="true" />
-        </Link>
+          </Link>
+        )}
         <NotificationBell variant="icon" />
         <AccountMenu variant="icon" />
       </div>
@@ -48,6 +51,7 @@ export function MobileTopBar() {
 export function BottomTabBar() {
   const pathname = usePathname() ?? "";
   const badges = useNavBadges();
+  const activeKey = activeNavKey(pathname);
 
   return (
     <nav
@@ -56,7 +60,7 @@ export function BottomTabBar() {
     >
       <ul className="grid h-full" style={{ gridTemplateColumns: `repeat(${MAIN_NAV.length}, minmax(0, 1fr))` }}>
         {MAIN_NAV.map((item) => {
-          const active = isActive(pathname, item.match);
+          const active = activeKey === item.key;
           const count = item.badge ? badges[item.badge] : 0;
           const extra = item.badge ? badgeLabel(item.badge, count) : null;
           const Icon = item.icon;

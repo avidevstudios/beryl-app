@@ -74,7 +74,7 @@ describe("passkey site and PIN rules", () => {
       delete process.env.BERYVA_RP_ID;
       delete process.env.BERYVA_ORIGIN;
       delete process.env.NEXT_PUBLIC_APP_URL;
-      expect(passkeySite()).toEqual({ rpId: "localhost", origin: "http://localhost:3000", rpName: "Beryl" });
+      expect(passkeySite()).toEqual({ rpId: "localhost", origin: "http://localhost:3000", rpName: "BitKorra" });
       process.env.NEXT_PUBLIC_APP_URL = "https://abc-def.trycloudflare.com";
       expect(passkeySite()).toMatchObject({ rpId: "abc-def.trycloudflare.com", origin: "https://abc-def.trycloudflare.com" });
       process.env.BERYVA_ORIGIN = "https://wallet.beryl.app";

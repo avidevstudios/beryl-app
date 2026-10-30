@@ -43,7 +43,7 @@ interface Outcome {
   swapOut?: bigint | null;
 }
 
-const SYSTEM_CONTEXT = { device: "Beryl server (status check)" };
+const SYSTEM_CONTEXT = { device: "BitKorra server (status check)" };
 
 function ageMinutes(send: IBeryvaSend): number {
   return (Date.now() - (send.broadcastAt ?? send.createdAt).getTime()) / 60_000;

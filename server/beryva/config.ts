@@ -56,9 +56,10 @@ export function siweSite(): { domain: string; origin: string; scheme: "http" | "
  *   is http://localhost:3000 in development and the tunnel's https URL under
  *   `npm run dev:phone`.
  * - BERYVA_RP_ID: the passkey relying party ID. Defaults to that origin's
- *   host name (localhost in development). In production it must be the
- *   shared parent domain (for example beryl.app, not wallet.beryl.app), so
- *   passkeys keep working when Beryva moves to its own subdomain.
+ *   host name (localhost in development). Phase S-1: the money area is its
+ *   own app now, so this is BitKorra's own host (bitkorra.vercel.app today).
+ *   Changing it later breaks every passkey made on the old one
+ *   (docs/DEPLOY.md, "Moving to a custom domain").
  *
  * Passkeys only work on the exact relying party they were made for, and
  * only over https (or http://localhost).
@@ -66,7 +67,7 @@ export function siweSite(): { domain: string; origin: string; scheme: "http" | "
 export function passkeySite(): { rpId: string; origin: string; rpName: string } {
   const origin = new URL(process.env.BERYVA_ORIGIN?.trim() || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").origin;
   const rpId = process.env.BERYVA_RP_ID?.trim() || new URL(origin).hostname;
-  return { rpId, origin, rpName: "Beryl" };
+  return { rpId, origin, rpName: "BitKorra" };
 }
 
 /**

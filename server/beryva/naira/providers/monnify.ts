@@ -179,7 +179,7 @@ export function monnifyProvider(settings: MonnifySettings, fetcher: typeof fetch
     if (token && token.expiresAt > Date.now() + 60_000) return token.value;
     const { status, envelope } = await call<{ accessToken?: string; expiresIn?: number }>("POST", "/api/v1/auth/login", undefined, "basic");
     const value = envelope.responseBody?.accessToken;
-    if (status !== 200 || !value) throw new ProviderRejectedError(LABEL, "Monnify refused Beryva's sandbox keys. Check MONNIFY_API_KEY and MONNIFY_SECRET_KEY.", "auth");
+    if (status !== 200 || !value) throw new ProviderRejectedError(LABEL, "Monnify refused BitKorra's sandbox keys. Check MONNIFY_API_KEY and MONNIFY_SECRET_KEY.", "auth");
     token = { value, expiresAt: Date.now() + Math.max(60, envelope.responseBody?.expiresIn ?? 3000) * 1000 };
     return value;
   }

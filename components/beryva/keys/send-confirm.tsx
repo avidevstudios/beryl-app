@@ -176,7 +176,7 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
         decoded = null;
       }
       if (!decoded) {
-        setStage({ kind: "blocked", message: "This transaction isn't one Beryva can show you clearly, so it won't be signed. Start again.", sendKind: view.send.kind });
+        setStage({ kind: "blocked", message: "This transaction isn't one BitKorra can show you clearly, so it won't be signed. Start again.", sendKind: view.send.kind });
         return null;
       }
       if (decoded.kind !== "name" && decoded.kind !== "creator" && decoded.kind !== "p2p" && !matches(view, decoded)) {
@@ -334,7 +334,7 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
         await keys.wipe().catch(() => undefined);
         setError(
           "reason" in result && result.reason === "no_gate"
-            ? "This passkey can't confirm sends on this device yet. Use your PIN, then turn on passkey sends in Beryva security."
+            ? "This passkey can't confirm sends on this device yet. Use your PIN, then turn on passkey sends in BitKorra security."
             : "This device didn't give the passkey's secret, so it can't confirm sends here. Use your PIN instead."
         );
         return;
@@ -364,7 +364,7 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
   const sending = stage.kind === "sending";
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-text">This is what your Beryva wallet will sign.</p>
+      <p className="text-sm text-text">This is what your BitKorra wallet will sign.</p>
       {kind === "p2p" && prepared.decoded.p2p ? (
         <P2pRows p2p={prepared.decoded.p2p} send={s} feeText={feeText} />
       ) : kind === "creator" && prepared.decoded.creator ? (
@@ -380,11 +380,11 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
           </ReviewRow>
           <ReviewRow label="To be used by">
             <span className="flex flex-col gap-1">
-              <span>Beryva Swap</span>
+              <span>BitKorra Swap</span>
               <code className="break-all font-mono text-sm">{prepared.decoded.to}</code>
             </span>
           </ReviewRow>
-          <ReviewRow label="What it does">Lets Beryva Swap take exactly this much test USDC for your swap. Nothing moves now.</ReviewRow>
+          <ReviewRow label="What it does">Lets BitKorra Swap take exactly this much test USDC for your swap. Nothing moves now.</ReviewRow>
           <ReviewRow label="Network">{s.network}</ReviewRow>
           <ReviewRow label="Network fee">Up to {feeText}</ReviewRow>
         </ReviewList>
@@ -392,7 +392,7 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
       <ReviewList>
         <ReviewRow label="To">
           <span className="flex flex-col gap-2">
-            {s.naira?.role === "sell" && <span className="font-medium">Beryva&apos;s test treasury, for your naira sale</span>}
+            {s.naira?.role === "sell" && <span className="font-medium">BitKorra&apos;s test treasury, for your naira sale</span>}
             {s.recipientName && <span className="font-medium">{s.recipientName}</span>}
             {s.recipient && (
               <span className="flex items-center gap-2">
@@ -444,7 +444,7 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
                 Try again after {new Date(lockedUntil).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.
               </Notice>
             )}
-            <PinField label="Beryva PIN" value={pin} onChange={setPin} error={error} autoFocus disabled={Boolean(lockedUntil) || pending !== null} />
+            <PinField label="BitKorra PIN" value={pin} onChange={setPin} error={error} autoFocus disabled={Boolean(lockedUntil) || pending !== null} />
             <div className="flex flex-wrap gap-2">
               {!lockedUntil && (
                 <Button type="submit" size="lg" loading={pending === "pin"} loadingText="Checking…" disabled={pending === "passkey"}>
@@ -520,11 +520,11 @@ function SwapRows({ decoded, send, feeText }: { decoded: Decoded; send: SendView
       </ReviewRow>
       <ReviewRow label="Paid out to">
         <span className="flex flex-col gap-1">
-          <span>Your Beryva wallet</span>
+          <span>Your BitKorra wallet</span>
           <code className="break-all font-mono text-sm">{decoded.recipient}</code>
         </span>
       </ReviewRow>
-      <ReviewRow label="Beryva Swap">
+      <ReviewRow label="BitKorra Swap">
         <code className="break-all font-mono text-sm">{decoded.to}</code>
       </ReviewRow>
       <ReviewRow label="Network">{send.network}</ReviewRow>
@@ -579,7 +579,7 @@ function NameRows({ intent, network, feeText }: { intent: NameIntent; network: s
       {intent.action === "release" && intent.withPrimary && <ReviewRow label="Also">Stops being your primary name</ReviewRow>}
       <ReviewRow label="From">
         <span className="flex flex-col gap-1">
-          <span>Your Beryva wallet</span>
+          <span>Your BitKorra wallet</span>
           <code className="break-all font-mono text-sm">{intent.owner}</code>
         </span>
       </ReviewRow>

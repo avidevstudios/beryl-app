@@ -247,11 +247,11 @@ describe("the send form", () => {
     };
     form({ chat: { groupId: "g".repeat(24) }, defaults: { asset: "SOL", toUserId: null, fromWalletId: null } });
     const kemi = await screen.findByText("Kemi");
-    expect(screen.getByText("No Beryva wallet yet")).toBeInTheDocument();
+    expect(screen.getByText("No BitKorra wallet yet")).toBeInTheDocument();
     await user.click(kemi);
     await user.type(screen.getByLabelText("Amount (SOL)"), "1");
     await user.click(screen.getByRole("button", { name: "Review" }));
-    expect(await screen.findByText("Kemi hasn't set up a Beryva wallet yet")).toBeInTheDocument();
+    expect(await screen.findByText("Kemi hasn't set up a BitKorra wallet yet")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Invite them/ }));
     await waitFor(() => expect(calls.some((c) => c.key === "POST /api/beryva/payments/invite")).toBe(true));
   });
@@ -300,13 +300,13 @@ describe("the confirm key page", () => {
     sendFlowsMock.confirmSendWithPin.mockResolvedValue({ ok: true });
     sendFlowsMock.signAndSubmit.mockResolvedValue({ send: sendView({ status: "pending", transferId: "t".repeat(24) }) });
     withClient(<SendConfirm userId="u1" sendId={"a".repeat(24)} />);
-    expect(await screen.findByText("This is what your Beryva wallet will sign.")).toBeInTheDocument();
+    expect(await screen.findByText("This is what your BitKorra wallet will sign.")).toBeInTheDocument();
     expect(screen.getByText("0x58A57ed9d8d624cBD12e2C467D34787555bB1b25")).toBeInTheDocument();
     expect(screen.getByText(/Up to 0.00042 ETH/)).toBeInTheDocument();
     // No outside images on key pages: the recipient shows with initials.
     expect(screen.queryByRole("img", { name: "Bola Ade" })).toBeInTheDocument();
     expect(document.querySelector("img")).toBeNull();
-    await user.type(screen.getByLabelText("Beryva PIN"), "482913");
+    await user.type(screen.getByLabelText("BitKorra PIN"), "482913");
     await user.click(screen.getByRole("button", { name: "Confirm and send" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith(`/wallet/tx/${"t".repeat(24)}?sent=1`));
     expect(sendFlowsMock.confirmSendWithPin).toHaveBeenCalledWith(expect.objectContaining({ pin: "482913", sendId: "a".repeat(24), intentHash: evmIntentHash(unsigned) }));
@@ -320,7 +320,7 @@ describe("the confirm key page", () => {
     };
     withClient(<SendConfirm userId="u1" sendId={"a".repeat(24)} />);
     expect(await screen.findByText(/doesn't match the send you reviewed/)).toBeInTheDocument();
-    expect(screen.queryByLabelText("Beryva PIN")).toBeNull();
+    expect(screen.queryByLabelText("BitKorra PIN")).toBeNull();
   });
 
   it("a wrong PIN says nothing was sent and how many tries are left", async () => {
@@ -331,7 +331,7 @@ describe("the confirm key page", () => {
     };
     sendFlowsMock.confirmSendWithPin.mockResolvedValue({ ok: false, wrongPin: true, device: { ...keyStatus().device!, attemptsLeft: 9 } });
     withClient(<SendConfirm userId="u1" sendId={"a".repeat(24)} />);
-    await user.type(await screen.findByLabelText("Beryva PIN"), "111222");
+    await user.type(await screen.findByLabelText("BitKorra PIN"), "111222");
     await user.click(screen.getByRole("button", { name: "Confirm and send" }));
     expect(await screen.findByText(/Nothing was sent. 9 tries left/)).toBeInTheDocument();
     expect(sendFlowsMock.signAndSubmit).not.toHaveBeenCalled();
@@ -370,7 +370,7 @@ describe("history and receipts", () => {
     expect(screen.getByText("Tola")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /View transaction on Solana Explorer/ })).toHaveAttribute("href", "https://explorer.solana.com/tx/5sig?cluster=devnet");
     await user.click(screen.getByRole("button", { name: /Share receipt/ }));
-    expect(share).toHaveBeenCalledWith(expect.objectContaining({ title: "Beryva receipt", text: expect.stringContaining("Received 0.25 SOL on Solana devnet") }));
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({ title: "BitKorra receipt", text: expect.stringContaining("Received 0.25 SOL on Solana devnet") }));
     expect(receiptText(transfer())).toContain("Test network: no real money value.");
   });
 });
@@ -413,13 +413,13 @@ describe("crypto in chat", () => {
 describe("payment notifications", () => {
   const base = { notificationId: "n", type: "beryva_payment" as const, read: false, createdAt: new Date().toISOString(), group: null, chatId: null, emoji: null, href: "/wallet/tx/x" };
   it("reads the event from the detail", () => {
-    expect(describeNotification({ ...base, actor: null, detail: "sent|0.5|ETH" })).toEqual({ actorName: "Beryva", action: "You sent 0.5 ETH. It's on its way." });
+    expect(describeNotification({ ...base, actor: null, detail: "sent|0.5|ETH" })).toEqual({ actorName: "BitKorra", action: "You sent 0.5 ETH. It's on its way." });
     expect(describeNotification({ ...base, actor: null, detail: "confirmed|0.5|ETH" }).action).toBe("Your send of 0.5 ETH is confirmed.");
     expect(describeNotification({ ...base, actor: null, detail: "failed|0.5|ETH" }).action).toMatch(/didn't go through/);
     expect(describeNotification({ ...base, actor: { userId: "u", name: "Tola", username: "tola", avatarUrl: null }, detail: "received_from|1|SOL" })).toEqual({
       actorName: "Tola",
-      action: "sent you 1 SOL. It's in your Beryva wallet.",
+      action: "sent you 1 SOL. It's in your BitKorra wallet.",
     });
-    expect(describeNotification({ ...base, actor: null, detail: "received|1|SOL" }).action).toBe("You received 1 SOL in your Beryva wallet.");
+    expect(describeNotification({ ...base, actor: null, detail: "received|1|SOL" }).action).toBe("You received 1 SOL in your BitKorra wallet.");
   });
 });

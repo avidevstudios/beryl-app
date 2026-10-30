@@ -35,7 +35,7 @@ export function NairaModeBadges({ modes }: { modes: NairaSummaryView["modes"] | 
 export function NairaSandboxNotice() {
   return (
     <Notice tone="warning" title="No real money">
-      Naira in Beryva runs on a partner&apos;s sandbox and Beryva&apos;s own simulators. Balances, deposits and bank transfers here are test money: nothing reaches a
+      Naira in BitKorra runs on a partner&apos;s sandbox and BitKorra&apos;s own simulators. Balances, deposits and bank transfers here are test money: nothing reaches a
       real bank, and nothing you see can be spent anywhere else.
     </Notice>
   );
@@ -75,7 +75,7 @@ export function NairaDirectionIcon({ direction }: { direction: "in" | "out" }) {
 
 export const KIND_LABEL: Record<NairaOpView["kind"], string> = {
   deposit: "Bank deposit",
-  transfer: "Beryva transfer",
+  transfer: "BitKorra transfer",
   payout: "Bank transfer",
   buy: "Buy",
   sell: "Sell",

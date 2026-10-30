@@ -8,18 +8,18 @@ import { cn } from "@/lib/utils";
 
 /** Phase I-8: pieces shared by the P2P screens. */
 export const CHAIN_NAME: Record<P2pChain, string> = { solana: "Solana devnet", sepolia: "Ethereum Sepolia" };
-export const METHOD_NAME = { bank: "Bank transfer", naira_balance: "Beryva naira balance" } as const;
+export const METHOD_NAME = { bank: "Bank transfer", naira_balance: "BitKorra naira balance" } as const;
 
 export const STATUS_TEXT: Record<string, string> = {
   awaiting_escrow: "Waiting for the seller to lock the crypto",
   escrowed: "Crypto locked. Waiting for the buyer to pay",
   paid: "Buyer says paid. Waiting for the seller to release",
-  disputed: "In dispute. Beryl is reviewing it",
+  disputed: "In dispute. BitKorra is reviewing it",
   released: "Done. The crypto was released to the buyer",
   refunded: "Returned to the seller after the payment window",
   cancelled: "Cancelled",
-  resolved_buyer: "Resolved by Beryl for the buyer",
-  resolved_seller: "Resolved by Beryl for the seller",
+  resolved_buyer: "Resolved by BitKorra for the buyer",
+  resolved_seller: "Resolved by BitKorra for the seller",
   expired: "Expired. The crypto was never locked",
 };
 
@@ -35,7 +35,7 @@ export function walletChoices(w: P2pWallets | undefined, chain: P2pChain): Trade
 export const walletKey = (w: TradeWallet) => (w.source === "beryva" ? "beryva" : w.address);
 
 export function WalletPicker({ choices, value, onChange }: { choices: TradeWallet[]; value: TradeWallet | null; onChange: (w: TradeWallet) => void }) {
-  if (choices.length === 0) return <p className="text-sm text-text-muted">You don&apos;t have a wallet on this network yet. Set up your Beryva wallet or link one.</p>;
+  if (choices.length === 0) return <p className="text-sm text-text-muted">You don&apos;t have a wallet on this network yet. Set up your BitKorra wallet or link one.</p>;
   return (
     <div role="radiogroup" aria-label="Wallet" className="flex flex-col gap-2">
       {choices.map((c) => {
@@ -50,7 +50,7 @@ export function WalletPicker({ choices, value, onChange }: { choices: TradeWalle
             className={cn("min-h-tap rounded border-hairline px-3 py-2 text-left text-sm", selected ? "border-accent bg-surface-raised text-text ring-1 ring-accent" : "border-border text-text")}
           >
             {c.source === "beryva" ? (
-              "Your Beryva wallet"
+              "Your BitKorra wallet"
             ) : (
               <>
                 <code className="break-all font-mono">{c.address}</code>

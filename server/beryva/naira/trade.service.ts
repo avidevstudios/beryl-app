@@ -113,10 +113,10 @@ async function firmQuote(input: QuoteInput): Promise<{ ok: true; quote: DeskQuot
 async function treasuryCovers(q: DeskQuote): Promise<NairaFailure | null> {
   if (q.side !== "buy") return null;
   const held = await treasuryBalance(q.asset);
-  if (held === null) return failNaira("provider_unavailable", "Couldn't check Beryva's test treasury on its network. Try again in a minute.");
+  if (held === null) return failNaira("provider_unavailable", "Couldn't check BitKorra's test treasury on its network. Try again in a minute.");
   if (held < q.crypto) {
     const meta = walletAsset(q.asset)!;
-    return failNaira("treasury_low", `Beryva's test treasury only has ${trimUnits(formatUnits(held, meta.decimals), 8)} ${q.asset} right now. Buy less, or try later.`);
+    return failNaira("treasury_low", `BitKorra's test treasury only has ${trimUnits(formatUnits(held, meta.decimals), 8)} ${q.asset} right now. Buy less, or try later.`);
   }
   return null;
 }

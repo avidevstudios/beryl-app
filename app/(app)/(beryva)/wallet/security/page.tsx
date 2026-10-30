@@ -5,7 +5,7 @@ import { SecurityScreen } from "@/components/beryva/security-screen";
 import { isBeryvaEnabled } from "@/server/beryva/config";
 import { getCurrentUserId } from "@/server/lib/session";
 
-export const metadata: Metadata = { title: "Beryva security" };
+export const metadata: Metadata = { title: "BitKorra security" };
 export const dynamic = "force-dynamic";
 
 /** Phase I-4: Beryva security (recovery phrase, PIN, passkeys, devices, start over). */

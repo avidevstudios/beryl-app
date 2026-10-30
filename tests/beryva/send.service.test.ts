@@ -276,7 +276,7 @@ describe("limits", () => {
 });
 
 describe("recipients by @username", () => {
-  it("gives their Beryva address for the chosen network, unless they turned it off, blocked you or have no wallet", async () => {
+  it("gives their BitKorra address for the chosen network, unless they turned it off, blocked you or have no wallet", async () => {
     const sender = await walletUser(JUNK());
     const bob = await walletUser(ABANDON());
     const found = await lookupRecipientByUsername(sender.actor, bob.user.username, "BTC");

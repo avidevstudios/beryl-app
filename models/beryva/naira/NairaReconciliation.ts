@@ -7,7 +7,7 @@ import { Schema, model, models, Types, type Document, type Model } from "mongoos
  */
 export interface INairaReconciliation extends Document {
   _id: Types.ObjectId;
-  trigger: "route" | "script" | "test" | "admin";
+  trigger: "route" | "script" | "test" | "admin" | "cron";
   startedAt: Date;
   finishedAt: Date;
   ok: boolean;
@@ -34,7 +34,7 @@ export interface INairaReconciliation extends Document {
 }
 
 const nairaReconciliationSchema = new Schema<INairaReconciliation>({
-  trigger: { type: String, enum: ["route", "script", "test", "admin"], required: true },
+  trigger: { type: String, enum: ["route", "script", "test", "admin", "cron"], required: true },
   startedAt: { type: Date, required: true },
   finishedAt: { type: Date, required: true },
   ok: { type: Boolean, required: true },

@@ -30,7 +30,7 @@ export function MoneyPauseBanner() {
   return (
     <div className="mx-auto flex w-full max-w-[640px] flex-col gap-2 px-gutter pt-3" role="status" aria-live="polite">
       {shown.map((p) => (
-        <Notice key={p.key} tone="warning" title={whole ? "Beryva is paused" : "Paused for now"}>
+        <Notice key={p.key} tone="warning" title={whole ? "BitKorra is paused" : "Paused for now"}>
           {p.message}
         </Notice>
       ))}

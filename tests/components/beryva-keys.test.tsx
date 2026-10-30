@@ -163,7 +163,7 @@ describe("setup", () => {
     expect(screen.queryByText(WORDS[0]!)).toBeNull(); // the words are gone from the screen
 
     await user.click(screen.getByRole("button", { name: "Not now" }));
-    expect(await screen.findByRole("heading", { name: "Your Beryva wallet is ready" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Your BitKorra wallet is ready" })).toBeInTheDocument();
     expect(keysMock.wipe).toHaveBeenCalled();
   });
 });
@@ -179,12 +179,12 @@ describe("lock screen", () => {
     });
     flowsMock.pinTry.mockResolvedValueOnce({ ok: true });
     withClient(<UnlockScreen userId="u1" next="/wallet/receive/eth" />);
-    const pin = await screen.findByLabelText("Beryva PIN");
+    const pin = await screen.findByLabelText("BitKorra PIN");
     expect(screen.getByRole("button", { name: /Use a passkey/ })).toBeInTheDocument();
     await user.type(pin, "111111");
     await user.click(screen.getByRole("button", { name: "Unlock" }));
     expect(await screen.findByText(/7 tries left/)).toBeInTheDocument();
-    await user.type(screen.getByLabelText("Beryva PIN"), "482913");
+    await user.type(screen.getByLabelText("BitKorra PIN"), "482913");
     await user.click(screen.getByRole("button", { name: "Unlock" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/wallet/receive/eth"));
     expect(flowsMock.pinTry).toHaveBeenLastCalledWith({ userId: "u1", deviceId: DEVICE, pin: "482913", intent: "unlock" });
@@ -205,13 +205,13 @@ describe("lock screen", () => {
     expect(await screen.findByRole("heading", { name: /isn't on this device yet/ })).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: /Restore with recovery phrase/ })[0]).toHaveAttribute("href", "/wallet/keys/restore");
     expect(screen.getByRole("link", { name: /start over with a new wallet/ })).toHaveAttribute("href", "/wallet/start-over");
-    expect(screen.getByText(/nobody can recover the wallet, not even Beryva support/)).toBeInTheDocument();
+    expect(screen.getByText(/nobody can recover the wallet, not even BitKorra support/)).toBeInTheDocument();
   });
 
   it("the key-page frame shows Locked and the test network, with a plain link back", () => {
     vi.stubGlobal("performance", { getEntriesByType: () => [{ name: "http://localhost/wallet/keys/unlock" }] });
     withClient(
-      <KeyPageFrame title="Unlock Beryva">
+      <KeyPageFrame title="Unlock BitKorra">
         <p>inside</p>
       </KeyPageFrame>
     );
@@ -271,7 +271,7 @@ describe("wallet screens", () => {
   it("receive while locked goes to the lock screen", async () => {
     routes = {
       "GET /api/beryva/keys/status": { status: status() },
-      "GET /api/beryva/keys/assets": { __status: 423, error: { message: "Beryva is locked.", code: "locked" } },
+      "GET /api/beryva/keys/assets": { __status: 423, error: { message: "BitKorra is locked.", code: "locked" } },
     };
     withClient(<ReceiveScreen assetKey="BTC" />);
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/wallet/keys/unlock?next=%2Fwallet%2Freceive%2Fbtc"));

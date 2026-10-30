@@ -102,7 +102,7 @@ export async function passkeyRegistrationOptions(
     rpName: site.rpName,
     rpID: site.rpId,
     userName: user?.email || user?.username || actor.userId,
-    userDisplayName: user?.name ? `${user.name} (Beryva)` : "Beryva",
+    userDisplayName: user?.name ? `${user.name} (BitKorra)` : "BitKorra",
     userID: new TextEncoder().encode(`beryva:${actor.userId}`),
     attestationType: "none",
     timeout: 120_000,

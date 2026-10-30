@@ -8,7 +8,7 @@ export function BeryvaUnavailable() {
         <Wallet className="h-6 w-6" aria-hidden="true" />
       </div>
       <h1 className="text-title text-text">Wallet</h1>
-      <p className="max-w-xs text-text-muted">Beryva isn&apos;t available right now. Check back later.</p>
+      <p className="max-w-xs text-text-muted">BitKorra isn&apos;t available right now. Check back later.</p>
     </div>
   );
 }

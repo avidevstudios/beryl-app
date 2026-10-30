@@ -32,8 +32,8 @@ function prfFirst(cred: PublicKeyCredential): { enabled: boolean; first: Uint8Ar
 
 function rethrow(err: unknown): never {
   if (err instanceof DOMException && (err.name === "NotAllowedError" || err.name === "AbortError")) throw new PasskeyCancelledError();
-  if (err instanceof DOMException && err.name === "InvalidStateError") throw new Error("This passkey is already set up for your Beryva wallet.");
-  if (err instanceof DOMException && err.name === "SecurityError") throw new Error("Passkeys don't work on this address. Open Beryl on its own address (or localhost) and try again.");
+  if (err instanceof DOMException && err.name === "InvalidStateError") throw new Error("This passkey is already set up for your BitKorra wallet.");
+  if (err instanceof DOMException && err.name === "SecurityError") throw new Error("Passkeys don't work on this address. Open BitKorra on its own address (or localhost) and try again.");
   throw err instanceof Error ? err : new Error("The passkey didn't work. Try again.");
 }
 

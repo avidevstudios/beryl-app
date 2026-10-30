@@ -223,6 +223,8 @@ Status: **deployed on 2026-10-27** (slot 515781846, 290,832 bytes, SBPF v2, prog
 | Deploy | [`5PwBVMtvzfge4hmJ…`](https://explorer.solana.com/tx/5PwBVMtvzfge4hmJhrobuXoiyQeoTKdBo2nZYJnbKQsmhNDa1Mo7q7fUoYdJebvJMbqXGLZpzAqoNQNr4VVa7win?cluster=devnet) |
 | `initialize` (reserved-names authority) | [`4PrKs8ARnFHKQ5ob…`](https://explorer.solana.com/tx/4PrKs8ARnFHKQ5obJVZvY8bNY4sYNBwKouDpvDfKRrg9uXgWEyr4Bnvuarjo5wPaCrFm9Uf1Xsu41RpoYKUo3yj?cluster=devnet) |
 
+**Phase S-1: the brand's own names (2026-10-30).** BitKorra shows names as `name.korra` and Beryl as `name.beryl`: one registry, the ending is only in the apps. So that nobody else takes the brand's names, the authority (the deployer) registered them for itself with `npm run names:devnet -- claim bitkorra korra`: `bitkorra` [`4F1G7pRQsws15UJv…`](https://explorer.solana.com/tx/4F1G7pRQsws15UJvH4dunmv9BmszBYmsvzYTUTaKbajXqJkTzHTL9zFzEcJCH7Xb1oPTuvVF7oWN9D1AxA2SmAky?cluster=devnet), `korra` [`4JbwxVE3KgEJvKXV…`](https://explorer.solana.com/tx/4JbwxVE3KgEJvKXVr1iH2naXgEyQFbMYrBWY5xDtT9HGGjmC4GrKrX3ahyyjH3qYcXd22rKnMYF4hMUwkGaS76Nv?cluster=devnet). No program change: the reserved list is the same.
+
 **Live run (`npm run names:devnet -- demo`, 2026-10-27).** Name `w1-demo-mvr0last.beryl`, held by the throwaway wallet `tpQVNrboaFrAXJDKQrYHQcERWq4mdo8m8sHnVjgddZK`, then transferred to `9U1rd2GVVQ2pPRUfEBh4wiXB7MTBuCGkgjoqRjX7JCph`.
 
 | Step | Transaction | Result |
@@ -236,7 +238,7 @@ Status: **deployed on 2026-10-27** (slot 515781846, 290,832 bytes, SBPF v2, prog
 | `transfer_name` | [`2qMjNqycErEGHYdZ…`](https://explorer.solana.com/tx/2qMjNqycErEGHYdZnEQNFYjzS7iaPuM9nwKtTzjJtBbgawHiVFcb8imC3KHbj7a3BDqnp6MrebAwzxSvHPA4iXcr?cluster=devnet) | new owner read back |
 | `release` | [`4jrwHrP2GnB9D6YJ…`](https://explorer.solana.com/tx/4jrwHrP2GnB9D6YJtnzksmisNoUZopEwWVgUQbmaf8WtCD9znXYqkwmH3F9pXiT4UDXVwzCZZedpF2bJvGZ4T97F?cluster=devnet) | the name is free again |
 
-**Verifiable build: not done yet.** `anchor build --verifiable` needs Docker inside WSL, and Docker Desktop's WSL integration isn't on for Ubuntu-24.04. The deployed binary is the normal build the Rust tests ran against. To finish: turn on Docker Desktop → Settings → Resources → WSL integration → Ubuntu-24.04, run `wsl -d Ubuntu-24.04 -- bash solana/scripts/names-deploy.sh verifiable` (an upgrade, same program ID), then `solana-verify` (`cargo install solana-verify`) to submit it to the public registry.
+**Verifiable build: not done yet** (all three programs). Phase S-1 replaced the plan: `solana/scripts/verify.sh` builds each program with `solana-verify` in Docker from a clean clone of the public `bitkorra-contracts` repo at one commit, upgrades devnet to that exact build (same program ID), checks the hashes match and submits it to the registry. It needs Docker Desktop's WSL integration for Ubuntu-24.04 and the public repo; the steps are in `docs/DEPLOY.md` section 10.
 
 ---
 

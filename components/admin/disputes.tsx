@@ -375,7 +375,7 @@ function CaseOrder({ o }: { o: CaseOrderView }) {
             {o.amountText} for {o.nairaText}
           </p>
           <p className="text-text-muted">
-            {o.chain === "solana" ? "Solana devnet" : "Ethereum Sepolia"}, {o.method === "bank" ? "bank transfer" : "Beryva naira balance"}
+            {o.chain === "solana" ? "Solana devnet" : "Ethereum Sepolia"}, {o.method === "bank" ? "bank transfer" : "BitKorra naira balance"}
           </p>
         </div>
         <div>

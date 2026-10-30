@@ -54,11 +54,11 @@ const LIMITS = {
   3: { maxBalance: null, perTransfer: 200_000_000, dailyOut: 500_000_000, trade: { perOrder: 200_000_000, daily: 500_000_000 } },
 } as const;
 
-const sim = { name: "simulated", label: "Beryva simulator", mode: "simulated" as const };
+const sim = { name: "simulated", label: "BitKorra simulator", mode: "simulated" as const };
 function summary(over: Partial<NairaSummaryView> = {}, tier: 0 | 1 | 2 | 3 = 1): NairaSummaryView {
   return {
     balance: 1_250_000,
-    account: { bankName: "Beryva Simulated Bank", accountNumber: "9912345678", accountName: "ADA OBI" },
+    account: { bankName: "BitKorra Simulated Bank", accountNumber: "9912345678", accountName: "ADA OBI" },
     kyc: { tier, phoneVerified: tier >= 1, tier2: null, tier3: null, tier3Review: null, limits: LIMITS, provider: sim },
     limits: LIMITS[tier],
     usedToday: { out: 1_000_000, trade: 0 },
@@ -189,14 +189,14 @@ describe("the naira home", () => {
 });
 
 describe("sending naira", () => {
-  it("to a Beryva user: finds them, reviews, then opens the naira key page", async () => {
+  it("to a BitKorra user: finds them, reviews, then opens the naira key page", async () => {
     routes.push(
       ["GET /api/beryva/naira/recipient", { recipient: { userId: "c".repeat(24), name: "Bola Ade", username: "bola", avatarUrl: null } }],
       ["POST /api/beryva/naira/transfers", { op: op() }],
       ["GET /api/beryva/naira", { summary: summary() }]
     );
     withClient(<SendNairaScreen initialMode="user" />);
-    await userEvent.type(await screen.findByLabelText("Beryl username"), "@bola");
+    await userEvent.type(await screen.findByLabelText("BitKorra username"), "@bola");
     expect(await screen.findByText("Bola Ade")).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText("Amount (₦)"), "5000");
     await userEvent.click(screen.getByRole("button", { name: "Review" }));
@@ -205,7 +205,7 @@ describe("sending naira", () => {
     const sent = calls.find((c) => c.key === "POST /api/beryva/naira/transfers")!.body as Record<string, unknown>;
     expect(sent).toMatchObject({ username: "bola", amount: "5000" });
     expect(String(sent.idempotencyKey)).toMatch(/^[0-9a-f]{32}$/);
-    await userEvent.click(screen.getByRole("button", { name: "Confirm with Beryva lock" }));
+    await userEvent.click(screen.getByRole("button", { name: "Confirm with BitKorra lock" }));
     expect(assign).toHaveBeenCalledWith(`/wallet/keys/naira/${OP}`);
   });
 
@@ -240,7 +240,7 @@ describe("buying and selling", () => {
     crypto: "10000000",
     cryptoFormatted: "10",
     expiresAt: new Date(Date.now() + 60_000).toISOString(),
-    provider: "Beryva simulator",
+    provider: "BitKorra simulator",
     ...over,
   });
 
@@ -266,7 +266,7 @@ describe("buying and selling", () => {
     expect(screen.getByText("₦15,225.75")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Review" }));
     expect(await screen.findByText(/This rate holds for \d seconds?\./)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Confirm with Beryva lock" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm with BitKorra lock" })).toBeInTheDocument();
     expect(await screen.findByText("This quote expired. Get a new one to continue.", undefined, { timeout: 4_000 })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Get a new quote" })).toBeInTheDocument();
   });
@@ -292,7 +292,7 @@ describe("the naira key page", () => {
     withClient(<NairaConfirm userId={USER} opId={OP} />);
     expect(await screen.findByText("Bola Ade (@bola)")).toBeInTheDocument();
     expect(screen.getByText("Simulated: no real money")).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText("Beryva PIN"), "482913");
+    await userEvent.type(screen.getByLabelText("BitKorra PIN"), "482913");
     await userEvent.click(screen.getByRole("button", { name: "Confirm and send" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith(`/wallet/naira/op/${OP}?done=1`));
     expect(sendFlowsMock.confirmSendWithPin).toHaveBeenCalledWith({ userId: USER, deviceId: DEVICE, pin: "482913", sendId: OP, intentHash: `0x${"1".repeat(64)}` });
@@ -304,7 +304,7 @@ describe("the naira key page", () => {
     sendFlowsMock.confirmSendWithPin.mockResolvedValue({ ok: false, wrongPin: true, device: { ...keyStatus().device!, attemptsLeft: 4 } });
     routes.push([`GET /api/beryva/naira/ops/${OP}`, { op: op() }]);
     withClient(<NairaConfirm userId={USER} opId={OP} />);
-    await userEvent.type(await screen.findByLabelText("Beryva PIN"), "111111");
+    await userEvent.type(await screen.findByLabelText("BitKorra PIN"), "111111");
     await userEvent.click(screen.getByRole("button", { name: "Confirm and send" }));
     expect(await screen.findByText(/That PIN isn't right. Nothing moved. 4 tries left/)).toBeInTheDocument();
     expect(calls.some((c) => c.key.includes("/confirm"))).toBe(false);
@@ -314,7 +314,7 @@ describe("the naira key page", () => {
     routes.push([`GET /api/beryva/naira/ops/${OP}`, { op: op({ kind: "buy", expiresAt: new Date(Date.now() - 1_000).toISOString() }) }]);
     withClient(<NairaConfirm userId={USER} opId={OP} />);
     expect(await screen.findByText("This quote expired. Get a new one.")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Beryva PIN")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("BitKorra PIN")).not.toBeInTheDocument();
   });
 });
 
@@ -330,7 +330,7 @@ describe("history and notifications", () => {
     expect(n("naira_deposit|₦2,000|").action).toBe("₦2,000 arrived in your naira account.");
     expect(n("naira_received_from|₦500|").action).toBe("sent you ₦500. It's in your naira balance.");
     expect(n("naira_payout_failed|₦500|").action).toContain("back in your naira balance");
-    expect(n("naira_buy_done|₦15,075|10 USDC").action).toBe("You bought 10 USDC for ₦15,075. It's in your Beryva wallet.");
+    expect(n("naira_buy_done|₦15,075|10 USDC").action).toBe("You bought 10 USDC for ₦15,075. It's in your BitKorra wallet.");
   });
 });
 

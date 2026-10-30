@@ -118,7 +118,7 @@ export async function submitIdentity(actor: KeyActor, input: IdentityInput): Pro
   if (status.kyc?.tier2) return failNaira("kyc_done", "Your identity is already verified.");
   const age = ageOn(input.dateOfBirth);
   if (age === null) return failNaira("bad_input", "Enter your date of birth.");
-  if (age < 18) return failNaira("kyc_failed", "You need to be 18 or older to use naira in Beryva.");
+  if (age < 18) return failNaira("kyc_failed", "You need to be 18 or older to use naira in BitKorra.");
 
   const provider = kycProvider();
   const identity = await provider.verifyIdentity({
@@ -237,7 +237,7 @@ export async function decideAddressReview(userId: string | Types.ObjectId, decis
   await auditNaira({
     userId: id,
     action: "naira_kyc_reviewed",
-    context: { device: "Beryl admin console" },
+    context: { device: "BitKorra admin console" },
     detail: decision.approve ? `tier 3 approved` : `tier 3 turned down: ${decision.reason}`,
   });
   await createSecurityNotification({ userId: id, type: "beryl_notice", detail: decision.approve ? "kyc_address_approved" : "kyc_address_rejected" });

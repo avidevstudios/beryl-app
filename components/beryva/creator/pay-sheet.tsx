@@ -14,6 +14,8 @@ import { solanaWalletErrorMessage, SolanaWalletError } from "@/lib/wallet-auth/s
 import { assetLabel, CHAIN_ASSETS, CHAIN_LABELS, NOTE_MAX, TIP_PRESETS, type CreatorAsset, type CreatorChain } from "@/lib/beryva/creator/config";
 import type { TipTargetType } from "@/lib/beryva/creator/reference";
 import { cn } from "@/lib/utils";
+import { APP_BRAND } from "@/lib/brand";
+import { BitKorraHandoff } from "@/components/beryva/creator/bitkorra-handoff";
 
 /**
  * Phase W-2: the Tip sheet (and "Unlock for X" on a paid post). Pick the
@@ -26,7 +28,22 @@ type PayWith = { kind: "beryva" } | { kind: "external"; address: string; source:
 
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
-export function PaySheet({
+export function PaySheet(props: { target: { type: TipTargetType; id: string }; mode: "tip" | "purchase"; paid?: PaidPostView | null; onClose: () => void }) {
+  // Phase S-1: on Beryl, paying happens in BitKorra (its keys and lock live only there).
+  if (APP_BRAND === "beryl") {
+    return (
+      <BitKorraHandoff
+        title={props.mode === "tip" ? "Send a tip" : `Unlock for ${props.paid?.priceText ?? ""}`.trim()}
+        action={props.mode === "tip" ? "tip" : "unlock"}
+        target={props.target}
+        onClose={props.onClose}
+      />
+    );
+  }
+  return <PaySheetBody {...props} />;
+}
+
+function PaySheetBody({
   target,
   mode,
   paid,
@@ -154,7 +171,7 @@ export function PaySheet({
               <legend className="mb-1 text-sm font-medium text-text">Pay with</legend>
               {choices.length === 0 && (
                 <p className="text-sm text-text-muted">
-                  Set up your Beryva wallet, or add a {activeChain === "solana" ? "Solana" : "Ethereum"} wallet in Settings, Sign-in.
+                  Set up your BitKorra wallet, or add a {activeChain === "solana" ? "Solana" : "Ethereum"} wallet in Settings, Sign-in.
                 </p>
               )}
               {choices.map((c) => {
@@ -164,8 +181,8 @@ export function PaySheet({
                   <label key={id} className={cn("flex min-h-11 cursor-pointer items-center gap-3 rounded border-hairline px-3", selected ? "border-accent" : "border-border")}>
                     <input type="radio" name="pay-with" checked={Boolean(selected)} onChange={() => setPayWith(c)} />
                     <span className="text-sm text-text">
-                      {c.kind === "beryva" ? "Beryva wallet" : `${activeChain === "solana" ? "Solana wallet" : "Ethereum wallet"} ${short(c.address)}`}
-                      {c.kind === "beryva" && <span className="block text-xs text-text-muted">Confirm with your Beryva lock</span>}
+                      {c.kind === "beryva" ? "BitKorra wallet" : `${activeChain === "solana" ? "Solana wallet" : "Ethereum wallet"} ${short(c.address)}`}
+                      {c.kind === "beryva" && <span className="block text-xs text-text-muted">Confirm with your BitKorra lock</span>}
                       {c.kind === "external" && <span className="block text-xs text-text-muted">{c.source === "linked" ? "Linked wallet" : "Sign-in wallet"}, confirm in that wallet</span>}
                     </span>
                   </label>

@@ -180,7 +180,7 @@ describe("buying", () => {
 });
 
 describe("selling", () => {
-  it("sends the coins to the treasury with the Beryva lock, and credits naira once they confirm", async () => {
+  it("sends the coins to the treasury with the BitKorra lock, and credits naira once they confirm", async () => {
     const ctx = await nairaUser(JUNK(), { tier: 2 });
     net.usdc.set(USER_EVM.toLowerCase(), 50_000_000n);
     net.eth.set(USER_EVM.toLowerCase(), parseEther("1"));

@@ -303,7 +303,7 @@ describe("the swap screen", () => {
   it("before deployment, says Swap isn't set up", () => {
     base(quote());
     withClient(<SwapScreen initialFrom="ETH" approvalId={null} deployed={null} walletConnectProjectId={null} />);
-    expect(screen.getByText("Beryva Swap isn't set up yet")).toBeInTheDocument();
+    expect(screen.getByText("BitKorra Swap isn't set up yet")).toBeInTheDocument();
     expect(screen.getByText(/SOL and BTC swaps: coming later/)).toBeInTheDocument();
   });
 
@@ -331,7 +331,7 @@ describe("the swap screen", () => {
     ]);
     withClient(<SwapScreen initialFrom="USDC" approvalId={null} deployed={{ router: CONTRACTS.router, pair: CONTRACTS.pair }} walletConnectProjectId={null} />);
     await user.type(await screen.findByLabelText("Amount of USDC"), "250");
-    expect(await screen.findByText(/Step 1 of 2: allow Beryva Swap to use exactly 250 USDC/)).toBeInTheDocument();
+    expect(await screen.findByText(/Step 1 of 2: allow BitKorra Swap to use exactly 250 USDC/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Allow 250 USDC" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith(`/wallet/keys/send/${"b".repeat(24)}`));
     expect(calls.find((c) => c.key === "POST /api/beryva/swap/approvals")!.body).toMatchObject({ amount: "250" });
@@ -375,7 +375,7 @@ describe("swap steps on the confirm key page", () => {
     expect(screen.getByText(/294\.52 USDC/)).toBeInTheDocument();
     expect(screen.getByText("Paid out to")).toBeInTheDocument();
     expect(screen.getByText(A.evm)).toBeInTheDocument();
-    await user.type(screen.getByLabelText("Beryva PIN"), "482913");
+    await user.type(screen.getByLabelText("BitKorra PIN"), "482913");
     await user.click(screen.getByRole("button", { name: "Confirm and swap" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith(`/wallet/tx/${"t".repeat(24)}?sent=1`));
     expect(sendFlowsMock.signAndSubmit).toHaveBeenCalledWith(
@@ -407,8 +407,8 @@ describe("swap steps on the confirm key page", () => {
     sendFlowsMock.confirmSendWithPin.mockResolvedValue({ ok: true });
     sendFlowsMock.signAndSubmit.mockResolvedValue({ send: { ...approve, status: "pending" } });
     withClient(<SendConfirm userId="u1" sendId={"a".repeat(24)} />);
-    expect(await screen.findByText(/Lets Beryva Swap take exactly this much test USDC/)).toBeInTheDocument();
-    await user.type(screen.getByLabelText("Beryva PIN"), "482913");
+    expect(await screen.findByText(/Lets BitKorra Swap take exactly this much test USDC/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText("BitKorra PIN"), "482913");
     await user.click(screen.getByRole("button", { name: "Confirm approval" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith(`/wallet/swap?approval=${"a".repeat(24)}`));
   });
@@ -452,7 +452,7 @@ describe("swaps in history and notifications", () => {
       </ul>
     );
     expect(screen.getByRole("link", { name: /Swapped ETH for USDC: 0\.1 ETH for about 296 USDC, pending/ })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /USDC approval for Beryva Swap: 250 USDC allowed/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /USDC approval for BitKorra Swap: 250 USDC allowed/ })).toBeInTheDocument();
   });
 
   it("notification text for swaps", () => {

@@ -26,16 +26,16 @@ export function receiptText(t: TransferView): string {
   // Phase I-6: swaps and approvals say what they were.
   const what =
     t.kind === "swap" && t.swap
-      ? `Swapped ${t.swap.amountInFormatted} ${t.swap.from} for ${t.swap.final ? "" : "about "}${t.swap.amountOutFormatted} ${t.swap.to} on Beryva Swap, ${t.network}.`
+      ? `Swapped ${t.swap.amountInFormatted} ${t.swap.from} for ${t.swap.final ? "" : "about "}${t.swap.amountOutFormatted} ${t.swap.to} on BitKorra Swap, ${t.network}.`
       : t.kind === "approve"
-        ? `Allowed Beryva Swap to use ${t.amountFormatted} USDC on ${t.network}.`
+        ? `Allowed BitKorra Swap to use ${t.amountFormatted} USDC on ${t.network}.`
         : t.p2p
           ? `P2P order ${t.p2p.ref}, ${t.p2p.label}: ${t.amountFormatted} ${t.symbol} on ${t.network}.`
         : t.creator
           ? `${t.creator.label === "Tip" ? (t.direction === "in" ? "Tip received" : "Tip sent") : t.direction === "in" ? "Paid post sold" : "Paid post bought"}: ${t.amountFormatted} ${t.symbol} on ${t.network}.`
         : `${verb} ${t.amountFormatted} ${t.symbol} on ${t.network}.`;
   return [
-    `Beryva receipt: ${what}`,
+    `BitKorra receipt: ${what}`,
     `From: ${t.from}`,
     `To: ${t.to}`,
     t.feeFormatted ? `Network fee: ${t.feeFormatted} ${t.feeSymbol}` : null,
@@ -69,7 +69,7 @@ export function ReceiptScreen({ transferId, justSent }: { transferId: string; ju
     if (!t) return;
     const text = receiptText(t);
     try {
-      if (typeof navigator.share === "function") await navigator.share({ title: "Beryva receipt", text });
+      if (typeof navigator.share === "function") await navigator.share({ title: "BitKorra receipt", text });
       else {
         await navigator.clipboard.writeText(text);
         toast({ title: "Receipt copied", tone: "success" });
@@ -119,7 +119,7 @@ export function ReceiptScreen({ transferId, justSent }: { transferId: string; ju
                 ) : (
                   <p className="font-display text-2xl font-medium tabular-nums text-text">
                     {t.amountFormatted} <span className="text-base text-text-muted">{t.symbol}</span>
-                    {t.kind === "approve" && <span className="text-base text-text-muted"> allowed for Beryva Swap</span>}
+                    {t.kind === "approve" && <span className="text-base text-text-muted"> allowed for BitKorra Swap</span>}
                   </p>
                 )}
               </div>
@@ -141,14 +141,14 @@ export function ReceiptScreen({ transferId, justSent }: { transferId: string; ju
             <ReviewRow label="From">
               <span className="flex flex-col gap-2">
                 {t.direction === "in" && t.counterparty && <PersonLine person={t.counterparty} />}
-                {t.direction === "out" && <span className="text-sm">{t.source === "linked" ? "Your linked wallet" : "Your Beryva wallet"}</span>}
+                {t.direction === "out" && <span className="text-sm">{t.source === "linked" ? "Your linked wallet" : "Your BitKorra wallet"}</span>}
                 <CopyableCode value={t.from} label="Address" />
               </span>
             </ReviewRow>
             <ReviewRow label="To">
               <span className="flex flex-col gap-2">
                 {t.direction === "out" && t.counterparty && <PersonLine person={t.counterparty} />}
-                {t.direction === "in" && <span className="text-sm">Your Beryva wallet</span>}
+                {t.direction === "in" && <span className="text-sm">Your BitKorra wallet</span>}
                 <CopyableCode value={t.to} label="Address" />
               </span>
             </ReviewRow>

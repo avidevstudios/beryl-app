@@ -92,7 +92,7 @@ export function checkRecipientAddress(asset: WalletAssetKey, raw: string): Addre
     return {
       ok: false,
       reason: "mainnet",
-      message: "That's a Bitcoin mainnet address. Beryva only sends test BTC on Bitcoin signet, so it can't go there.",
+      message: "That's a Bitcoin mainnet address. BitKorra only sends test BTC on Bitcoin signet, so it can't go there.",
     };
   }
   if (guess && guess !== family && !(family === "btc" && guess === "btc")) {

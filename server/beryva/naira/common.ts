@@ -57,22 +57,22 @@ export type NairaReason =
 export type NairaFailure = { ok: false; reason: NairaReason; message: string; resetAt?: Date };
 
 const MESSAGES: Partial<Record<NairaReason, string>> = {
-  not_opened: "Open your Beryva wallet first.",
-  no_wallet: "Create your Beryva wallet first. Naira uses its lock to confirm every movement.",
-  locked: "Beryva is locked. Unlock it to continue.",
+  not_opened: "Open your BitKorra wallet first.",
+  no_wallet: "Create your BitKorra wallet first. Naira uses its lock to confirm every movement.",
+  locked: "BitKorra is locked. Unlock it to continue.",
   no_account: "Get your naira account number first.",
   bad_input: "That isn't valid. Check it and try again.",
   insufficient: "That's more than your naira balance.",
   self: "That's you. Pick someone else.",
   recipient_not_found: "No one with that username can receive naira. Check the spelling.",
-  recipient_not_ready: "They can't receive naira yet: they need a Beryva wallet and a verified phone number.",
+  recipient_not_ready: "They can't receive naira yet: they need a BitKorra wallet and a verified phone number.",
   account_not_found: "That bank account doesn't exist. Check the bank and the account number.",
   provider_unavailable: "Couldn't reach the bank partner. Nothing moved. Try again in a minute.",
   payouts_not_ready: "Bank payouts aren't set up on this server yet.",
   not_found: "That doesn't exist.",
   expired: "This review expired. Start again.",
   not_draft: "This was already confirmed or cancelled.",
-  approval_required: "Confirm with your Beryva lock first.",
+  approval_required: "Confirm with your BitKorra lock first.",
   quote_expired: "This quote expired. Get a new one.",
   quotes_unavailable: "Quotes aren't available right now because prices can't be read. Try again in a few minutes.",
   treasury_unavailable: "Buying and selling crypto isn't set up on this server yet.",
@@ -101,7 +101,7 @@ export async function nairaAccess(actor: KeyActor): Promise<NairaFailure | null>
   return null;
 }
 
-export const SYSTEM_CONTEXT: BeryvaRequestContext = { device: "Beryl server (naira)" };
+export const SYSTEM_CONTEXT: BeryvaRequestContext = { device: "BitKorra server (naira)" };
 
 export async function auditNaira(p: {
   userId: string | Types.ObjectId;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Check, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -13,12 +13,38 @@ import { ApiError } from "@/lib/api-client";
 import { nextPathFromLocation } from "@/lib/safe-next";
 import { WalletSignIn, WALLET_ONLY_WARNING } from "@/components/auth/wallet-sign-in";
 import { Notice } from "@/components/ui/notice";
+import { APP_BRAND, BRAND } from "@/lib/brand";
+import { LogoTile } from "@/components/brand/logo";
+import { TestNetworkBanner } from "@/components/brand/test-network-banner";
+
+/**
+ * Phase S-1: BitKorra opens on wallet sign-in (email codes can't reach
+ * everyone until it has its own email domain); `?with=email` opens the
+ * email step. Beryl opens on email, as before.
+ */
+const DEFAULT_STEP: Step = APP_BRAND === "bitkorra" ? "wallet" : "email";
+
+function wantedStep(): Step | null {
+  const wanted = new URLSearchParams(window.location.search).get("with");
+  return wanted === "email" || wanted === "wallet" ? wanted : null;
+}
+
+/** Where a new account goes after the profile step: Beryl's onboarding (phone, channel), or straight into BitKorra. */
+function afterProfile(next: string | null): string {
+  if (APP_BRAND === "bitkorra") return next ?? BRAND.homePath;
+  return next ? `/onboarding?next=${encodeURIComponent(next)}` : "/onboarding";
+}
 
 type Step = "email" | "code" | "wallet" | "profile";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [step, setStep] = useState<Step>("email");
+  const [step, setStep] = useState<Step>(DEFAULT_STEP);
+  // After hydration (the server can't see ?with=), so both render the same first.
+  useEffect(() => {
+    const wanted = wantedStep();
+    if (wanted) setStep(wanted);
+  }, []);
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
@@ -55,7 +81,7 @@ export default function LoginPage() {
         setStep("profile");
       } else {
         // Phase 12: back to where sign-in was required (e.g. an invite link).
-        router.push(nextPathFromLocation() ?? "/chat");
+        router.push(nextPathFromLocation() ?? BRAND.homePath);
       }
     } catch (err) {
       setFormError(err instanceof ApiError ? err.message : "Verification failed.");
@@ -67,18 +93,24 @@ export default function LoginPage() {
     setFormError(null);
     try {
       await completeProfile.mutateAsync({ name, username });
-      // Phase 8: optional phone verification + channel setup.
-      const next = nextPathFromLocation();
-      router.push(next ? `/onboarding?next=${encodeURIComponent(next)}` : "/onboarding");
+      // Phase 8: optional phone verification + channel setup (Beryl only).
+      router.push(afterProfile(nextPathFromLocation()));
     } catch (err) {
       setFormError(err instanceof ApiError ? err.message : "Couldn't create your account.");
     }
   };
 
   return (
+    <>
+    {APP_BRAND === "bitkorra" && <TestNetworkBanner />}
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-6">
-      <h1 className="mb-1 text-2xl font-semibold text-primary">Beryl</h1>
-      <p className="mb-8 text-text-muted">Connect, share, and stay closer.</p>
+      <h1 className="mb-1 flex items-center gap-3 font-display text-2xl font-medium text-text">
+        <LogoTile size={32} />
+        {BRAND.name}
+      </h1>
+      <p className="mb-8 text-text-muted">
+        {APP_BRAND === "bitkorra" ? "Your crypto, in your hands. Test networks only." : "Connect, share, and stay closer."}
+      </p>
 
       {step === "email" && (
         <form onSubmit={handleRequestOtp} className="flex flex-col gap-3">
@@ -94,6 +126,9 @@ export default function LoginPage() {
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
           />
+          {APP_BRAND === "bitkorra" && (
+            <p className="text-sm text-text-muted">Email codes may be slow to arrive while BitKorra is in testing. A wallet works right away.</p>
+          )}
           {formError && <p role="alert" className="text-sm text-error">{formError}</p>}
           <Button type="submit" disabled={requestOtp.isPending}>
             {requestOtp.isPending && <Spinner />}
@@ -119,7 +154,7 @@ export default function LoginPage() {
               if (result.newUser) {
                 setViaWallet(true);
                 setStep("profile");
-              } else router.push(nextPathFromLocation() ?? "/chat");
+              } else router.push(nextPathFromLocation() ?? BRAND.homePath);
             }}
           />
           <button type="button" className="self-start text-sm text-text-muted underline" onClick={() => setStep("email")}>
@@ -216,5 +251,6 @@ export default function LoginPage() {
         </form>
       )}
     </main>
+    </>
   );
 }

@@ -46,14 +46,14 @@ export function SetupFlow({ userId }: { userId: string }) {
   const replacing = ctx.status.hasWallet && ctx.status.startOver?.ready;
   if (!ctx.status.opened) {
     return (
-      <Notice title="Open Beryva first">
+      <Notice title="Open BitKorra first">
         <a href="/wallet" className="font-medium text-accent-text hover:underline">Go to Wallet</a> and agree to the test network notice.
       </Notice>
     );
   }
   if (ctx.status.hasWallet && !replacing && step !== "passkey" && step !== "done") {
     return (
-      <Notice title="You already have a Beryva wallet">
+      <Notice title="You already have a BitKorra wallet">
         <a href="/wallet" className="font-medium text-accent-text hover:underline">Go to your wallet</a>, or restore it on this device with your recovery phrase.
       </Notice>
     );
@@ -107,13 +107,13 @@ export function SetupFlow({ userId }: { userId: string }) {
       const result = await addPasskey(userId);
       setPasskeyResult(
         result.canOpenWallet
-          ? "Passkey added. You can unlock Beryva with it, and use it to open your wallet on a new device."
-          : "Passkey added. It can unlock Beryva on this device. This device can't use it to open the wallet on its own, so keep your PIN."
+          ? "Passkey added. You can unlock BitKorra with it, and use it to open your wallet on a new device."
+          : "Passkey added. It can unlock BitKorra on this device. This device can't use it to open the wallet on its own, so keep your PIN."
       );
       await keys.wipe();
       setStep("done");
     } catch (err) {
-      setError(err instanceof PasskeyCancelledError ? "No passkey was added. You can add one later in Beryva security." : errorText(err));
+      setError(err instanceof PasskeyCancelledError ? "No passkey was added. You can add one later in BitKorra security." : errorText(err));
     } finally {
       setPending(false);
     }
@@ -133,7 +133,7 @@ export function SetupFlow({ userId }: { userId: string }) {
               The 72-hour wait is over. Your new wallet gets new addresses. The old wallet&apos;s funds stay at its old addresses.
             </Notice>
           )}
-          <p className="text-sm text-text">Your Beryva wallet holds test ETH and USDC on Sepolia, SOL on Solana devnet and BTC on Bitcoin signet. Only you hold its keys.</p>
+          <p className="text-sm text-text">Your BitKorra wallet holds test ETH and USDC on Sepolia, SOL on Solana devnet and BTC on Bitcoin signet. Only you hold its keys.</p>
           <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm text-text">
             <li>You&apos;ll get a recovery phrase: 12 words. Write them on paper.</li>
             <li>You&apos;ll confirm 3 of the words.</li>
@@ -156,7 +156,7 @@ export function SetupFlow({ userId }: { userId: string }) {
           <h2 className="font-medium text-text">Your recovery phrase</h2>
           <Notice tone="warning" title="Write these 12 words on paper, in order">
             Anyone with these words can take everything in the wallet. Don&apos;t take a screenshot, don&apos;t store them in a notes app or email, and never type them
-            anywhere except Beryl&apos;s own restore screen.
+            anywhere except BitKorra&apos;s own restore screen.
           </Notice>
           {revealed ? (
             <PhraseGrid words={words} />
@@ -225,10 +225,10 @@ export function SetupFlow({ userId }: { userId: string }) {
 
       {step === "pin" && (
         <Card className="flex flex-col gap-3">
-          <h2 className="font-medium text-text">Choose your Beryva PIN</h2>
+          <h2 className="font-medium text-text">Choose your BitKorra PIN</h2>
           <NewPinForm
             submitLabel="Set PIN and create wallet"
-            intro="You'll enter this PIN to open Beryva on this device. After 10 wrong tries it stops working here, and you'd need a passkey or your recovery phrase."
+            intro="You'll enter this PIN to open BitKorra on this device. After 10 wrong tries it stops working here, and you'd need a passkey or your recovery phrase."
             onSubmit={setPin}
           />
         </Card>
@@ -238,7 +238,7 @@ export function SetupFlow({ userId }: { userId: string }) {
         <Card className="flex flex-col gap-3">
           <h2 className="font-medium text-text">Add a passkey</h2>
           <p className="text-sm text-text">
-            Unlock Beryva with Face ID, a fingerprint or your screen lock instead of the PIN. A passkey that syncs (iCloud Keychain, Google Password Manager) can also
+            Unlock BitKorra with Face ID, a fingerprint or your screen lock instead of the PIN. A passkey that syncs (iCloud Keychain, Google Password Manager) can also
             open your wallet on a new phone or computer.
           </p>
           {error && (
@@ -259,9 +259,9 @@ export function SetupFlow({ userId }: { userId: string }) {
 
       {step === "done" && (
         <Card className="flex flex-col gap-3">
-          <h2 className="font-medium text-text">Your Beryva wallet is ready</h2>
+          <h2 className="font-medium text-text">Your BitKorra wallet is ready</h2>
           {passkeyResult && <p className="text-sm text-text">{passkeyResult}</p>}
-          <p className="text-sm text-text">Keep the paper with your 12 words somewhere safe. You can see the phrase again in Beryva security after a PIN or passkey check.</p>
+          <p className="text-sm text-text">Keep the paper with your 12 words somewhere safe. You can see the phrase again in BitKorra security after a PIN or passkey check.</p>
           <a href="/wallet" className="inline-flex h-11 items-center self-start rounded bg-accent px-4 text-sm font-medium text-on-accent hover:bg-accent-hover">
             Open my wallet
           </a>

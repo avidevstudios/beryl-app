@@ -57,7 +57,7 @@ export function MarketScreen() {
       <h1 className="font-display text-xl font-semibold text-text">P2P</h1>
       <p className="flex items-start gap-2 text-sm text-text-muted">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-        The crypto is locked in escrow on chain before you pay. The seller releases it once the naira arrives. If something goes wrong, open a dispute and Beryl decides.
+        The crypto is locked in escrow on chain before you pay. The seller releases it once the naira arrives. If something goes wrong, open a dispute and BitKorra decides.
       </p>
       <Tabs
         label="P2P"

@@ -5,6 +5,7 @@ import { WalletAuditLog, type WalletAuditAction } from "@/models/beryva/WalletAu
 import type { IBeryvaSend } from "@/models/beryva/BeryvaSend";
 import { formatAmount } from "@/lib/beryva/units";
 import { walletAsset } from "@/lib/beryva/networks";
+import { fullName } from "@/lib/beryva/names/rules";
 import { oid } from "@/server/beryva/lock/lock.service";
 import { sendChains } from "@/server/beryva/send/chains";
 import type { BeryvaRequestContext } from "@/server/beryva/request-context";
@@ -12,7 +13,7 @@ import type { BeryvaRequestContext } from "@/server/beryva/request-context";
 /** Phase I-6: what a swap step is, for the audit log ("swap 0.01 ETH for at least 25.1 USDC"). */
 export function swapAuditText(send: Pick<IBeryvaSend, "kind" | "swap" | "amount"> & Partial<Pick<IBeryvaSend, "names">>): string | null {
   const fmt = (asset: "ETH" | "USDC", amount: string) => `${formatAmount(BigInt(amount), walletAsset(asset)!.decimals, 9)} ${asset}`;
-  if (send.kind === "approve") return `allow Beryva Swap to use ${fmt("USDC", send.amount)}`;
+  if (send.kind === "approve") return `allow BitKorra Swap to use ${fmt("USDC", send.amount)}`;
   if (send.kind === "swap" && send.swap) return `swap ${fmt(send.swap.from, send.swap.amountIn)} for at least ${fmt(send.swap.to, send.swap.minOut)}`;
   return null;
 }
@@ -23,7 +24,7 @@ export function nameAuditText(send: Partial<Pick<IBeryvaSend, "kind" | "names" |
   if (send.kind === "p2p" && send.p2p) return `p2p ${send.p2p.action} on ${send.p2p.chain} order ${send.p2p.orderId}`;
   if (send.kind === "creator" && send.creator) return `creator ${send.creator.action} on ${send.creator.chain}${send.creator.paymentId ? ` payment ${send.creator.paymentId}` : ""}${send.creator.paidPostId ? ` paid post ${send.creator.paidPostId}` : ""}`;
   if (send.kind !== "name" || !send.names) return null;
-  return `names ${send.names.action} ${send.names.name}.beryl${send.names.newOwner ? ` to ${send.names.newOwner}` : ""}`;
+  return `names ${send.names.action} ${fullName(send.names.name)}${send.names.newOwner ? ` to ${send.names.newOwner}` : ""}`;
 }
 
 /**

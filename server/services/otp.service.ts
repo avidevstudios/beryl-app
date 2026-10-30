@@ -2,7 +2,8 @@ import { randomInt } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { connectToDatabase } from "@/lib/mongodb";
 import { OtpCode } from "@/models/OtpCode";
-import { emailProvider } from "@/server/services/email/email-provider";
+import { emailProvider, type EmailMessage } from "@/server/services/email/email-provider";
+import { BRAND } from "@/lib/brand";
 
 const CODE_LENGTH = 6;
 const CODE_TTL_MINUTES = 10;
@@ -21,12 +22,17 @@ export async function requestOtp(email: string, purpose: "sign_in" | "verify_ema
 
   await OtpCode.create({ email: email.toLowerCase(), codeHash, purpose, expiresAt });
 
-  await emailProvider.send({
-    to: email,
-    subject: "Your Beryl verification code",
-    text: `Your Beryl verification code is ${code}. It expires in ${CODE_TTL_MINUTES} minutes. If you didn't request this, you can ignore this email.`,
-    html: `<p>Your Beryl verification code is:</p><p style="font-size:28px;font-weight:700;letter-spacing:4px;">${code}</p><p>It expires in ${CODE_TTL_MINUTES} minutes. If you didn't request this, you can ignore this email.</p>`,
-  });
+  await emailProvider.send(otpEmail(email, code));
+}
+
+/** The sign-in code email, in the name of the app that sent it (Phase S-1: Beryl or BitKorra). */
+export function otpEmail(to: string, code: string, appName: string = BRAND.name): EmailMessage {
+  return {
+    to,
+    subject: `Your ${appName} verification code`,
+    text: `Your ${appName} verification code is ${code}. It expires in ${CODE_TTL_MINUTES} minutes. If you didn't request this, you can ignore this email.`,
+    html: `<p>Your ${appName} verification code is:</p><p style="font-size:28px;font-weight:700;letter-spacing:4px;">${code}</p><p>It expires in ${CODE_TTL_MINUTES} minutes. If you didn't request this, you can ignore this email.</p>`,
+  };
 }
 
 export type OtpVerifyResult =

@@ -100,7 +100,7 @@ let reservesCache: { at: number; pair: string; value: { eth: bigint; usdc: bigin
 /** The pool's ETH (WETH) and USDC reserves, cached a few seconds. */
 export async function poolReserves(): Promise<{ eth: bigint; usdc: bigint }> {
   const c = swapContracts();
-  if (!c) throw new Error("Beryva Swap isn't deployed.");
+  if (!c) throw new Error("BitKorra Swap isn't deployed.");
   if (reservesCache && reservesCache.pair === c.pair && Date.now() - reservesCache.at < RESERVES_CACHE_SECONDS * 1000) return reservesCache.value;
   const r = await sendChains().evm.pairReserves(c.pair);
   const wethIs0 = getAddress(r.token0) === getAddress(c.weth);

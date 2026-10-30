@@ -6,6 +6,7 @@ import { SearchField } from "@/components/ui/input";
 import { Mono, PageHeader, Person, QueryState, Section, Table, Td, When } from "@/components/admin/parts";
 import { useAdminQuery } from "@/hooks/admin/use-admin";
 import { qs } from "@/lib/admin/api";
+import { fullName } from "@/lib/beryva/names/rules";
 import type { AdminNamesView } from "@/server/admin/names.service";
 
 /** Phase W-1: Beryl names (name.beryl) on Solana devnet, read only: only a name's owner can change it. */
@@ -44,7 +45,7 @@ export function AdminNames() {
             <tr key={n.name}>
               <Td>
                 <a href={n.explorerUrl} target="_blank" rel="noopener noreferrer" className="font-medium hover:underline">
-                  {n.name}.beryl<span className="sr-only"> (opens Solana Explorer in a new tab)</span>
+                  {fullName(n.name)}<span className="sr-only"> (opens Solana Explorer in a new tab)</span>
                 </a>
               </Td>
               <Td>

@@ -25,7 +25,7 @@ function Loading({ error }: { error: string | null }) {
 
 function NoWallet() {
   return (
-    <Notice title="You don't have a Beryva wallet yet">
+    <Notice title="You don't have a BitKorra wallet yet">
       <a href="/wallet" className="font-medium text-accent-text hover:underline">Go to Wallet</a> to create one.
     </Notice>
   );
@@ -33,7 +33,7 @@ function NoWallet() {
 
 const backToSecurity = (
   <a href="/wallet/security" className="inline-flex h-11 items-center self-start rounded border-hairline border-border-control px-4 text-sm font-medium text-text hover:bg-surface-raised">
-    Back to Beryva security
+    Back to BitKorra security
   </a>
 );
 
@@ -162,10 +162,10 @@ export function AddPasskeyFlow({ userId }: { userId: string }) {
       await keys.wipe();
       setResult(
         r.canOpenWallet
-          ? "Passkey added. You can unlock Beryva and confirm sends with it, and use it to open your wallet on a new device."
+          ? "Passkey added. You can unlock BitKorra and confirm sends with it, and use it to open your wallet on a new device."
           : gate
-            ? "Passkey added. It can unlock Beryva and confirm sends on this device. On a new device you'll still need your phrase, so keep your PIN too."
-            : "Passkey added. It can unlock Beryva, but this device can't use it to open the wallet on its own, so keep your PIN."
+            ? "Passkey added. It can unlock BitKorra and confirm sends on this device. On a new device you'll still need your phrase, so keep your PIN too."
+            : "Passkey added. It can unlock BitKorra, but this device can't use it to open the wallet on its own, so keep your PIN."
       );
       setStep("done");
     } catch (err) {
@@ -219,7 +219,7 @@ export function PasskeyGateFlow({ userId }: { userId: string }) {
   if (!ctx.status.hasWallet) return <NoWallet />;
   if (!ctx.local || !ctx.status.device?.current) {
     return (
-      <Notice title="This device isn't set up for your Beryva wallet">
+      <Notice title="This device isn't set up for your BitKorra wallet">
         <a href="/wallet/keys/unlock" className="font-medium text-accent-text hover:underline">Set up this device</a> first.
       </Notice>
     );

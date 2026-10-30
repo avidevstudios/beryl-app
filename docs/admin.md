@@ -2,6 +2,8 @@
 
 An internal console for running Beryl and Beryva: people, KYC, moderation, money, disputes, kill switches, songs and the admin audit log. Needed before any real money, and for P2P disputes in I-8.
 
+**Phase S-1:** the console is served only by the BitKorra deployment (`https://bitkorra.vercel.app/admin`; Beryl sends `/admin` there). One database, so it still moderates Beryl's posts. Its own subdomain later: `docs/DEPLOY.md` section 11.
+
 It lives apart from the rest of Beryl so it can move to its own subdomain: pages in `app/(admin)/admin`, API in `app/api/admin`, screens in `components/admin`, logic in `server/admin`, roles and limits in `lib/admin/config.ts`.
 
 ## Getting in

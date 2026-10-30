@@ -79,7 +79,7 @@ async function confirmAndSubmit(ctx: Awaited<ReturnType<typeof walletUser>>, inp
 }
 
 describe("crypto in a 1:1 chat", () => {
-  it("sends to the chat partner's Beryva address and posts a payment bubble both sides see", async () => {
+  it("sends to the chat partner's BitKorra address and posts a payment bubble both sides see", async () => {
     const sender = await walletUser(JUNK());
     const bob = await walletUser(ABANDON());
     await friends(sender.user._id, bob.user._id);
@@ -123,7 +123,7 @@ describe("crypto in a 1:1 chat", () => {
     });
   });
 
-  it("says when the other person has no Beryva wallet, and the invite goes in as a normal message", async () => {
+  it("says when the other person has no BitKorra wallet, and the invite goes in as a normal message", async () => {
     const sender = await walletUser(JUNK());
     const dana = await makeUser();
     await friends(sender.user._id, dana._id);
@@ -253,7 +253,7 @@ describe("history from the chains", () => {
 describe("routes", () => {
   const asSession = (userId: string, sessionId: string) => vi.mocked(getCurrentSession).mockResolvedValue({ userId, sessionId } as never);
 
-  it("answer 404 when Beryva is off, and validate input", async () => {
+  it("answer 404 when BitKorra is off, and validate input", async () => {
     const ctx = await walletUser(JUNK());
     asSession(ctx.userId, ctx.sessionId);
     vi.stubEnv("BERYVA_ENABLED", "false");

@@ -53,7 +53,7 @@ export function AdminCreator() {
                 <Td>
                   {p.kind === "tip" ? "Tip" : "Purchase"}
                   <span className="block text-xs text-text-muted">
-                    {p.chain}, {p.method === "beryva" ? "Beryva wallet" : "own wallet"}
+                    {p.chain}, {p.method === "beryva" ? "BitKorra wallet" : "own wallet"}
                   </span>
                   {p.note && <span className="block text-xs text-text-muted">&ldquo;{p.note}&rdquo;</span>}
                 </Td>

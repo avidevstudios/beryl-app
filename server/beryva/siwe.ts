@@ -19,7 +19,7 @@ import { siweSite } from "@/server/beryva/config";
  */
 
 export const LINK_STATEMENT =
-  "Link this wallet to your Beryl account. This only proves you own it. Beryl can't move anything from it and will never ask for your recovery phrase or private key.";
+  "Link this wallet to your BitKorra account. This only proves you own it. BitKorra can't move anything from it and will never ask for your recovery phrase or private key.";
 
 /** A short allowance for a phone or computer clock that runs a little fast. */
 const CLOCK_SKEW_MS = 60_000;

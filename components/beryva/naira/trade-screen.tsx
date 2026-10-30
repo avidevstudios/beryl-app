@@ -77,7 +77,7 @@ export function TradeScreen({ initialSide, initialAsset }: { initialSide: Side; 
       <h1 className="font-display text-xl font-semibold text-text">{review ? `Review your ${review.quote.side}` : "Buy or sell crypto"}</h1>
       <NairaModeBadges modes={s?.modes} />
       <Notice tone="warning" title="Test coins, test naira">
-        Coins bought here are test coins on test networks (Sepolia USDC, signet BTC), sent from Beryva&apos;s test treasury. Prices use the real coins&apos; rates for
+        Coins bought here are test coins on test networks (Sepolia USDC, signet BTC), sent from BitKorra&apos;s test treasury. Prices use the real coins&apos; rates for
         display; nothing here has real money value.
       </Notice>
 
@@ -90,7 +90,7 @@ export function TradeScreen({ initialSide, initialAsset }: { initialSide: Side; 
           <SkeletonList rows={3} label="Loading" />
         )
       ) : !s.tradeReady ? (
-        <Notice title="Not set up on this server">Buying and selling crypto needs Beryva&apos;s test treasury, which isn&apos;t set up here yet.</Notice>
+        <Notice title="Not set up on this server">Buying and selling crypto needs BitKorra&apos;s test treasury, which isn&apos;t set up here yet.</Notice>
       ) : !tier2 ? (
         <Card className="flex flex-col gap-2">
           <p className="text-sm text-text">Buying and selling crypto needs Tier 2: your BVN or NIN, and a selfie.</p>
@@ -137,7 +137,7 @@ export function TradeScreen({ initialSide, initialAsset }: { initialSide: Side; 
           <p className="text-sm text-text-muted">{TRADE_COMING_LATER.join(", ")}: coming later.</p>
           <Field
             label={side === "buy" ? "You spend (₦)" : `You sell (${asset})`}
-            hint={side === "buy" ? `Your naira balance is ${formatNaira(s.balance)}.` : `From your Beryva wallet. Up to ${s.limits.trade ? formatNaira(s.limits.trade.perOrder) : "₦0"} worth at a time.`}
+            hint={side === "buy" ? `Your naira balance is ${formatNaira(s.balance)}.` : `From your BitKorra wallet. Up to ${s.limits.trade ? formatNaira(s.limits.trade.perOrder) : "₦0"} worth at a time.`}
           >
             {(p) => <Input {...p} inputMode="decimal" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} />}
           </Field>
@@ -210,8 +210,8 @@ function TradeReview({ op, quote, sendId, onAgain, onBack }: { op: NairaOpView; 
       </p>
       <Notice tone="warning" title="Check before you confirm">
         {quote.side === "buy"
-          ? `The ${quote.asset} goes to your Beryva wallet (${op.trade?.toAddress ?? ""}). Buys can't be reversed.`
-          : `Your Beryva wallet sends ${quote.cryptoFormatted} ${quote.asset} to Beryva's test treasury. Naira is added once it confirms on the network.`}
+          ? `The ${quote.asset} goes to your BitKorra wallet (${op.trade?.toAddress ?? ""}). Buys can't be reversed.`
+          : `Your BitKorra wallet sends ${quote.cryptoFormatted} ${quote.asset} to BitKorra's test treasury. Naira is added once it confirms on the network.`}
       </Notice>
       <div className="flex flex-wrap gap-2">
         {expired ? (
@@ -220,7 +220,7 @@ function TradeReview({ op, quote, sendId, onAgain, onBack }: { op: NairaOpView; 
           </Button>
         ) : (
           <Button size="lg" onClick={() => goToKeyPage(quote.side === "buy" ? `/wallet/keys/naira/${op.opId}` : `/wallet/keys/send/${sendId}`)}>
-            {quote.side === "buy" ? "Confirm with Beryva lock" : "Continue to send"}
+            {quote.side === "buy" ? "Confirm with BitKorra lock" : "Continue to send"}
           </Button>
         )}
         <Button size="lg" variant="ghost" onClick={onBack}>

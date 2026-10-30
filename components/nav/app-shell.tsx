@@ -6,6 +6,8 @@ import { BottomTabBar, MobileTopBar } from "@/components/nav/mobile-nav";
 import { SideNav } from "@/components/nav/side-nav";
 import { isFocusedScreen, isImmersiveScreen } from "@/components/nav/nav-config";
 import { cn } from "@/lib/utils";
+import { APP_BRAND } from "@/lib/brand";
+import { TestNetworkBanner } from "@/components/brand/test-network-banner";
 
 /**
  * Phase D-1: the signed-in app shell (DESIGN_SPEC.md section 7).
@@ -37,6 +39,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           !focused && !immersive && "pb-[calc(100px+env(safe-area-inset-bottom))] sm:pb-0"
         )}
       >
+        {APP_BRAND === "bitkorra" && <TestNetworkBanner />}
         {children}
       </main>
       {!focused && <BottomTabBar />}

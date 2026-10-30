@@ -1,3 +1,5 @@
+import { BRAND } from "@/lib/brand";
+
 /**
  * Phase W-1: Beryl Names (name.beryl), a Rust/Anchor program on Solana
  * devnet. The one place its address and rules live in the app. Source:
@@ -6,7 +8,13 @@
  */
 export const NAMES_PROGRAM_ID = "92jgXoEDydnpZhUFbcqoFf7aPasLGPP1S2E7CcpLYuPR";
 export const NAMES_CLUSTER = "devnet" as const;
-export const NAME_SUFFIX = ".beryl";
+/**
+ * Phase S-1 (owner decision 2026-10-30): one registry, two endings. The
+ * program stores the bare name; BitKorra shows it as name.korra and Beryl as
+ * name.beryl, and both endings are accepted wherever a name is typed.
+ */
+export const NAME_SUFFIX: string = BRAND.nameSuffix;
+export const NAME_SUFFIXES = [".beryl", ".korra"] as const;
 
 export const MIN_NAME_LEN = 3;
 export const MAX_NAME_LEN = 32;

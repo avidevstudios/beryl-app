@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Bell, ChevronRight, KeyRound, Lock, MonitorSmartphone, Palette, UserCircle, UserX } from "lucide-react";
+import { APP_BRAND } from "@/lib/brand";
 
 export const metadata: Metadata = {
   title: "Settings",
   description: "Your profile, privacy, devices, notifications and appearance settings.",
 };
 
-const SECTIONS = [
+// Phase S-1: Privacy and Blocked users are about Beryl's chats and posts; BitKorra leaves them out.
+const SOCIAL_ONLY = new Set(["/settings/privacy", "/settings/blocked"]);
+
+const ALL_SECTIONS = [
   { href: "/settings/profile", icon: UserCircle, title: "Profile", description: "Name, bio and photos" },
   { href: "/settings/privacy", icon: Lock, title: "Privacy", description: "Who can message you, see you online, see your status, find you" },
   { href: "/settings/blocked", icon: UserX, title: "Blocked users", description: "People you've blocked" },
@@ -16,6 +20,8 @@ const SECTIONS = [
   { href: "/settings/notifications", icon: Bell, title: "Notifications", description: "What you're notified about" },
   { href: "/settings/appearance", icon: Palette, title: "Appearance", description: "Theme, glass and grain" },
 ];
+
+const SECTIONS = APP_BRAND === "bitkorra" ? ALL_SECTIONS.filter((s) => !SOCIAL_ONLY.has(s.href)) : ALL_SECTIONS;
 
 /** Phase 14 — Settings. */
 export default function SettingsPage() {

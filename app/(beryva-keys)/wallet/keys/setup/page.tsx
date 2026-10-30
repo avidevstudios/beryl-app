@@ -11,7 +11,7 @@ export default async function Page() {
   const userId = await getCurrentUserId();
   if (!userId) redirect("/login");
   return (
-    <KeyPageFrame title="Create your Beryva wallet">
+    <KeyPageFrame title="Create your BitKorra wallet">
       <SetupFlow userId={userId} />
     </KeyPageFrame>
   );

@@ -7,6 +7,7 @@ import { useTheme } from "@/components/theme-provider";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
+import { APP_BRAND } from "@/lib/brand";
 
 async function logOut() {
   await api.post("/api/auth/logout");
@@ -28,7 +29,8 @@ export function AccountMenu({ variant }: { variant: "icon" | "rail" | "row" }) {
   const name = user?.name ?? "Your account";
 
   const entries: MenuEntry[] = [
-    ...(user ? [{ label: "Your profile", href: `/u/${user.userId}`, icon: <UserRound className="h-5 w-5" aria-hidden="true" /> }] : []),
+    // Phase S-1: BitKorra has no public profiles; "Your profile" is the profile settings there.
+    ...(user ? [{ label: "Your profile", href: APP_BRAND === "bitkorra" ? "/settings/profile" : `/u/${user.userId}`, icon: <UserRound className="h-5 w-5" aria-hidden="true" /> }] : []),
     { label: "Settings", href: "/settings", icon: <Settings className="h-5 w-5" aria-hidden="true" /> },
     { type: "separator" },
     { type: "label", label: "Theme" },

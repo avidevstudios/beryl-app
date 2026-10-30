@@ -86,7 +86,7 @@ export function VerifyScreen() {
             <Card className="flex flex-col gap-2">
               <h2 className="font-medium text-text">Tier 3: waiting for review</h2>
               <p className="text-sm text-text">
-                We got your proof of address for {k.tier3Review.city}, {k.tier3Review.state}. Someone at Beryl checks it, usually within 2 working days. We&apos;ll send you a
+                We got your proof of address for {k.tier3Review.city}, {k.tier3Review.state}. Someone at BitKorra checks it, usually within 2 working days. We&apos;ll send you a
                 notification.
               </p>
             </Card>
@@ -103,7 +103,7 @@ export function VerifyScreen() {
           )}
           {k.tier === 3 && <p className="text-sm text-text">You&apos;re fully verified.</p>}
           <p className="text-sm text-text-muted">
-            Beryva keeps only the last 4 digits of your BVN or NIN, your verified name and when each check passed. It doesn&apos;t keep the full number, your date of
+            BitKorra keeps only the last 4 digits of your BVN or NIN, your verified name and when each check passed. It doesn&apos;t keep the full number, your date of
             birth, your selfie or your document.
           </p>
         </>

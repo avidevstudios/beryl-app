@@ -6,7 +6,7 @@ import { setSwapContractsForTests, SWAP_LIMITS, SLIPPAGE, PRICE_IMPACT, swapCont
 // vectors contracts/test/BeryvaSwap.t.sol checks BeryvaLibrary with
 // (test_quoteVectors), computed independently with exact integers.
 
-describe("Beryva Swap maths matches the contract", () => {
+describe("BitKorra Swap maths matches the contract", () => {
   it("getAmountOut, getAmountIn and quote give the Foundry vectors", () => {
     expect(getAmountOut(10n ** 18n, 10n * 10n ** 18n, 30_000n * 10n ** 6n)).toBe(2_719_832_681n);
     expect(getAmountOut(3_000n * 10n ** 6n, 30_000n * 10n ** 6n, 10n * 10n ** 18n)).toBe(906_610_893_880_149_131n);

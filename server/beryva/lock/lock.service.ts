@@ -772,7 +772,7 @@ export async function revokeBeryvaDevicesForSessions(userId: string | Types.Obje
     }
   } catch (err) {
     // eslint-disable-next-line no-console
-    console.error("[beryva] couldn't revoke Beryva devices for logged-out sessions.", err instanceof Error ? err.message : err);
+    console.error("[beryva] couldn't revoke BitKorra devices for logged-out sessions.", err instanceof Error ? err.message : err);
   }
 }
 

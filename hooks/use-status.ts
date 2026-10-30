@@ -19,10 +19,11 @@ export function useStatusFeed() {
 }
 
 /** The nav dot: people with statuses you haven't opened. */
-export function useUnseenStatusCount() {
+export function useUnseenStatusCount(enabled = true) {
   return useQuery({
     queryKey: ["status", "unseen"],
     queryFn: () => api.get<{ count: number }>("/api/status/unseen"),
+    enabled,
     refetchInterval: STATUS_REFRESH_MS,
   });
 }

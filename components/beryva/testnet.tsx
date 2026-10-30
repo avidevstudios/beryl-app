@@ -14,7 +14,7 @@ export function TestnetBadge() {
 export function TestnetNotice() {
   return (
     <Notice tone="warning" title="Test networks only">
-      Beryva uses Ethereum Sepolia, Solana devnet and Bitcoin signet. Test ETH, USDC, SOL and BTC have no real money value. Never send real funds to these
+      BitKorra uses Ethereum Sepolia, Solana devnet and Bitcoin signet. Test ETH, USDC, SOL and BTC have no real money value. Never send real funds to these
       addresses.
     </Notice>
   );
@@ -25,7 +25,7 @@ export function NeverAskForKeys({ className }: { className?: string }) {
   return (
     <p className={className ? `flex items-start gap-2 text-sm text-text-muted ${className}` : "flex items-start gap-2 text-sm text-text-muted"}>
       <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-      <span>Beryl will never ask for your recovery phrase or private key. Anyone who does is trying to steal your wallet.</span>
+      <span>BitKorra will never ask for your recovery phrase or private key. Anyone who does is trying to steal your wallet.</span>
     </p>
   );
 }

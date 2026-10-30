@@ -15,6 +15,7 @@ import { sendChains } from "@/server/beryva/send/chains";
 import { createPaymentNotification } from "@/server/services/notification.service";
 import { creatorChain } from "@/server/beryva/creator/chain";
 import { addressesOf, payoutAddress, resolveTarget } from "@/server/beryva/creator/people";
+import { paidViewsFor, type PaidPostView } from "@/server/beryva/creator/post-views";
 import { buildEvmUnsigned, buildSolUnsigned, evmFeeQuote, CREATOR_GAS_ESTIMATE, SOL_CREATOR_FEE } from "@/server/beryva/creator/build";
 import {
   amountText,
@@ -182,10 +183,10 @@ async function planFor(payer: Types.ObjectId, input: PaymentInput): Promise<Plan
 /** Which wallet pays: the Beryva wallet (unlocked), or one of the person's own outside wallets. */
 async function payerFor(actor: KeyActor, chain: CreatorChain, input: PaymentInput): Promise<string | CreatorFailure> {
   if (input.method === "beryva") {
-    if (!(await hasOpenedBeryva(actor.userId))) return fail("not_opened", "Open your Beryva wallet first.");
+    if (!(await hasOpenedBeryva(actor.userId))) return fail("not_opened", "Open your BitKorra wallet first.");
     const wallet = await getWallet(actor.userId);
-    if (!wallet) return fail("no_wallet", "Create your Beryva wallet first.");
-    if (!(await checkGrant(actor.userId, actor.sessionId))) return fail("locked", "Beryva is locked. Unlock it to continue.");
+    if (!wallet) return fail("no_wallet", "Create your BitKorra wallet first.");
+    if (!(await checkGrant(actor.userId, actor.sessionId))) return fail("locked", "BitKorra is locked. Unlock it to continue.");
     return chain === "solana" ? wallet.addresses.sol : getAddress(wallet.addresses.evm);
   }
   const w = (input.wallet ?? "").trim();
@@ -194,7 +195,7 @@ async function payerFor(actor: KeyActor, chain: CreatorChain, input: PaymentInpu
   const normalized = chain === "solana" ? w : getAddress(w);
   const mine = await addressesOf(oid(actor.userId), chain);
   if (!mine.some((m) => m.address === normalized && m.source !== "beryva")) {
-    return fail("not_your_wallet", "Add this wallet to your account first (Settings, Sign-in, or Wallet, Link a wallet), so Beryl knows it's yours.");
+    return fail("not_your_wallet", "Add this wallet to your account first (Settings, Sign-in, or Wallet, Link a wallet), so BitKorra knows it's yours.");
   }
   return normalized;
 }
@@ -533,6 +534,8 @@ export interface PaymentOptionsView {
   /** The payer's wallets: the Beryva wallet (when set up) and their own outside wallets per network. */
   beryva: boolean;
   wallets: { chain: CreatorChain; address: string; source: "signin" | "linked" }[];
+  /** Phase S-1: the post's paid view for this payer, when it's a paid post (BitKorra's unlock page shows it). */
+  paid: PaidPostView | null;
 }
 
 /** What the tip sheet offers for this target, or why it can't be tipped. */
@@ -541,7 +544,7 @@ export async function paymentOptions(userId: string, target: { type: TipTargetTy
   const me = oid(userId);
   const t = await resolveTarget(me, target);
   if (!t.ok) return fail(t.reason, t.message);
-  const [creator, sol, evm, solMine, evmMine, opened, wallet] = await Promise.all([
+  const [creator, sol, evm, solMine, evmMine, opened, wallet, paidViews] = await Promise.all([
     User.findById(t.creatorUserId).select("name username avatarUrl").lean(),
     payoutAddress(t.creatorUserId, "solana"),
     payoutAddress(t.creatorUserId, "sepolia"),
@@ -549,6 +552,7 @@ export async function paymentOptions(userId: string, target: { type: TipTargetTy
     addressesOf(me, "sepolia"),
     hasOpenedBeryva(userId),
     getWallet(userId),
+    paidViewsFor(me, [t.paidPostId]),
   ]);
   return {
     ok: true,
@@ -560,6 +564,7 @@ export async function paymentOptions(userId: string, target: { type: TipTargetTy
         ...solMine.filter((w) => w.source !== "beryva").map((w) => ({ chain: "solana" as const, address: w.address, source: w.source as "signin" | "linked" })),
         ...evmMine.filter((w) => w.source !== "beryva").map((w) => ({ chain: "sepolia" as const, address: w.address, source: w.source as "signin" | "linked" })),
       ],
+      paid: t.paidPostId ? (paidViews.get(t.paidPostId.toString()) ?? null) : null,
     },
   };
 }

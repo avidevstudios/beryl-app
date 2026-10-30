@@ -243,7 +243,7 @@ export function MessageBubble({
               ))}
             </div>
           )}
-          {/* Phase I-5: a Beryva payment shows as its own card instead of its text. */}
+          {/* Phase I-5: a BitKorra payment shows as its own card instead of its text. */}
           {message.payment ? (
             <PaymentBubble payment={message.payment} isMine={isMine} />
           ) : (

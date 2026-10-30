@@ -62,7 +62,7 @@ describe("statements", () => {
     expect(st.opening).toBe(N(500));
     expect(st.rows.map((r) => [r.description, r.moneyIn, r.moneyOut])).toEqual([
       ["Deposit from Test Sender", N(20_000), 0],
-      [`To @${bob.user.username} (Beryva)`, 0, N(1_500)],
+      [`To @${bob.user.username} (BitKorra)`, 0, N(1_500)],
       ["Bank transfer to ADAEZE OKAFOR, Guaranty Trust Bank ending 6781", 0, N(4_000)],
       ["Bank transfer fee", 0, N(10)],
     ]);
@@ -72,7 +72,7 @@ describe("statements", () => {
     expect(st.mode).toContain("No real money");
 
     const bobs = await buildStatement(bob.userId, range.start, range.end);
-    expect(bobs.rows).toEqual([expect.objectContaining({ description: `From @${alice.user.username} (Beryva)`, moneyIn: N(1_500) })]);
+    expect(bobs.rows).toEqual([expect.objectContaining({ description: `From @${alice.user.username} (BitKorra)`, moneyIn: N(1_500) })]);
   });
 
   it("writes a CSV a spreadsheet can't be tricked by", async () => {
@@ -80,7 +80,7 @@ describe("statements", () => {
     const range = parseRange({ from: "2026-02-01", to: today() })!;
     const csv = statementCsv(await buildStatement(alice.userId, range.start, range.end));
     const lines = csv.trim().split("\r\n");
-    expect(lines[0]).toContain("Beryva statement");
+    expect(lines[0]).toContain("BitKorra statement");
     expect(lines).toContain("Date (WAT),Account,Description,Reference,Money in (NGN),Money out (NGN),Balance (NGN),Status");
     expect(csv).toContain(",NGN,Deposit from Test Sender,");
     expect(csv).toContain(",20000.00,,20000.00,completed");
@@ -99,7 +99,7 @@ describe("statements", () => {
     expect(Buffer.from(bytes.slice(0, 5)).toString()).toBe("%PDF-");
     const doc = await PDFDocument.load(bytes);
     expect(doc.getPageCount()).toBeGreaterThanOrEqual(1);
-    expect(doc.getTitle()).toBe("Beryva statement");
+    expect(doc.getTitle()).toBe("BitKorra statement");
     expect(pdfText("Ọlá ₦")).toBe("Ola ?");
   });
 

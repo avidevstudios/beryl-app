@@ -82,7 +82,7 @@ export function SendNairaScreen({ initialMode }: { initialMode: Mode }) {
           <Tabs
             label="Send to"
             items={[
-              { value: "user", label: "A Beryva user" },
+              { value: "user", label: "A BitKorra user" },
               { value: "bank", label: "A bank account" },
             ]}
             value={mode}
@@ -136,7 +136,7 @@ function UserForm({ onReviewed }: { onReviewed: (op: NairaOpView) => void }) {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3" noValidate>
-      <Field label="Beryl username" error={recipient.error instanceof ApiError ? recipient.error.message : undefined}>
+      <Field label="BitKorra username" error={recipient.error instanceof ApiError ? recipient.error.message : undefined}>
         {(p) => <Input {...p} autoComplete="off" autoCapitalize="none" placeholder="@username" value={username} onChange={(e) => setUsername(e.target.value)} />}
       </Field>
       {recipient.data && (
@@ -144,7 +144,7 @@ function UserForm({ onReviewed }: { onReviewed: (op: NairaOpView) => void }) {
           <PersonLine person={recipient.data.recipient} />
         </Card>
       )}
-      <Field label="Amount (₦)" error={amountError(amount) ?? undefined} hint="Free and instant between Beryva users.">
+      <Field label="Amount (₦)" error={amountError(amount) ?? undefined} hint="Free and instant between BitKorra users.">
         {(p) => <Input {...p} inputMode="decimal" placeholder="0" value={amount} onChange={(e) => setAmount(e.target.value)} />}
       </Field>
       <Field label="Note (optional)">{(p) => <Input {...p} maxLength={80} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
@@ -182,7 +182,7 @@ function BankForm({ summary, onReviewed }: { summary: NairaSummaryView; onReview
   if (!summary.payoutsReady) {
     return (
       <Notice title="Bank transfers aren't set up yet">
-        This server can&apos;t send to banks until its payout wallet is set. You can still send naira to Beryva users.
+        This server can&apos;t send to banks until its payout wallet is set. You can still send naira to BitKorra users.
       </Notice>
     );
   }
@@ -278,7 +278,7 @@ export function NairaReview({ op, sandbox, onBack }: { op: NairaOpView; sandbox:
       </Notice>
       <div className="flex flex-wrap gap-2">
         <Button size="lg" onClick={() => goToKeyPage(`/wallet/keys/naira/${op.opId}`)}>
-          Confirm with Beryva lock
+          Confirm with BitKorra lock
         </Button>
         <Button size="lg" variant="ghost" onClick={onBack}>
           Change something

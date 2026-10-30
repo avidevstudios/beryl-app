@@ -91,9 +91,9 @@ export type SendReason =
 export type SendFailure = { ok: false; reason: SendReason; message: string; resetAt?: Date; recipient?: PersonView | null };
 
 const MESSAGES: Partial<Record<SendReason, string>> = {
-  not_opened: "Open your Beryva wallet first.",
-  no_wallet: "Create your Beryva wallet first.",
-  locked: "Beryva is locked. Unlock it to continue.",
+  not_opened: "Open your BitKorra wallet first.",
+  no_wallet: "Create your BitKorra wallet first.",
+  locked: "BitKorra is locked. Unlock it to continue.",
   bad_input: "That send isn't valid. Check it and try again.",
   self_send: "That's your own address. Pick someone else to send to.",
   recipient_not_found: "No one with that username can be sent to. Check the spelling, or use their address.",
@@ -103,13 +103,13 @@ const MESSAGES: Partial<Record<SendReason, string>> = {
   not_found: "That send doesn't exist.",
   expired: "This review expired. Start the send again.",
   not_draft: "This send was already confirmed or cancelled.",
-  approval_required: "Confirm with your Beryva lock first.",
+  approval_required: "Confirm with your BitKorra lock first.",
   tx_changed: "The transaction changed after your lock check. Start again.",
-  wrong_signer: "That wasn't signed by your Beryva wallet. Nothing was sent.",
+  wrong_signer: "That wasn't signed by your BitKorra wallet. Nothing was sent.",
   malformed: "That signed transaction isn't valid. Nothing was sent.",
   chain_unavailable: "Couldn't reach the network. Check your connection and try again in a minute.",
-  swap_unavailable: "Beryva Swap isn't set up on this server yet.",
-  approval_needed: "Allow Beryva Swap to use this USDC first. It's a separate step with its own network fee.",
+  swap_unavailable: "BitKorra Swap isn't set up on this server yet.",
+  approval_needed: "Allow BitKorra Swap to use this USDC first. It's a separate step with its own network fee.",
   impact_too_high: "This swap would move the pool's price too much. Swap a smaller amount.",
   price_moved: "The pool's price moved past your slippage setting, so this swap would fail. Get a new quote and try again.",
   no_liquidity: "The swap pool is empty right now, so nothing can be swapped.",
@@ -235,7 +235,7 @@ export async function createDraft(actor: KeyActor, input: DraftInput): Promise<D
   if (input.to.kind === "name") {
     // Phase W-1: a name.beryl, read fresh from Solana devnet: its record for this asset's network.
     const name = nameFromRecipient(input.to.value);
-    if (!name) return failSend("invalid_address", "Enter a name like avidevstudios.beryl.");
+    if (!name) return failSend("invalid_address", `Enter a name like ${fullName("avidevstudios")}.`);
     const resolved = await resolveNameForAsset(name, asset as NameAsset);
     if (!resolved.ok) return failSend(resolved.reason === "unavailable" ? "chain_unavailable" : "recipient_not_found", resolved.message);
     const check = checkRecipientAddress(asset, resolved.address);
@@ -253,7 +253,7 @@ export async function createDraft(actor: KeyActor, input: DraftInput): Promise<D
       if (found.reason === "rate_limited") return failSend("rate_limited", undefined, { resetAt: found.resetAt });
       if (found.reason === "self") return failSend("self_send");
       if (found.reason === "no_wallet" && "recipient" in found) {
-        return failSend("recipient_no_wallet", `@${found.recipient?.username ?? input.to.value} hasn't set up a Beryva wallet yet.`, {
+        return failSend("recipient_no_wallet", `@${found.recipient?.username ?? input.to.value} hasn't set up a BitKorra wallet yet.`, {
           recipient: found.recipient ? strip(found.recipient) : null,
         });
       }
@@ -269,7 +269,7 @@ export async function createDraft(actor: KeyActor, input: DraftInput): Promise<D
     if (!chatCheck.ok) return failSend(chatCheck.reason);
     const person = await recipientForUser(target, asset);
     if (!person) return failSend("not_in_chat");
-    if (!person.address) return failSend("recipient_no_wallet", `${person.name} hasn't set up a Beryva wallet yet.`, { recipient: strip(person) });
+    if (!person.address) return failSend("recipient_no_wallet", `${person.name} hasn't set up a BitKorra wallet yet.`, { recipient: strip(person) });
     recipient = person;
     toAddress = person.address;
     via = "chat";

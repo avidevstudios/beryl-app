@@ -11,7 +11,7 @@ import { namesChain, address } from "@/server/beryva/names/chain";
 import { lookupName, nameLimited, readName, solanaWalletsOf, NamesUnavailableError } from "@/server/beryva/names/names.service";
 import { buildNameMessage, type NameIntent } from "@/lib/beryva/names/tx";
 import { decodePrimary, primaryPda, type NameRecords } from "@/lib/beryva/names/program";
-import { canonicalName, checkName } from "@/lib/beryva/names/rules";
+import { canonicalName, checkName, fullName } from "@/lib/beryva/names/rules";
 import { MIN_SOL_FOR_NAME_LAMPORTS, NAMES_PROGRAM_ID, SOLANA_FAUCET_URL } from "@/lib/beryva/names/config";
 import { checkRecipientAddress } from "@/lib/beryva/recipient-address";
 import { encodeSolMessage, solIntentHash } from "@/lib/beryva/tx/sol";
@@ -104,7 +104,7 @@ async function checkAction(owner: string, input: NameActionInput): Promise<Check
       const found = await lookupName(name, { fresh: true });
       if (found.status === "invalid") return fail("invalid_name", found.message);
       if (found.status === "reserved") return fail("reserved", found.message);
-      if (found.status === "taken") return fail("taken", `${name}.beryl is already taken.`);
+      if (found.status === "taken") return fail("taken", `${fullName(name)} is already taken.`);
       return { ok: true, intent: { action: "register", name, owner }, lamportsNeeded: MIN_SOL_FOR_NAME_LAMPORTS };
     }
     const chain = namesChain();
@@ -115,8 +115,8 @@ async function checkAction(owner: string, input: NameActionInput): Promise<Check
       return { ok: true, intent: { action: "clear_primary", name: primary, owner }, lamportsNeeded: fee };
     }
     const record = await readName(name, { fresh: true });
-    if (!record) return fail("not_found", `${name}.beryl isn't registered.`);
-    if (record.owner !== owner) return fail("not_owner", `${name}.beryl isn't held by this wallet.`);
+    if (!record) return fail("not_found", `${fullName(name)} isn't registered.`);
+    if (record.owner !== owner) return fail("not_owner", `${fullName(name)} isn't held by this wallet.`);
     switch (input.action) {
       case "set_primary":
         return { ok: true, intent: { action: "set_primary", name, owner }, lamportsNeeded: primary ? fee : MIN_SOL_FOR_NAME_LAMPORTS };
@@ -176,10 +176,10 @@ export async function createNameDraft(actor: KeyActor, input: NameActionInput): 
   const resetAt = await nameLimited("action", actor.userId);
   if (resetAt) return fail("rate_limited", "Too many tries. Wait a few minutes and try again.", { resetAt });
   if (typeof input.idempotencyKey !== "string" || !/^[A-Za-z0-9_-]{8,64}$/.test(input.idempotencyKey)) return fail("bad_input", "That request isn't valid. Start again.");
-  if (!(await hasOpenedBeryva(actor.userId))) return fail("not_opened", "Open your Beryva wallet first.");
+  if (!(await hasOpenedBeryva(actor.userId))) return fail("not_opened", "Open your BitKorra wallet first.");
   const wallet = await getWallet(actor.userId);
-  if (!wallet) return fail("no_wallet", "Create your Beryva wallet first.");
-  if (!(await checkGrant(actor.userId, actor.sessionId))) return fail("locked", "Beryva is locked. Unlock it to continue.");
+  if (!wallet) return fail("no_wallet", "Create your BitKorra wallet first.");
+  if (!(await checkGrant(actor.userId, actor.sessionId))) return fail("locked", "BitKorra is locked. Unlock it to continue.");
   const me = oid(actor.userId);
   const blocked = await moneyBlock(me, "sends");
   if (blocked) return fail(blocked.code, blocked.message);
@@ -244,7 +244,7 @@ export async function externalNameTx(
   if (resetAt) return fail("rate_limited", "Too many tries. Wait a few minutes and try again.", { resetAt });
   const mine = await solanaWalletsOf(userId);
   if (!mine.some((w) => w.source === "signin" && w.address === input.wallet)) {
-    return fail("not_your_wallet", "Add this wallet as a sign-in wallet in Settings first, so Beryl knows it's yours.");
+    return fail("not_your_wallet", "Add this wallet as a sign-in wallet in Settings first, so BitKorra knows it's yours.");
   }
   const checked = await checkAction(input.wallet, input);
   if (!checked.ok) return checked;

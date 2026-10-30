@@ -13,7 +13,7 @@ export default async function ConfirmNairaPage({ params }: { params: Promise<{ o
   const { opId } = await params;
   if (!/^[0-9a-f]{24}$/i.test(opId)) notFound();
   return (
-    <KeyPageFrame title="Confirm with Beryva lock">
+    <KeyPageFrame title="Confirm with BitKorra lock">
       <NairaConfirm userId={userId} opId={opId} />
     </KeyPageFrame>
   );

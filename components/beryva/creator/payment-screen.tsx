@@ -51,7 +51,7 @@ export function PaymentScreen({ paymentId }: { paymentId: string }) {
             {p.status === "draft" && next && (
               <>
                 <p className="text-sm text-text">
-                  {next.action === "approve" ? "Step 1 of 2: allow exactly this much test USDC for this payment." : p.steps.length > 1 ? "Step 2 of 2: the payment." : "Confirm it with your Beryva lock."}
+                  {next.action === "approve" ? "Step 1 of 2: allow exactly this much test USDC for this payment." : p.steps.length > 1 ? "Step 2 of 2: the payment." : "Confirm it with your BitKorra lock."}
                 </p>
                 <a href={`/wallet/keys/send/${next.sendId}`} className="inline-flex h-11 items-center self-start rounded bg-accent px-4 text-sm font-medium text-on-accent hover:bg-accent-hover">
                   Continue

@@ -231,7 +231,7 @@ describe("setup", () => {
     expect(await WalletAuditLog.findOne({ userId, action: "wallet_created" }).lean()).toMatchObject({ device: "Chrome on Windows", ip: "203.0.113.9" });
     const notes = await listNotifications(userId, {});
     expect(notes.items[0]).toMatchObject({ type: "beryva_security", detail: "wallet_created", href: "/wallet/security" });
-    expect(getLastCapturedEmail(`lock${n}@example.test`)?.subject).toBe("Your Beryva wallet was created");
+    expect(getLastCapturedEmail(`lock${n}@example.test`)?.subject).toBe("Your BitKorra wallet was created");
   });
 
   it("refuses a second wallet, a forged lock proof, a reused challenge and another session's challenge", async () => {
@@ -309,7 +309,7 @@ describe("PIN attempts", () => {
     expect(device).toMatchObject({ failedAttempts: PIN_LIMITS.wipeAfter, oprfKey: null });
     expect(device!.pinDisabledAt).toBeInstanceOf(Date);
     expect(await WalletAuditLog.countDocuments({ userId, action: "pin_wiped" })).toBe(1);
-    expect(getLastCapturedEmail(`lock${n}@example.test`)?.subject).toBe("Your Beryva PIN was turned off on a device");
+    expect(getLastCapturedEmail(`lock${n}@example.test`)?.subject).toBe("Your BitKorra PIN was turned off on a device");
 
     await rewindLastAttempt(browser.deviceId);
     expect(await browser.tryPin("482913")).toEqual({ ok: false, reason: "pin_disabled" });
@@ -365,7 +365,7 @@ describe("devices", () => {
     expect((await listNotifications(userId, {})).items[0]).toMatchObject({ detail: "device_revoked" });
   });
 
-  it("Settings, Devices: logging a session out revokes the Beryva device last used with it", async () => {
+  it("Settings, Devices: logging a session out revokes the BitKorra device last used with it", async () => {
     const { userId, browser } = await walletUser();
     const current = await makeSession(userId);
     expect(await revokeSession(userId, current, browser.actor.sessionId)).toEqual({ ok: true, revoked: 1 });

@@ -1,11 +1,13 @@
 "use client";
 
 import { useUnseenStatusCount } from "@/hooks/use-status";
+import { APP_BRAND } from "@/lib/brand";
 import type { NavBadge } from "@/components/nav/nav-config";
 
 /** Live values behind the navigation badges (the bell keeps its own count). */
 export function useNavBadges(): Record<NavBadge, number> {
-  const unseenStatus = useUnseenStatusCount().data?.count ?? 0;
+  // Phase S-1: Status is a Beryl area; BitKorra never asks for it.
+  const unseenStatus = useUnseenStatusCount(APP_BRAND === "beryl").data?.count ?? 0;
   return { "status-unseen": unseenStatus };
 }
 

@@ -54,7 +54,7 @@ export function NairaHome() {
 
       {noWallet ? (
         <Card className="flex flex-col gap-3">
-          <p className="text-sm text-text">Naira uses your Beryva wallet&apos;s lock to confirm every transfer. Create your Beryva wallet first.</p>
+          <p className="text-sm text-text">Naira uses your BitKorra wallet&apos;s lock to confirm every transfer. Create your BitKorra wallet first.</p>
           <a href="/wallet" className="inline-flex h-11 items-center self-start rounded bg-accent px-4 text-sm font-medium text-on-accent hover:bg-accent-hover">
             Go to your wallet
           </a>
@@ -154,7 +154,7 @@ function AccountCard({ summary: s }: { summary: NairaSummaryView }) {
     );
   }
 
-  const shareText = `Send naira to my Beryva account (${s.modes.accounts.mode === "sandbox" ? "sandbox, test money only" : "simulated, test money only"}):\nBank: ${a.bankName}\nAccount number: ${a.accountNumber}\nAccount name: ${a.accountName}`;
+  const shareText = `Send naira to my BitKorra account (${s.modes.accounts.mode === "sandbox" ? "sandbox, test money only" : "simulated, test money only"}):\nBank: ${a.bankName}\nAccount number: ${a.accountNumber}\nAccount name: ${a.accountName}`;
   const share = async () => {
     try {
       if (typeof navigator.share === "function") await navigator.share({ title: "My naira account", text: shareText });

@@ -35,7 +35,7 @@ export function StartOverScreen() {
     if (status.isLoading || !s) return <SkeletonList rows={2} label="Loading" />;
     if (!s.hasWallet) {
       return (
-        <Notice title="You don't have a Beryva wallet">
+        <Notice title="You don't have a BitKorra wallet">
           <a href="/wallet" className="font-medium text-accent-text hover:underline">Go to Wallet</a> to create one.
         </Notice>
       );
@@ -66,7 +66,7 @@ export function StartOverScreen() {
     return (
       <Card className="flex flex-col gap-3">
         <Notice tone="warning" title="Only if you've lost everything">
-          Use this only if you&apos;ve lost your recovery phrase and every device and passkey. Nobody, not even Beryva support, can recover the old wallet. Its funds
+          Use this only if you&apos;ve lost your recovery phrase and every device and passkey. Nobody, not even BitKorra support, can recover the old wallet. Its funds
           stay at its old addresses for good.
         </Notice>
         <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm text-text">

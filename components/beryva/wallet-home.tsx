@@ -75,7 +75,7 @@ export function WalletHome({ walletConnectProjectId, keyStatus }: { walletConnec
       </div>
 
       <header className="flex flex-wrap items-center gap-3">
-        <h1 className="font-display text-xl font-semibold text-text">Beryva wallet</h1>
+        <h1 className="font-display text-xl font-semibold text-text">BitKorra wallet</h1>
         <TestnetBadge />
         {hasWallet && <LockBadge locked={false} />}
         <span className="flex-1" />
@@ -185,8 +185,8 @@ export function WalletHome({ walletConnectProjectId, keyStatus }: { walletConnec
 
       <NeverAskForKeys />
       <p className="text-sm text-text-muted">
-        Linked wallets stay yours. Beryl only keeps their public address and can&apos;t move anything from them. Your Beryva wallet&apos;s keys are made and kept on your
-        devices: Beryl can&apos;t open it, and can never recover a lost recovery phrase.
+        Linked wallets stay yours. BitKorra only keeps their public address and can&apos;t move anything from them. Your BitKorra wallet&apos;s keys are made and kept on your
+        devices: BitKorra can&apos;t open it, and can never recover a lost recovery phrase.
       </p>
 
       {linking && (

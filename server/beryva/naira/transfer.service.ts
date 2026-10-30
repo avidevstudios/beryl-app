@@ -83,7 +83,7 @@ export async function nairaRecipient(actor: KeyActor, username: string): Promise
     BeryvaWallet.exists({ userId: user._id }),
   ]);
   if (blocked || !account || account.sendByUsername === false) return failNaira("recipient_not_found");
-  if (!wallet || !user.phoneVerified) return failNaira("recipient_not_ready", `@${user.username} can't receive naira yet: they need a Beryva wallet and a verified phone number.`);
+  if (!wallet || !user.phoneVerified) return failNaira("recipient_not_ready", `@${user.username} can't receive naira yet: they need a BitKorra wallet and a verified phone number.`);
   return { ok: true, recipient: { userId: user._id.toString(), name: user.name, username: user.username, avatarUrl: user.avatarUrl ?? null } };
 }
 
@@ -334,7 +334,7 @@ export async function confirmNairaOp(actor: KeyActor, opId: string): Promise<Nai
       bankCode: processing.bank!.bankCode,
       accountNumber: processing.bank!.accountNumber,
       accountName: processing.bank!.accountName,
-      narration: (processing.note || "Beryva transfer").slice(0, 100),
+      narration: (processing.note || "BitKorra transfer").slice(0, 100),
     });
   } catch (err) {
     // No answer: it may or may not have reached the provider. Its status is asked for later (same reference, never paid twice).

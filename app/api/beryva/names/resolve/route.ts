@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { Errors, jsonError, jsonOk } from "@/server/lib/api-response";
 import { beryvaRoute } from "@/server/beryva/http";
 import { nameLimited, resolveNameForAsset, type NameAsset } from "@/server/beryva/names/names.service";
-import { nameFromRecipient } from "@/lib/beryva/names/rules";
+import { fullName, nameFromRecipient } from "@/lib/beryva/names/rules";
 
 export const dynamic = "force-dynamic";
 
@@ -16,8 +16,8 @@ export async function GET(req: NextRequest) {
   if (resetAt) return Errors.rateLimited(resetAt);
   const name = nameFromRecipient(req.nextUrl.searchParams.get("name") ?? "");
   const asset = req.nextUrl.searchParams.get("asset") as NameAsset;
-  if (!name || !ASSETS.includes(asset)) return Errors.badRequest("Enter a name like avidevstudios.beryl.");
+  if (!name || !ASSETS.includes(asset)) return Errors.badRequest(`Enter a name like ${fullName("avidevstudios")}.`);
   const r = await resolveNameForAsset(name, asset);
   if (!r.ok) return jsonError(r.reason === "unavailable" ? 503 : r.reason === "not_found" ? 404 : 409, r.message, r.reason);
-  return jsonOk({ name: `${r.name}.beryl`, address: r.address });
+  return jsonOk({ name: fullName(r.name), address: r.address });
 }

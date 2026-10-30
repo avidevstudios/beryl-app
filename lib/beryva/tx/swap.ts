@@ -35,7 +35,7 @@ const usdc = () => getAddress(walletAsset("USDC")!.tokenAddress!);
 
 function contracts() {
   const c = swapContracts();
-  if (!c) throw new Error("Beryva Swap isn't deployed.");
+  if (!c) throw new Error("BitKorra Swap isn't deployed.");
   return c;
 }
 
@@ -77,10 +77,10 @@ export function describeSwapCall(call: { to: string; data: Hex | undefined; valu
     const d = decodeFunctionData({ abi: erc20Abi, data: call.data });
     if (d.functionName !== "approve") throw new Error("Only approve() is a swap step.");
     const [spender, amount] = d.args as [string, bigint];
-    if (getAddress(spender) !== getAddress(c.router)) throw new Error("That approval isn't for Beryva Swap.");
+    if (getAddress(spender) !== getAddress(c.router)) throw new Error("That approval isn't for BitKorra Swap.");
     return { kind: "approve", spender: getAddress(spender), amount };
   }
-  if (target !== getAddress(c.router)) throw new Error("Not Beryva Swap.");
+  if (target !== getAddress(c.router)) throw new Error("Not BitKorra Swap.");
   const d = decodeFunctionData({ abi: ROUTER_ABI, data: call.data });
   if (d.functionName === "swapExactETHForTokens") {
     const [minOut, path, recipient, deadline] = d.args as [bigint, readonly string[], string, bigint];

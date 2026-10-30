@@ -12,6 +12,7 @@ import {
   setDesktopNotificationsEnabled,
   type DesktopPermission,
 } from "@/lib/notifications";
+import { BRAND } from "@/lib/brand";
 
 function useDesktopState() {
   // Read after mount: permission and localStorage only exist in the browser.
@@ -42,7 +43,7 @@ export function DesktopNotificationsToggle() {
         <p className="text-text-muted">
           {state.permission === "denied"
             ? "Blocked in your browser settings. Allow notifications for this site to turn them on."
-            : "New messages and activity while Beryl is in the background. Muted chats stay quiet."}
+            : `New messages and activity while ${BRAND.name} is in the background. Muted chats stay quiet.`}
         </p>
       </div>
       <Switch
@@ -67,7 +68,7 @@ export function DesktopNotificationsPrompt() {
 
   return (
     <div className="mb-2 rounded-lg border border-hairline border-border bg-bg p-3 text-sm">
-      <p className="text-text">Get notified about new messages while Beryl is in the background?</p>
+      <p className="text-text">Get notified about new activity while {BRAND.name} is in the background?</p>
       <div className="mt-2 flex gap-2">
         <Button
           size="sm"

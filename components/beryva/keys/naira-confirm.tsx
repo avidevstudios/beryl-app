@@ -143,7 +143,7 @@ export function NairaConfirm({ userId, opId }: { userId: string; opId: string })
         await keys.wipe().catch(() => undefined);
         setError(
           "reason" in result && result.reason === "no_gate"
-            ? "This passkey can't confirm on this device yet. Use your PIN, then turn on passkey sends in Beryva security."
+            ? "This passkey can't confirm on this device yet. Use your PIN, then turn on passkey sends in BitKorra security."
             : "This device didn't give the passkey's secret, so it can't confirm here. Use your PIN instead."
         );
         return;
@@ -165,7 +165,7 @@ export function NairaConfirm({ userId, opId }: { userId: string; opId: string })
       <span className="flex flex-wrap gap-1.5">
         <Badge tone="warning">{op.provider === "monnify" ? "Sandbox" : "Simulated"}: no real money</Badge>
       </span>
-      <p className="text-sm text-text">Your Beryva lock confirms exactly this:</p>
+      <p className="text-sm text-text">Your BitKorra lock confirms exactly this:</p>
       <ReviewList>
         {op.kind === "buy" && op.trade ? (
           <>
@@ -175,7 +175,7 @@ export function NairaConfirm({ userId, opId }: { userId: string; opId: string })
             <ReviewRow label="Rate">{op.trade.rateFormatted}</ReviewRow>
             <ReviewRow label="Delivered to">
               <span className="flex flex-col gap-1">
-                <span>Your Beryva wallet on {op.trade.network}</span>
+                <span>Your BitKorra wallet on {op.trade.network}</span>
                 <code className="break-all font-mono text-sm">{op.trade.toAddress}</code>
               </span>
             </ReviewRow>
@@ -214,7 +214,7 @@ export function NairaConfirm({ userId, opId }: { userId: string; opId: string })
                 Try again after {new Date(lockedUntil).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.
               </Notice>
             )}
-            <PinField label="Beryva PIN" value={pin} onChange={setPin} error={error} autoFocus disabled={Boolean(lockedUntil) || pending !== null} />
+            <PinField label="BitKorra PIN" value={pin} onChange={setPin} error={error} autoFocus disabled={Boolean(lockedUntil) || pending !== null} />
             <div className="flex flex-wrap gap-2">
               {!lockedUntil && (
                 <Button type="submit" size="lg" loading={pending === "pin"} loadingText="Checking…" disabled={pending === "passkey"}>

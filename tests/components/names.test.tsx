@@ -32,6 +32,8 @@ import LoginPage from "@/app/(auth)/login/page";
 import { buildNameMessage } from "@/lib/beryva/names/tx";
 import { encodeSolMessage, solIntentHash } from "@/lib/beryva/tx/sol";
 import { NAMES_PROGRAM_ID } from "@/lib/beryva/names/config";
+import { fullName } from "@/lib/beryva/names/rules";
+import { APP_BRAND, BRAND } from "@/lib/brand";
 
 const DEVICE = "11111111-1111-4111-8111-111111111111";
 const SOL = "oeYf6KAJkLYhBuR8CiGc6L4D4Xtfepr85fuDgA9kq96";
@@ -137,7 +139,7 @@ const withClient = (node: ReactNode) =>
   );
 
 describe("Wallet → Names", () => {
-  it("lists the person's names with their primary, and claims a free name with the Beryva wallet on the key page", async () => {
+  it("lists the person's names with their primary, and claims a free name with the BitKorra wallet on the key page", async () => {
     const user = userEvent.setup();
     routes = [
       ["GET /api/beryva/keys/status", { status: keyStatus() }],
@@ -146,11 +148,11 @@ describe("Wallet → Names", () => {
       ["POST /api/beryva/names/actions", { send: { sendId: "b".repeat(24) } }],
     ];
     withClient(<NamesScreen stepId={null} />);
-    expect(await screen.findByText("ada.beryl")).toBeInTheDocument();
+    expect(await screen.findByText(fullName("ada"))).toBeInTheDocument();
     expect(screen.getByText("Primary")).toBeInTheDocument();
     await user.type(screen.getByLabelText("Name"), "Bob");
-    expect(await screen.findByText("bob.beryl is free.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Claim bob.beryl" }));
+    expect(await screen.findByText(`${fullName("bob")} is free.`)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: `Claim ${fullName("bob")}` }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith(`/wallet/keys/send/${"b".repeat(24)}`));
     const sent = calls.find((c) => c.key === "POST /api/beryva/names/actions")!.body as Record<string, unknown>;
     expect(sent).toMatchObject({ action: "register", name: "bob", wallet: "beryva" });
@@ -166,7 +168,7 @@ describe("Wallet → Names", () => {
     withClient(<NamesScreen stepId={null} />);
     expect(await screen.findByText("You don't have a name yet.")).toBeInTheDocument();
     await user.type(screen.getByLabelText("Name"), "support");
-    expect(await screen.findByText("That name is reserved for Beryl.")).toBeInTheDocument();
+    expect(await screen.findByText("That name is reserved.")).toBeInTheDocument();
     await user.clear(screen.getByLabelText("Name"));
     await user.type(screen.getByLabelText("Name"), "-ab");
     expect(await screen.findByText("A name can't start or end with a hyphen.")).toBeInTheDocument();
@@ -192,19 +194,19 @@ describe("Wallet → Names", () => {
     ];
     withClient(<NamesScreen stepId={null} />);
     await user.click(await screen.findByRole("button", { name: "Release" }));
-    expect(screen.getByText("Release ada.beryl?")).toBeInTheDocument();
+    expect(screen.getByText(`Release ${fullName("ada")}?`)).toBeInTheDocument();
     expect(calls.some((c) => c.key === "POST /api/beryva/names/actions")).toBe(false);
-    await user.click(screen.getByRole("button", { name: "Release ada.beryl" }));
+    await user.click(screen.getByRole("button", { name: `Release ${fullName("ada")}` }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith(`/wallet/keys/send/${"c".repeat(24)}`));
     await user.click(screen.getByRole("button", { name: "Transfer" }));
     expect(screen.getByText("Transfer for good")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Transfer ada.beryl" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: `Transfer ${fullName("ada")}` })).toBeDisabled();
   });
 
-  it("goes to unlock when Beryva is locked", async () => {
+  it("goes to unlock when BitKorra is locked", async () => {
     routes = [
       ["GET /api/beryva/keys/status", { status: { ...keyStatus(), unlocked: false, unlock: null } }],
-      ["GET /api/beryva/names/mine", { __status: 423, error: { message: "Beryva is locked.", code: "locked" } }],
+      ["GET /api/beryva/names/mine", { __status: 423, error: { message: "BitKorra is locked.", code: "locked" } }],
     ];
     withClient(<NamesScreen stepId={null} />);
     await waitFor(() => expect(replace).toHaveBeenCalledWith(expect.stringContaining("/wallet/keys/unlock")));
@@ -224,10 +226,10 @@ describe("name steps on the confirm key page", () => {
     sendFlowsMock.confirmSendWithPin.mockResolvedValue({ ok: true });
     sendFlowsMock.signAndSubmit.mockResolvedValue({ send: nameSend({ status: "pending" }) });
     withClient(<SendConfirm userId="u1" sendId={"a".repeat(24)} />);
-    expect(await screen.findByText("bob.beryl")).toBeInTheDocument();
+    expect(await screen.findByText(fullName("bob"))).toBeInTheDocument();
     expect(screen.getByText("Claim")).toBeInTheDocument();
     expect(screen.getByText(/locks a little test SOL as rent/)).toBeInTheDocument();
-    await user.type(screen.getByLabelText("Beryva PIN"), "482913");
+    await user.type(screen.getByLabelText("BitKorra PIN"), "482913");
     await user.click(screen.getByRole("button", { name: "Confirm" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith(`/wallet/names?step=${"a".repeat(24)}`));
     expect(sendFlowsMock.signAndSubmit).toHaveBeenCalledWith(
@@ -243,7 +245,7 @@ describe("name steps on the confirm key page", () => {
       ["POST /api/beryva/sends/", { send: nameSend(), unsigned: { payload: encodeSolMessage(m), intentHash: solIntentHash(m) }, ownBtc: null }],
     ];
     withClient(<SendConfirm userId="u1" sendId={"a".repeat(24)} />);
-    expect(await screen.findByText(/isn't one Beryva can show you clearly/)).toBeInTheDocument();
+    expect(await screen.findByText(/isn't one BitKorra can show you clearly/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back to Names" })).toHaveAttribute("href", "/wallet/names");
     expect(sendFlowsMock.signAndSubmit).not.toHaveBeenCalled();
   });
@@ -277,11 +279,17 @@ describe("Settings → Sign-in", () => {
   });
 });
 
+/** Phase S-1: Beryl opens on email (wallet one tap away); BitKorra opens on the wallet step. */
+async function openWalletStep(user: ReturnType<typeof userEvent.setup>) {
+  if (APP_BRAND === "beryl") await user.click(screen.getByRole("button", { name: "Sign in with a wallet" }));
+  else expect(screen.queryByLabelText("Email address")).toBeNull();
+}
+
 describe("signing in with a wallet", () => {
   it("offers wallet sign-in next to email, and says what to install when there's no wallet", async () => {
     const user = userEvent.setup();
     withClient(<LoginPage />);
-    await user.click(screen.getByRole("button", { name: "Sign in with a wallet" }));
+    await openWalletStep(user);
     expect(await screen.findByText(/No wallet found in this browser/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Use email instead" }));
     expect(screen.getByLabelText("Email address")).toBeInTheDocument();
@@ -306,9 +314,9 @@ describe("signing in with a wallet", () => {
       ["POST /api/auth/wallet/verify", { newUser: false }],
     ];
     withClient(<LoginPage />);
-    await user.click(screen.getByRole("button", { name: "Sign in with a wallet" }));
+    await openWalletStep(user);
     await user.click(await screen.findByRole("button", { name: /Phantom/ }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/chat"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith(BRAND.homePath));
     expect(calls.find((c) => c.key === "POST /api/auth/wallet/message")!.body).toEqual({ chain: "solana", address: SOL });
     expect(calls.find((c) => c.key === "POST /api/auth/wallet/verify")!.body).toMatchObject({ chain: "solana", signature: Buffer.from(new Uint8Array(64).fill(7)).toString("base64") });
     window.removeEventListener("wallet-standard:app-ready", onReady);
@@ -332,7 +340,7 @@ describe("signing in with a wallet", () => {
       ["POST /api/auth/wallet/verify", { newUser: true }],
     ];
     withClient(<LoginPage />);
-    await user.click(screen.getByRole("button", { name: "Sign in with a wallet" }));
+    await openWalletStep(user);
     await user.click(await screen.findByRole("button", { name: /Phantom/ }));
     expect(await screen.findByText("Only your wallet can get you back in")).toBeInTheDocument();
     expect(screen.getByLabelText("Your name")).toBeInTheDocument();

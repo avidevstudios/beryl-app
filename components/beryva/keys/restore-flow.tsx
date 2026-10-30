@@ -35,7 +35,7 @@ export function RestoreFlow({ userId }: { userId: string }) {
   if (!ctx) return <p className="text-sm text-text-muted">Loading…</p>;
   if (!ctx.status.hasWallet) {
     return (
-      <Notice title="There's no Beryva wallet on your account">
+      <Notice title="There's no BitKorra wallet on your account">
         <a href="/wallet" className="font-medium text-accent-text hover:underline">Go to Wallet</a> to create one.
       </Notice>
     );
@@ -83,7 +83,7 @@ export function RestoreFlow({ userId }: { userId: string }) {
       await keys.wipe();
       setStep("done");
     } catch (err) {
-      setError(err instanceof PasskeyCancelledError ? "No passkey was added. You can add one later in Beryva security." : errorText(err));
+      setError(err instanceof PasskeyCancelledError ? "No passkey was added. You can add one later in BitKorra security." : errorText(err));
     } finally {
       setPending(false);
     }
@@ -94,8 +94,8 @@ export function RestoreFlow({ userId }: { userId: string }) {
       {step === "phrase" && (
         <Card>
           <form onSubmit={submitPhrase} className="flex flex-col gap-3" noValidate>
-          <Notice tone="warning" title="Only type your recovery phrase here, in the Beryl app">
-            Beryl will never ask for it anywhere else: not by email, chat, phone or on another website. Anyone who does is trying to steal your wallet.
+          <Notice tone="warning" title="Only type your recovery phrase here, in the BitKorra app">
+            BitKorra will never ask for it anywhere else: not by email, chat, phone or on another website. Anyone who does is trying to steal your wallet.
           </Notice>
           <div className="flex flex-col gap-1.5">
             <label htmlFor={fieldId} className="text-sm font-medium text-text">
@@ -138,7 +138,7 @@ export function RestoreFlow({ userId }: { userId: string }) {
       {step === "passkey" && (
         <Card className="flex flex-col gap-3">
           <h2 className="font-medium text-text">Add a passkey on this device?</h2>
-          <p className="text-sm text-text">Unlock Beryva with Face ID, a fingerprint or your screen lock instead of the PIN.</p>
+          <p className="text-sm text-text">Unlock BitKorra with Face ID, a fingerprint or your screen lock instead of the PIN.</p>
           {error && (
             <p role="alert" className="text-sm text-danger">
               {error}
@@ -163,7 +163,7 @@ export function RestoreFlow({ userId }: { userId: string }) {
       {step === "done" && (
         <Card className="flex flex-col gap-3">
           <h2 className="font-medium text-text">Your wallet is restored on this device</h2>
-          <p className="text-sm text-text">If you didn&apos;t expect to need your phrase, check Beryva security for devices you don&apos;t know.</p>
+          <p className="text-sm text-text">If you didn&apos;t expect to need your phrase, check BitKorra security for devices you don&apos;t know.</p>
           <a href="/wallet" className="inline-flex h-11 items-center self-start rounded bg-accent px-4 text-sm font-medium text-on-accent hover:bg-accent-hover">
             Open my wallet
           </a>

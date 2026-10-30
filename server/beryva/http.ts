@@ -22,7 +22,7 @@ export async function beryvaRoute(
   req: NextRequest,
   opts: { lockGate?: boolean } = {}
 ): Promise<{ ok: true; userId: string; sessionId: string; context: () => Promise<BeryvaRequestContext> } | { ok: false; response: Response }> {
-  if (!isBeryvaEnabled()) return { ok: false, response: jsonError(404, "Beryva isn't available.", "beryva_disabled") };
+  if (!isBeryvaEnabled()) return { ok: false, response: jsonError(404, "BitKorra isn't available.", "beryva_disabled") };
   const session = await getCurrentSession();
   if (!session) return { ok: false, response: Errors.unauthorized() };
   // Phase A-1: the "whole money area" kill switch. Webhooks and reconciliation don't come through here, so money arriving still lands.
@@ -50,22 +50,22 @@ export async function readJson(req: NextRequest): Promise<unknown> {
 }
 
 const FAILURES: Record<Exclude<WalletFailure["reason"], "rate_limited">, { status: number; message: string }> = {
-  not_opened: { status: 403, message: "Open your Beryva wallet first." },
+  not_opened: { status: 403, message: "Open your BitKorra wallet first." },
   invalid_address: { status: 400, message: "That isn't a valid wallet address." },
   limit_reached: { status: 409, message: `You can link up to ${MAX_LINKED_WALLETS} wallets. Unlink one to add another.` },
   not_found: { status: 404, message: "That wallet isn't linked to your account." },
   invalid_nickname: { status: 400, message: "That nickname isn't allowed." },
   malformed: { status: 400, message: "That sign-in message isn't valid. Start again." },
-  wrong_domain: { status: 400, message: "That sign-in message was made for a different site. Start again from Beryl." },
-  wrong_uri: { status: 400, message: "That sign-in message was made for a different site. Start again from Beryl." },
-  wrong_chain: { status: 400, message: "That sign-in message is for a different network. Beryva only uses Sepolia." },
+  wrong_domain: { status: 400, message: "That sign-in message was made for a different site. Start again from BitKorra." },
+  wrong_uri: { status: 400, message: "That sign-in message was made for a different site. Start again from BitKorra." },
+  wrong_chain: { status: 400, message: "That sign-in message is for a different network. BitKorra only uses Sepolia." },
   expired: { status: 400, message: "That sign-in message expired. Start again." },
   not_yet_valid: { status: 400, message: "That sign-in message isn't valid yet. Check your device's clock and start again." },
   nonce_unknown: { status: 400, message: "That sign-in message wasn't issued for you. Start again." },
   nonce_used: { status: 409, message: "That sign-in message was already used. Start again." },
-  message_mismatch: { status: 400, message: "The signed message doesn't match the one Beryl sent. Start again." },
+  message_mismatch: { status: 400, message: "The signed message doesn't match the one BitKorra sent. Start again." },
   bad_signature: { status: 400, message: "That signature doesn't match this wallet. Sign with the wallet you're linking." },
-  linked_elsewhere: { status: 409, message: "This wallet is already linked to another Beryl account." },
+  linked_elsewhere: { status: 409, message: "This wallet is already linked to another BitKorra account." },
   chain_unavailable: { status: 503, message: "Couldn't reach the Sepolia network. Try again in a minute." },
 };
 
@@ -77,33 +77,33 @@ export function walletFailure(failure: WalletFailure): Response {
 
 // Phase I-4: the in-app wallet and the Beryva lock.
 const LOCK_FAILURES: Record<Exclude<LockReason, "rate_limited">, { status: number; message: string }> = {
-  not_opened: { status: 403, message: "Open your Beryva wallet first." },
-  no_wallet: { status: 404, message: "You don't have a Beryva wallet yet." },
-  wallet_exists: { status: 409, message: "You already have a Beryva wallet." },
-  locked: { status: 423, message: "Beryva is locked. Unlock it to continue." },
+  not_opened: { status: 403, message: "Open your BitKorra wallet first." },
+  no_wallet: { status: 404, message: "You don't have a BitKorra wallet yet." },
+  wallet_exists: { status: 409, message: "You already have a BitKorra wallet." },
+  locked: { status: 423, message: "BitKorra is locked. Unlock it to continue." },
   challenge_invalid: { status: 409, message: "That request expired or was already used. Try again." },
   bad_device_signature: { status: 403, message: "This device couldn't be checked. Restore your wallet on it again." },
-  device_unknown: { status: 404, message: "This device isn't set up for your Beryva wallet." },
-  device_revoked: { status: 403, message: "This device was removed from your Beryva wallet. Unlock with a passkey or your recovery phrase to set it up again." },
+  device_unknown: { status: 404, message: "This device isn't set up for your BitKorra wallet." },
+  device_revoked: { status: 403, message: "This device was removed from your BitKorra wallet. Unlock with a passkey or your recovery phrase to set it up again." },
   pin_not_set: { status: 409, message: "There's no PIN on this device yet." },
   pin_disabled: { status: 403, message: `The PIN on this device was turned off after ${PIN_LIMITS.wipeAfter} wrong tries. Unlock with a passkey or your recovery phrase, then set a new PIN.` },
   pin_locked: { status: 429, message: "Too many wrong PINs. Wait before trying again." },
   bad_input: { status: 400, message: "That request isn't valid." },
   bad_proof: { status: 403, message: "That didn't open your wallet. Try again." },
   phrase_mismatch: { status: 400, message: "That recovery phrase belongs to a different wallet. Check the words and try again." },
-  no_slot: { status: 409, message: "This passkey can unlock Beryva but can't open your wallet on its own. Use your PIN instead." },
-  no_passkey: { status: 404, message: "There's no passkey for your Beryva wallet yet." },
+  no_slot: { status: 409, message: "This passkey can unlock BitKorra but can't open your wallet on its own. Use your PIN instead." },
+  no_passkey: { status: 404, message: "There's no passkey for your BitKorra wallet yet." },
   passkey_failed: { status: 400, message: "That passkey couldn't be checked. Try again." },
-  passkey_unknown: { status: 404, message: "That passkey isn't set up for your Beryva wallet." },
+  passkey_unknown: { status: 404, message: "That passkey isn't set up for your BitKorra wallet." },
   passkey_limit: { status: 409, message: "You have the most passkeys allowed. Remove one to add another." },
   elevation_required: { status: 403, message: "Unlock again to add a passkey." },
   start_over_pending: { status: 409, message: "Starting over is already in progress." },
   no_start_over: { status: 404, message: "There's no start over to cancel." },
   code_invalid: { status: 400, message: "That code isn't right. Check the email and try again." },
   code_expired: { status: 400, message: "That code expired or was used too many times. Ask for a new one." },
-  server_misconfigured: { status: 503, message: "Beryva isn't set up on this server yet." },
+  server_misconfigured: { status: 503, message: "BitKorra isn't set up on this server yet." },
   send_unknown: { status: 409, message: "This send can't be confirmed anymore. Start it again." },
-  gate_not_set: { status: 409, message: "Your passkey can't confirm sends on this device yet. Use your PIN, then turn it on in Beryva security." },
+  gate_not_set: { status: 409, message: "Your passkey can't confirm sends on this device yet. Use your PIN, then turn it on in BitKorra security." },
 };
 
 /** Phase I-5: a send that can't go ahead. The message comes from the service (it often names amounts). */

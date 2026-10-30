@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { middleware, config } from "@/middleware";
-import { buildCsp, createNonce, PERMISSIONS_POLICY } from "@/lib/security/headers";
+import { buildCsp, createNonce, permissionsPolicy, PERMISSIONS_POLICY } from "@/lib/security/headers";
 import { allowedOrigins, supabaseOrigins } from "@/lib/security/allowed-origins";
 
 const SUPABASE = "https://abcdefghij.supabase.co";
@@ -88,7 +88,8 @@ describe("security headers (production)", () => {
   });
 
   it("allows camera and microphone for this origin only, and turns unused features off", () => {
-    const policy = new Map(PERMISSIONS_POLICY.split(", ").map((p) => p.split("=") as [string, string]));
+    // Phase S-1: calls are Beryl's; BitKorra turns camera and microphone off (tests/brand-middleware.test.ts).
+    const policy = new Map(permissionsPolicy("beryl").split(", ").map((p) => p.split("=") as [string, string]));
     expect(policy.get("camera")).toBe("(self)");
     expect(policy.get("microphone")).toBe("(self)");
     for (const off of ["geolocation", "payment", "usb", "display-capture"]) expect(policy.get(off)).toBe("()");

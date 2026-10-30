@@ -5,20 +5,39 @@ import { NONCE_HEADER } from "@/lib/security/headers";
 import { Providers } from "@/app/providers";
 import { bodyFont, displayFont } from "@/app/fonts";
 import { themeInitScript } from "@/lib/theme";
+import { BRAND } from "@/lib/brand";
 import "./globals.css";
 
-const description = "Chat one to one or in groups, make voice and video calls, share status updates and post short videos.";
+const { name, description } = BRAND;
+// Phase S-1: each brand's favicon, app icons and share image are in public/brand/<brand>
+// (next.config.js points /favicon.ico there); app/manifest.ts lists the app icons.
+const assets = `/brand/${BRAND.key}`;
+const shareAlt =
+  BRAND.key === "bitkorra"
+    ? "BitKorra: an orange tile with a K next to the name BitKorra, on a dark background, and the words Test networks only."
+    : "Beryl: an orange tile with the letter B next to the name Beryl, on a dark background.";
 
-// The favicon, app icons and share image are the files next to this layout
-// (favicon.ico, icon.png, apple-icon.png, opengraph-image.png, twitter-image.png)
-// and app/manifest.ts; Next adds their tags.
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"),
-  title: { default: "Beryl", template: "%s | Beryl" },
+  title: { default: name, template: `%s | ${name}` },
   description,
-  applicationName: "Beryl",
-  openGraph: { type: "website", siteName: "Beryl", title: "Beryl", description },
-  twitter: { card: "summary_large_image", title: "Beryl", description },
+  applicationName: name,
+  icons: {
+    icon: [
+      { url: `${assets}/favicon.ico`, sizes: "48x48" },
+      { url: `${assets}/icon-192.png`, sizes: "192x192", type: "image/png" },
+      { url: `${assets}/icon-512.png`, sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: `${assets}/apple-icon.png`, sizes: "180x180", type: "image/png" }],
+  },
+  openGraph: {
+    type: "website",
+    siteName: name,
+    title: name,
+    description,
+    images: [{ url: `${assets}/opengraph-image.png`, width: 1200, height: 630, alt: shareAlt }],
+  },
+  twitter: { card: "summary_large_image", title: name, description, images: [{ url: `${assets}/twitter-image.png`, alt: shareAlt }] },
 };
 
 export const viewport: Viewport = {

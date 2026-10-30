@@ -90,30 +90,30 @@ export function describeNotification(n: AppNotification): { actorName: string; a
       // Phase W-2: tips and paid posts. `detail` is "event|amount|coin".
       if (event === "tip_received") return { actorName, action: `tipped you ${what}. It's in your wallet.` };
       if (event === "sale_received") return { actorName, action: `bought your paid post for ${what}. It's in your wallet.` };
-      if (event === "tip_sent") return { actorName: "Beryva", action: `Your tip of ${what} went through.` };
-      if (event === "purchase_done") return { actorName: "Beryva", action: `You unlocked a paid post for ${what}.` };
+      if (event === "tip_sent") return { actorName: "BitKorra", action: `Your tip of ${what} went through.` };
+      if (event === "purchase_done") return { actorName: "BitKorra", action: `You unlocked a paid post for ${what}.` };
       // Phase I-6: Beryva Swap.
-      if (event === "swap_sent") return { actorName: "Beryva", action: `Your swap of ${what} for about ${amountOut} ${symbolOut} is on its way.` };
-      if (event === "swap_confirmed") return { actorName: "Beryva", action: `Your swap is confirmed: ${what} for ${amountOut} ${symbolOut}.` };
-      if (event === "swap_failed") return { actorName: "Beryva", action: `Your swap of ${what} didn't go through. Open it to see why.` };
+      if (event === "swap_sent") return { actorName: "BitKorra", action: `Your swap of ${what} for about ${amountOut} ${symbolOut} is on its way.` };
+      if (event === "swap_confirmed") return { actorName: "BitKorra", action: `Your swap is confirmed: ${what} for ${amountOut} ${symbolOut}.` };
+      if (event === "swap_failed") return { actorName: "BitKorra", action: `Your swap of ${what} didn't go through. Open it to see why.` };
       // Phase I-7: naira. `detail` is "event|₦amount|extra".
       if (event?.startsWith("naira_")) {
         const naira = amount;
-        if (event === "naira_deposit") return { actorName: "Beryva", action: `${naira} arrived in your naira account.` };
+        if (event === "naira_deposit") return { actorName: "BitKorra", action: `${naira} arrived in your naira account.` };
         if (event === "naira_received_from") return { actorName, action: `sent you ${naira}. It's in your naira balance.` };
-        if (event === "naira_sent") return { actorName: "Beryva", action: `You sent ${naira}${symbol ? ` to ${symbol}` : ""}.` };
-        if (event === "naira_payout_done") return { actorName: "Beryva", action: `Your bank transfer of ${naira} went through.` };
-        if (event === "naira_payout_failed") return { actorName: "Beryva", action: `Your bank transfer of ${naira} didn't go through. The money is back in your naira balance.` };
-        if (event === "naira_buy_done") return { actorName: "Beryva", action: `You bought ${symbol} for ${naira}. It's in your Beryva wallet.` };
-        if (event === "naira_buy_failed") return { actorName: "Beryva", action: `Your buy for ${naira} didn't go through. The naira is back in your balance.` };
-        if (event === "naira_sell_done") return { actorName: "Beryva", action: `You sold ${symbol}. ${naira} is in your naira balance.` };
-        return { actorName: "Beryva", action: `Your sale of ${symbol || "crypto"} didn't go through. Open it to see why.` };
+        if (event === "naira_sent") return { actorName: "BitKorra", action: `You sent ${naira}${symbol ? ` to ${symbol}` : ""}.` };
+        if (event === "naira_payout_done") return { actorName: "BitKorra", action: `Your bank transfer of ${naira} went through.` };
+        if (event === "naira_payout_failed") return { actorName: "BitKorra", action: `Your bank transfer of ${naira} didn't go through. The money is back in your naira balance.` };
+        if (event === "naira_buy_done") return { actorName: "BitKorra", action: `You bought ${symbol} for ${naira}. It's in your BitKorra wallet.` };
+        if (event === "naira_buy_failed") return { actorName: "BitKorra", action: `Your buy for ${naira} didn't go through. The naira is back in your balance.` };
+        if (event === "naira_sell_done") return { actorName: "BitKorra", action: `You sold ${symbol}. ${naira} is in your naira balance.` };
+        return { actorName: "BitKorra", action: `Your sale of ${symbol || "crypto"} didn't go through. Open it to see why.` };
       }
-      if (event === "received_from") return { actorName, action: `sent you ${what}. It's in your Beryva wallet.` };
-      if (event === "received") return { actorName: "Beryva", action: `You received ${what} in your Beryva wallet.` };
-      if (event === "sent") return { actorName: "Beryva", action: `You sent ${what}. It's on its way.` };
-      if (event === "confirmed") return { actorName: "Beryva", action: `Your send of ${what} is confirmed.` };
-      return { actorName: "Beryva", action: `Your send of ${what} didn't go through. Open it to see why.` };
+      if (event === "received_from") return { actorName, action: `sent you ${what}. It's in your BitKorra wallet.` };
+      if (event === "received") return { actorName: "BitKorra", action: `You received ${what} in your BitKorra wallet.` };
+      if (event === "sent") return { actorName: "BitKorra", action: `You sent ${what}. It's on its way.` };
+      if (event === "confirmed") return { actorName: "BitKorra", action: `Your send of ${what} is confirmed.` };
+      return { actorName: "BitKorra", action: `Your send of ${what} didn't go through. Open it to see why.` };
     }
     case "message_reaction":
       return {

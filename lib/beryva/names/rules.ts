@@ -1,4 +1,4 @@
-import { MAX_NAME_LEN, MIN_NAME_LEN, NAME_SUFFIX, RESERVED_NAMES } from "@/lib/beryva/names/config";
+import { MAX_NAME_LEN, MIN_NAME_LEN, NAME_SUFFIX, NAME_SUFFIXES, RESERVED_NAMES } from "@/lib/beryva/names/config";
 
 /**
  * Phase W-1: the name rules, the same as the program's
@@ -13,13 +13,19 @@ export const NAME_PROBLEM_TEXT: Record<NameProblem, string> = {
   too_long: `A name has at most ${MAX_NAME_LEN} characters.`,
   bad_character: "Use only lowercase letters, numbers and hyphens.",
   edge_hyphen: "A name can't start or end with a hyphen.",
-  reserved: "That name is reserved for Beryl.",
+  reserved: "That name is reserved.",
 };
 
-/** What a person typed, as the program wants it: trimmed, lowercased, without ".beryl". */
+/** The ending typed after a name (".beryl" or ".korra"), or null. */
+function suffixOf(lowered: string): string | null {
+  return NAME_SUFFIXES.find((s) => lowered.endsWith(s)) ?? null;
+}
+
+/** What a person typed, as the program wants it: trimmed, lowercased, without ".beryl" or ".korra". */
 export function canonicalName(input: string): string {
   const lowered = input.trim().toLowerCase();
-  return lowered.endsWith(NAME_SUFFIX) ? lowered.slice(0, -NAME_SUFFIX.length) : lowered;
+  const suffix = suffixOf(lowered);
+  return suffix ? lowered.slice(0, -suffix.length) : lowered;
 }
 
 /** The shape rules (not the reserved list), on an already canonical name. */
@@ -43,10 +49,10 @@ export function nameForRegistration(input: string): { name: string; problem: Nam
   return { name, problem };
 }
 
-/** "avidevstudios" or "avidevstudios.beryl" typed as a send recipient: the canonical name, or null when it isn't one. */
+/** "avidevstudios.beryl" or "avidevstudios.korra" typed as a send recipient: the canonical name, or null when it isn't one. */
 export function nameFromRecipient(input: string): string | null {
   const trimmed = input.trim();
-  if (!trimmed.toLowerCase().endsWith(NAME_SUFFIX)) return null;
+  if (!suffixOf(trimmed.toLowerCase())) return null;
   const name = canonicalName(trimmed);
   return checkName(name) ? null : name;
 }

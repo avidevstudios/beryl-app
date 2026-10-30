@@ -249,7 +249,7 @@ describe("USDC to ETH and its approval", () => {
     if (!submitted.ok) throw new Error(submitted.message);
     expect(describeEvm(prepared.unsigned.payload as Hex)).toMatchObject({ kind: "approve", to: CONTRACTS.router, amount: parseUnits("250", 6) });
     expect(await BeryvaTransfer.findOne({ userId: ctx.user._id, kind: "approve" }).lean()).toMatchObject({ asset: "USDC", amount: parseUnits("250", 6).toString() });
-    expect((await WalletAuditLog.findOne({ userId: ctx.user._id, action: "swap_broadcast" }).lean())!.detail).toMatch(/^allow Beryva Swap to use 250 USDC/);
+    expect((await WalletAuditLog.findOne({ userId: ctx.user._id, action: "swap_broadcast" }).lean())!.detail).toMatch(/^allow BitKorra Swap to use 250 USDC/);
     // No payment notification for an approval step.
     expect(await Notification.countDocuments({ userId: ctx.user._id, type: "beryva_payment" })).toBe(0);
 
@@ -291,7 +291,7 @@ describe("the key worker", () => {
     ).toThrow(/doesn't pay out to your wallet/);
   });
 
-  it("only reads approvals for Beryva Swap's router, and router calls on the right path", async () => {
+  it("only reads approvals for BitKorra Swap's router, and router calls on the right path", async () => {
     const other = { ...CONTRACTS, router: "0x4444444444444444444444444444444444444444" as const };
     const call = buildSwapCall({ from: "ETH", amountIn: 1n, minOut: 1n, recipient: ME, deadline: 2_000_000_000 });
     const unsigned = serializeUnsignedEvm(buildEvmCall({ call, nonce: 0, gas: 1n, maxFeePerGas: 1n, maxPriorityFeePerGas: 1n }));

@@ -120,7 +120,7 @@ describe("ingesting webhooks", () => {
     expect(await userBalance(ctx.user._id)).toBe(0);
   });
 
-  it("a deposit into an account Beryva doesn't know is recorded, not credited", async () => {
+  it("a deposit into an account BitKorra doesn't know is recorded, not credited", async () => {
     const event = simulatedDepositEvent({ accountReference: "beryva-nobody", amount: 20_000, senderName: "Tunde" })!;
     expect(await ingestWebhook(simulatedBank(), event.rawBody, new Headers({ "monnify-signature": event.signature }))).toEqual({ status: 200, result: "unknown_account" });
     expect(await NairaJournal.countDocuments({})).toBe(0);

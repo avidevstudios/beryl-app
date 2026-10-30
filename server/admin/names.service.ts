@@ -53,7 +53,7 @@ export async function listNames(actor: AdminActor, input: { q?: string }): Promi
     throw err;
   }
   const raw = input.q?.trim().slice(0, 64) ?? "";
-  const q = raw.toLowerCase().replace(/\.beryl$/, "").slice(0, 40);
+  const q = raw.toLowerCase().replace(/\.(beryl|korra)$/, "").slice(0, 40);
   const decoded = rows
     .map((r) => {
       try {

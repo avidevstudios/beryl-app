@@ -106,8 +106,8 @@ export function LinkWalletSheet({ onClose, onLinked, walletConnectProjectId }: L
             <p className="font-medium text-text">{step.kind === "connecting" ? `Approve the connection in ${step.via}…` : `Sign the message in ${step.via}…`}</p>
             <p className="max-w-xs text-sm text-text-muted">
               {step.kind === "signing"
-                ? "Check that it says Beryl's address and the Sepolia network. Signing costs nothing."
-                : "Your wallet asks you to share your address with Beryl."}
+                ? "Check that it says BitKorra's address and the Sepolia network. Signing costs nothing."
+                : "Your wallet asks you to share your address with BitKorra."}
             </p>
           </div>
         ) : (
@@ -149,7 +149,7 @@ export function LinkWalletSheet({ onClose, onLinked, walletConnectProjectId }: L
                   <Smartphone className="h-5 w-5" aria-hidden="true" /> Connect with WalletConnect
                 </Button>
               ) : (
-                <p className="text-sm text-text-muted">Phone wallets aren&apos;t set up on this Beryl yet.</p>
+                <p className="text-sm text-text-muted">Phone wallets aren&apos;t set up here yet.</p>
               )}
             </section>
 

@@ -13,7 +13,7 @@ export const P2P_WARNING = {
   approve: "This allows the escrow to take exactly this much test USDC for this order. Nothing moves now.",
   fund: "The crypto leaves your wallet and is locked in the escrow until you release it, the buyer cancels, or the payment window ends without payment.",
   mark_paid: "Only mark it paid after you've really paid. Once marked, the seller can't take the crypto back without a dispute.",
-  dispute: "Beryl will review the order and decide. Only the arbiter can then settle it.",
+  dispute: "BitKorra will review the order and decide. Only the arbiter can then settle it.",
   release: `${NEVER_RELEASE_EARLY} Releasing can't be undone.`,
   refund: "The crypto comes back to your wallet.",
   cancel: "The crypto goes back to the seller. Only cancel if you haven't paid.",
@@ -61,7 +61,7 @@ export function P2pRows({ p2p, send, feeText }: { p2p: P2pIntent; send: SendView
       </ReviewRow>
       <ReviewRow label="From">
         <span className="flex flex-col gap-1">
-          <span>Your Beryva wallet</span>
+          <span>Your BitKorra wallet</span>
           <code className="break-all font-mono text-sm">{send.from}</code>
         </span>
       </ReviewRow>

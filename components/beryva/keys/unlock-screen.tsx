@@ -34,7 +34,7 @@ export function UnlockScreen({ userId, next }: { userId: string; next: string })
   if (!ctx) return <p className="text-sm text-text-muted">Loading…</p>;
   if (!ctx.status.hasWallet) {
     return (
-      <Notice title="You don't have a Beryva wallet yet">
+      <Notice title="You don't have a BitKorra wallet yet">
         <a href="/wallet" className="font-medium text-accent-text hover:underline">Go to Wallet</a> to create one.
       </Notice>
     );
@@ -85,7 +85,7 @@ export function UnlockScreen({ userId, next }: { userId: string; next: string })
     <div className="flex flex-col gap-4">
       {newDevice ? (
         <Card className="flex flex-col gap-3">
-          <h2 className="font-medium text-text">Your Beryva wallet isn&apos;t on this device yet</h2>
+          <h2 className="font-medium text-text">Your BitKorra wallet isn&apos;t on this device yet</h2>
           <p className="text-sm text-text">Open it here with a passkey that syncs to this device, or with your recovery phrase. Then choose a PIN for this device.</p>
           {joinError && (
             <p role="alert" className="text-sm text-danger">
@@ -117,7 +117,7 @@ export function UnlockScreen({ userId, next }: { userId: string; next: string })
             Forgot the PIN: use a passkey above, or <a href="/wallet/keys/restore" className="font-medium text-accent-text hover:underline">restore with your recovery phrase</a>, then choose a new PIN.
           </li>
           <li>
-            Lost the phrase and every device and passkey: nobody can recover the wallet, not even Beryva support. You can{" "}
+            Lost the phrase and every device and passkey: nobody can recover the wallet, not even BitKorra support. You can{" "}
             <a href="/wallet/start-over" className="font-medium text-accent-text hover:underline">start over with a new wallet</a> after a 72-hour wait.
           </li>
         </ul>

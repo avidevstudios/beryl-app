@@ -25,7 +25,7 @@ export function nairaReceiptText(op: NairaOpView, sandbox: boolean): string {
   const status = op.status === "completed" ? "Done" : op.status === "failed" ? "Failed" : op.status === "processing" ? "In progress" : op.status === "cancelled" ? "Cancelled" : "Not confirmed";
   const who = op.counterparty ? `@${op.counterparty.username}` : op.bank ? `${op.bank.accountName}, ${op.bank.bankName} ${op.bank.accountNumber}` : op.deposit?.senderName ?? null;
   return [
-    `Beryva naira receipt: ${KIND_LABEL[op.kind]}, ${op.direction === "in" ? "received" : "sent"} ${op.direction === "out" ? op.totalFormatted : op.amountFormatted}.`,
+    `BitKorra naira receipt: ${KIND_LABEL[op.kind]}, ${op.direction === "in" ? "received" : "sent"} ${op.direction === "out" ? op.totalFormatted : op.amountFormatted}.`,
     who ? `${op.direction === "in" ? "From" : "To"}: ${who}` : null,
     op.trade ? `${op.trade.side === "buy" ? "Bought" : "Sold"}: ${op.trade.cryptoFormatted} ${op.trade.asset} at ${op.trade.rateFormatted}` : null,
     op.fee > 0 ? `Fee: ${op.feeFormatted}` : null,
@@ -48,7 +48,7 @@ function statusLine(op: NairaOpView): string {
     if (op.kind === "sell") return "Waiting for your coins to confirm on the test network. Naira is added then. This page updates by itself.";
     return "In progress. This page updates by itself.";
   }
-  if (op.kind === "buy") return "Done. The coins are in your Beryva wallet.";
+  if (op.kind === "buy") return "Done. The coins are in your BitKorra wallet.";
   if (op.kind === "sell") return "Done. The naira is in your balance.";
   return "Done.";
 }
@@ -69,7 +69,7 @@ export function NairaOpScreen({ opId, justConfirmed }: { opId: string; justConfi
     if (!op) return;
     const text = nairaReceiptText(op, sandbox);
     try {
-      if (typeof navigator.share === "function") await navigator.share({ title: "Beryva naira receipt", text });
+      if (typeof navigator.share === "function") await navigator.share({ title: "BitKorra naira receipt", text });
       else {
         await navigator.clipboard.writeText(text);
         toast({ title: "Receipt copied", tone: "success" });

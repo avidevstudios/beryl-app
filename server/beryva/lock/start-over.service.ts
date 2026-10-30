@@ -39,14 +39,14 @@ export async function sendStartOverCode(actor: KeyActor): Promise<{ ok: true } |
   });
   await emailProvider.send({
     to: user.email,
-    subject: "Your code to start your Beryva wallet over",
+    subject: "Your code to start your BitKorra wallet over",
     text: [
       `Your code is ${code}. It expires in 10 minutes.`,
       "",
-      `Starting over replaces your Beryva wallet with a new one after a ${START_OVER_WAIT_HOURS}-hour wait. The old wallet's funds stay at its old addresses.`,
+      `Starting over replaces your BitKorra wallet with a new one after a ${START_OVER_WAIT_HOURS}-hour wait. The old wallet's funds stay at its old addresses.`,
       "If you didn't ask for this, ignore this email and don't share the code with anyone.",
     ].join("\n"),
-    html: `<p>Your code is:</p><p style="font-size:28px;font-weight:700;letter-spacing:4px;">${code}</p><p>It expires in 10 minutes.</p><p>Starting over replaces your Beryva wallet with a new one after a ${START_OVER_WAIT_HOURS}-hour wait. The old wallet's funds stay at its old addresses.</p><p>If you didn't ask for this, ignore this email and don't share the code with anyone.</p>`,
+    html: `<p>Your code is:</p><p style="font-size:28px;font-weight:700;letter-spacing:4px;">${code}</p><p>It expires in 10 minutes.</p><p>Starting over replaces your BitKorra wallet with a new one after a ${START_OVER_WAIT_HOURS}-hour wait. The old wallet's funds stay at its old addresses.</p><p>If you didn't ask for this, ignore this email and don't share the code with anyone.</p>`,
   });
   return { ok: true };
 }

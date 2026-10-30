@@ -78,7 +78,7 @@ export function SwapScreen(props: SwapScreenProps) {
       <h1 className="font-display text-xl font-semibold text-text">{review ? "Review your swap" : "Swap"}</h1>
 
       {!props.deployed ? (
-        <Notice title="Beryva Swap isn't set up yet">The swap contracts aren&apos;t deployed on this server, so nothing can be swapped yet.</Notice>
+        <Notice title="BitKorra Swap isn't set up yet">The swap contracts aren&apos;t deployed on this server, so nothing can be swapped yet.</Notice>
       ) : status.isLoading || !keyStatus || locked || (props.approvalId && approval.isLoading) ? (
         <SkeletonList rows={3} label="Loading your wallet" />
       ) : review ? (
@@ -105,9 +105,9 @@ export function SwapScreen(props: SwapScreenProps) {
         <h2 id="swap-later-title" className="flex items-center gap-2 font-medium text-text">
           <Clock className="h-4 w-4 text-text-muted" aria-hidden="true" /> SOL and BTC swaps: coming later
         </h2>
-        <p className="text-sm text-text-muted">They live on other networks, so swapping them needs a bridge between networks, which Beryva doesn&apos;t have yet.</p>
+        <p className="text-sm text-text-muted">They live on other networks, so swapping them needs a bridge between networks, which BitKorra doesn&apos;t have yet.</p>
       </Card>
-      <p className="text-sm text-text-muted">{TEST_COINS_NOTE} Beryva Swap runs on Sepolia only.</p>
+      <p className="text-sm text-text-muted">{TEST_COINS_NOTE} BitKorra Swap runs on Sepolia only.</p>
     </div>
   );
 }
@@ -199,7 +199,7 @@ function SwapForm(props: SwapFormProps) {
     }
   };
 
-  const walletChoices = [...(props.hasWallet ? [{ value: "beryva", label: "Beryva wallet" }] : []), ...props.linkedWallets.map((w) => ({ value: w.id, label: w.label }))];
+  const walletChoices = [...(props.hasWallet ? [{ value: "beryva", label: "BitKorra wallet" }] : []), ...props.linkedWallets.map((w) => ({ value: w.id, label: w.label }))];
 
   return (
     <div className="flex flex-col gap-4">
@@ -212,7 +212,7 @@ function SwapForm(props: SwapFormProps) {
       )}
       {walletChoices.length === 0 && (
         <Notice title="No wallet to swap from">
-          Create your Beryva wallet, or link a wallet, to swap. <a href="/wallet" className="font-medium text-accent-text hover:underline">Go to Wallet</a>
+          Create your BitKorra wallet, or link a wallet, to swap. <a href="/wallet" className="font-medium text-accent-text hover:underline">Go to Wallet</a>
         </Notice>
       )}
 
@@ -306,7 +306,7 @@ function SwapForm(props: SwapFormProps) {
           </div>
           <p className="text-sm text-text">
             {approvalState.status === "confirmed"
-              ? `Beryva Swap may now use ${approvalState.amountFormatted} USDC. Review your swap.`
+              ? `BitKorra Swap may now use ${approvalState.amountFormatted} USDC. Review your swap.`
               : approvalState.status === "failed"
                 ? (approvalState.failure ?? "The approval didn't go through. Try again.")
                 : "Waiting for the network to confirm the approval. This updates by itself."}
@@ -341,7 +341,7 @@ function SwapForm(props: SwapFormProps) {
       ) : q?.needsApproval && !q.problem ? (
         <div className="flex flex-col gap-2">
           <p className="text-sm text-text">
-            Step 1 of 2: allow Beryva Swap to use exactly {q.amountInFormatted} USDC from this wallet. It&apos;s a separate transaction with its own small network fee, and it
+            Step 1 of 2: allow BitKorra Swap to use exactly {q.amountInFormatted} USDC from this wallet. It&apos;s a separate transaction with its own small network fee, and it
             moves nothing yet. Then you review the swap.
           </p>
           <Button size="lg" className="self-start" disabled={Boolean(pending)} loading={createApproval.isPending} loadingText="Getting it ready…" onClick={() => void startApproval()}>
@@ -436,8 +436,8 @@ function SwapReview({ send, walletConnectProjectId, onBack }: { send: SendView; 
           Up to {send.fee.maxFormatted} ETH
           {send.fee.estimated !== send.fee.max && <span className="block text-xs text-text-muted">Most likely about {send.fee.estimatedFormatted} ETH</span>}
         </ReviewRow>
-        <ReviewRow label="From">{send.source === "linked" ? "Your linked wallet" : "Your Beryva wallet"}, which also receives the {s.to}</ReviewRow>
-        <ReviewRow label="Beryva Swap">
+        <ReviewRow label="From">{send.source === "linked" ? "Your linked wallet" : "Your BitKorra wallet"}, which also receives the {s.to}</ReviewRow>
+        <ReviewRow label="BitKorra Swap">
           <code className="break-all font-mono text-sm">{send.to}</code>
         </ReviewRow>
       </ReviewList>

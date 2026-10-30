@@ -25,6 +25,7 @@ import { formatLastSeen } from "@/lib/presence-config";
 import { getDeliveryState } from "@/lib/message-actions";
 import type { UploadedAssetRef } from "@/types/media";
 import type { ChatListItem, MessageView } from "@/types/api";
+import { openInBitKorra } from "@/lib/bitkorra-handoff";
 
 interface ChatWindowProps {
   chatId: string;
@@ -271,7 +272,7 @@ export function ChatWindow({ chatId, otherUser, canMessage }: ChatWindowProps) {
         disabled={!canMessage}
         disabledReason="You're no longer able to message this person."
         // Phase I-5: send crypto from Beryva in this chat (the Wallet area may ask to unlock first).
-        onCrypto={() => window.location.assign(`/wallet/send?chat=${chatId}`)}
+        onCrypto={() => openInBitKorra(`/wallet/send?chat=${chatId}`)}
         {...interactions.composerProps}
       />
 

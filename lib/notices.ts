@@ -27,9 +27,9 @@ export function noticeText(event: string | null | undefined): string {
     case "content_removed":
       return "One of your posts was removed for breaking Beryl's rules.";
     case "money_frozen":
-      return "Money can't leave your Beryva account for now while we check something. Your balance is safe.";
+      return "Money can't leave your BitKorra account for now while we check something. Your balance is safe.";
     case "money_unfrozen":
-      return "Your Beryva account is back to normal. You can send and pay again.";
+      return "Your BitKorra account is back to normal. You can send and pay again.";
     case "limits_raised":
       return "Your naira limits were raised. See them on your naira page.";
     default:

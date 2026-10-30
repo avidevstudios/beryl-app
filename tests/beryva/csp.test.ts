@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { allowedOrigins, WALLETCONNECT_CONNECT_ORIGINS, WALLETCONNECT_FONT_ORIGINS } from "@/lib/security/allowed-origins";
-import { buildCsp, isKeyPagePath, PERMISSIONS_POLICY } from "@/lib/security/headers";
+import { buildCsp, isKeyPagePath, permissionsPolicy, PERMISSIONS_POLICY } from "@/lib/security/headers";
+import { APP_BRAND } from "@/lib/brand";
 
 // Phase I-3: WalletConnect's origins are allowed only when a project ID is set, and nothing broader.
 
@@ -13,20 +14,20 @@ const directive = (csp: string, name: string) =>
     .find(([n]) => n === name)
     ?.slice(1);
 
-describe("CSP for Beryva", () => {
+describe("CSP for BitKorra", () => {
   it("without a WalletConnect project ID: no WalletConnect origin at all", () => {
     vi.stubEnv("NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID", "");
-    const origins = allowedOrigins("");
+    const origins = allowedOrigins("", undefined, "bitkorra");
     expect(origins.connect).toEqual(["https://api.cloudinary.com"]);
     expect(origins.font).toEqual([]);
-    const csp = buildCsp({ nonce: "n", isDev: false });
+    const csp = buildCsp({ nonce: "n", isDev: false, brand: "bitkorra" });
     expect(directive(csp, "font-src")).toEqual(["'self'"]);
     expect(csp).not.toContain("walletconnect");
   });
 
   it("with one: exactly the relay, the QR window's API, its events and its font", () => {
     vi.stubEnv("NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID", "abc123");
-    const csp = buildCsp({ nonce: "n", isDev: false });
+    const csp = buildCsp({ nonce: "n", isDev: false, brand: "bitkorra" });
     expect(directive(csp, "connect-src")).toEqual(["'self'", "https://api.cloudinary.com", ...WALLETCONNECT_CONNECT_ORIGINS]);
     expect(directive(csp, "font-src")).toEqual(["'self'", ...WALLETCONNECT_FONT_ORIGINS]);
     expect(WALLETCONNECT_CONNECT_ORIGINS).toEqual(["wss://relay.walletconnect.org", "https://api.web3modal.org", "https://pulse.walletconnect.org"]);
@@ -42,11 +43,20 @@ describe("CSP for Beryva", () => {
     expect(buildCsp({ nonce: "n", isDev: false })).not.toContain("sepolia");
   });
 
-  it("Phase I-4: passkeys are allowed for this origin only, nothing else changed", () => {
-    expect(PERMISSIONS_POLICY).toContain("publickey-credentials-get=(self)");
-    expect(PERMISSIONS_POLICY).toContain("publickey-credentials-create=(self)");
-    expect(PERMISSIONS_POLICY).not.toContain("publickey-credentials-get=()");
-    expect(PERMISSIONS_POLICY).toContain("payment=()");
+  it("Phase I-4: passkeys are allowed for this origin only on BitKorra, nothing else changed", () => {
+    const policy = permissionsPolicy("bitkorra");
+    expect(policy).toContain("publickey-credentials-get=(self)");
+    expect(policy).toContain("publickey-credentials-create=(self)");
+    expect(policy).not.toContain("publickey-credentials-get=()");
+    expect(policy).toContain("payment=()");
+  });
+
+  it("Phase S-1: Beryl holds no keys, so no passkeys and no WalletConnect there", () => {
+    vi.stubEnv("NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID", "abc123");
+    expect(permissionsPolicy("beryl")).toContain("publickey-credentials-get=()");
+    expect(permissionsPolicy("beryl")).toContain("publickey-credentials-create=()");
+    expect(buildCsp({ nonce: "n", isDev: false, brand: "beryl" })).not.toMatch(/walletconnect|web3modal|reown/);
+    expect(PERMISSIONS_POLICY).toBe(permissionsPolicy(APP_BRAND)); // this build's own policy
   });
 });
 

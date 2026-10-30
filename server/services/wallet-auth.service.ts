@@ -15,6 +15,7 @@ import { SEPOLIA_CHAIN_ID } from "@/lib/beryva/chains";
 import { createSiwsMessage, parseSiwsMessage, SIWS_CHAIN_ID } from "@/lib/wallet-auth/siws";
 import { signInRefusal } from "@/server/services/account-restriction.service";
 import type { BeryvaRequestContext } from "@/server/beryva/request-context";
+import { BRAND } from "@/lib/brand";
 
 /**
  * Phase W-1: signing in to Beryl with a wallet, no email needed.
@@ -38,8 +39,8 @@ export const WALLET_NONCE_TTL_MINUTES = 10;
 export const MAX_SIGNIN_WALLETS = 5;
 const CLOCK_SKEW_MS = 60_000;
 
-export const SIGNIN_STATEMENT = "Sign in to Beryl with this wallet. This doesn't send a transaction or cost anything.";
-export const LINK_SIGNIN_STATEMENT = "Let this wallet sign in to my Beryl account. This doesn't send a transaction or cost anything.";
+export const SIGNIN_STATEMENT = `Sign in to ${BRAND.name} with this wallet. This doesn't send a transaction or cost anything.`;
+export const LINK_SIGNIN_STATEMENT = `Let this wallet sign in to my ${BRAND.name} account. This doesn't send a transaction or cost anything.`;
 
 export const WALLET_AUTH_RATE_LIMITS = {
   /** Per IP: asking for a message to sign. */
@@ -76,18 +77,18 @@ const MESSAGES: Record<WalletAuthReason, string> = {
   rate_limited: "Too many tries. Wait a few minutes and try again.",
   invalid_address: "That isn't a valid wallet address.",
   malformed: "That sign-in message isn't valid. Start again.",
-  wrong_domain: "That message was made for a different site. Start again from Beryl.",
-  wrong_uri: "That message was made for a different site. Start again from Beryl.",
-  wrong_chain: "That message is for a different network. Start again from Beryl.",
+  wrong_domain: `That message was made for a different site. Start again from ${BRAND.name}.`,
+  wrong_uri: `That message was made for a different site. Start again from ${BRAND.name}.`,
+  wrong_chain: `That message is for a different network. Start again from ${BRAND.name}.`,
   expired: "That sign-in message expired. Start again.",
   not_yet_valid: "That message isn't valid yet. Check your device's clock and start again.",
-  nonce_unknown: "That message wasn't issued by Beryl. Start again.",
+  nonce_unknown: `That message wasn't issued by ${BRAND.name}. Start again.`,
   nonce_used: "That message was already used. Start again.",
-  message_mismatch: "The signed message doesn't match the one Beryl sent. Start again.",
+  message_mismatch: `The signed message doesn't match the one ${BRAND.name} sent. Start again.`,
   bad_signature: "That signature doesn't match this wallet. Sign with the wallet you chose.",
   chain_unavailable: "Couldn't reach the network to check this wallet. Try again in a minute.",
   restricted: "This account can't sign in right now.",
-  linked_elsewhere: "This wallet already signs in to another Beryl account.",
+  linked_elsewhere: "This wallet already signs in to another account.",
   limit_reached: `You can have up to ${MAX_SIGNIN_WALLETS} sign-in wallets. Remove one to add another.`,
   not_found: "That wallet isn't one of your sign-in wallets.",
   last_sign_in_method: "That's your only way to sign in. Add an email or another wallet first.",

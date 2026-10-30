@@ -8,7 +8,7 @@ import { rateLimiter } from "@/server/lib/rate-limit";
 import { namesChain } from "@/server/beryva/names/chain";
 import { ChainUnavailableError } from "@/server/beryva/chain-reader";
 import { decodeNameRecord, decodePrimary, namePda, primaryPda, type NameRecordAccount } from "@/lib/beryva/names/program";
-import { nameForRegistration, NAME_PROBLEM_TEXT, type NameProblem } from "@/lib/beryva/names/rules";
+import { fullName, nameForRegistration, NAME_PROBLEM_TEXT, type NameProblem } from "@/lib/beryva/names/rules";
 import { MIN_SOL_FOR_NAME_LAMPORTS, NAME_CACHE_SECONDS } from "@/lib/beryva/names/config";
 import { checksumAddress } from "@/lib/beryva/address";
 
@@ -207,17 +207,17 @@ export async function resolveNameForAsset(name: string, asset: NameAsset): Promi
     if (err instanceof NamesUnavailableError) return { ok: false, reason: "unavailable", message: err.message };
     throw err;
   }
-  if (!record) return { ok: false, reason: "not_found", message: `${name}.beryl isn't registered. Check the spelling.` };
+  if (!record) return { ok: false, reason: "not_found", message: `${fullName(name)} isn't registered. Check the spelling.` };
   const r = record.records;
   if (asset === "SOL") {
     const sol = r.sol && isAddress(r.sol) ? r.sol : record.owner;
     return { ok: true, name, address: sol, owner: record.owner, from: r.sol ? "record" : "owner" };
   }
   if (asset === "BTC") {
-    if (!r.btc) return { ok: false, reason: "no_address", message: `${name}.beryl has no Bitcoin address set. Ask them to add one, or use their address.` };
+    if (!r.btc) return { ok: false, reason: "no_address", message: `${fullName(name)} has no Bitcoin address set. Ask them to add one, or use their address.` };
     return { ok: true, name, address: r.btc, owner: record.owner, from: "record" };
   }
-  if (!r.evm) return { ok: false, reason: "no_address", message: `${name}.beryl has no Ethereum address set. Ask them to add one, or use their address.` };
+  if (!r.evm) return { ok: false, reason: "no_address", message: `${fullName(name)} has no Ethereum address set. Ask them to add one, or use their address.` };
   return { ok: true, name, address: checksumAddress(r.evm), owner: record.owner, from: "record" };
 }
 

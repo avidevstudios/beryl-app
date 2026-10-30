@@ -6,6 +6,7 @@ import { AppShell } from "@/components/nav/app-shell";
 import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
 import { UserRealtime } from "@/components/realtime/user-realtime";
 import { CallManager } from "@/components/calls/call-manager";
+import { APP_BRAND } from "@/lib/brand";
 
 // Signed-in pages are private: keep them out of search results.
 export const metadata: Metadata = {
@@ -20,7 +21,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <>
       <PresenceHeartbeat />
       <UserRealtime />
-      <CallManager />
+      {/* Phase S-1: calls are a Beryl feature. */}
+      {APP_BRAND === "beryl" && <CallManager />}
       <AppShell>{children}</AppShell>
     </>
   );

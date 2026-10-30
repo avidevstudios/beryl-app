@@ -46,7 +46,7 @@ export function NewPinForm({ submitLabel, onSubmit, intro }: { submitLabel: stri
   return (
     <form onSubmit={submit} className="flex flex-col gap-3" noValidate>
       {intro && <p className="text-sm text-text">{intro}</p>}
-      <PinField label={`Choose a ${PIN_LENGTH}-digit PIN`} value={pin} onChange={setPin} error={error} hint="Not your phone's PIN or a date. It's only for Beryva." autoFocus disabled={pending} />
+      <PinField label={`Choose a ${PIN_LENGTH}-digit PIN`} value={pin} onChange={setPin} error={error} hint="Not your phone's PIN or a date. It's only for BitKorra." autoFocus disabled={pending} />
       <PinField label="Type it again" value={again} onChange={setAgain} error={againError} disabled={pending} />
       <Button type="submit" className="self-start" loading={pending} loadingText="Setting PIN…">
         {submitLabel}

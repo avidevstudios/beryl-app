@@ -5,6 +5,10 @@
  *   npm run names:devnet -- demo      register a test name, set its records and primary name,
  *                                     resolve it through the app's own server code, transfer it,
  *                                     and release it
+ *   npm run names:devnet -- claim bitkorra korra
+ *                                     Phase S-1: the deployer (the program's authority) registers
+ *                                     these names for itself, so nobody else can take the brand's
+ *                                     own names (no program change: the reserved list stays as is)
  *
  * Uses the throwaway devnet deployer in BERYL_NAMES_DEPLOYER_KEYPAIR (.env.local): it pays,
  * it's the upgrade authority, and `init` makes it the reserved-names authority. `demo` makes
@@ -82,6 +86,25 @@ async function main() {
     return;
   }
 
+  if (mode === "claim") {
+    const { readName } = await import("@/server/beryva/names/names.service");
+    const { nameForRegistration } = await import("@/lib/beryva/names/rules");
+    const names = process.argv.slice(3);
+    if (names.length === 0) throw new Error("Name the names to claim: npm run names:devnet -- claim bitkorra korra");
+    for (const input of names) {
+      const { name, problem } = nameForRegistration(input);
+      if (problem) throw new Error(`"${input}" can't be registered (${problem}).`);
+      const existing = await readName(name, { fresh: true });
+      if (existing) {
+        console.log(`${name.padEnd(28)} already registered, owner ${existing.owner}${existing.owner === deployer.address ? " (the authority)" : ""}`);
+        continue;
+      }
+      await send(`register ${name}`, await buildNameMessage({ action: "register", name, owner: deployer.address }, await life()), deployer);
+    }
+    console.log(`Held by the authority: ${deployer.address}`);
+    return;
+  }
+
   if (mode === "demo") {
     const { setNamesChainForTests } = await import("@/server/beryva/names/chain");
     const { readName, resolveNameForAsset } = await import("@/server/beryva/names/names.service");
@@ -126,7 +149,7 @@ async function main() {
     await mongoose.disconnect();
     return;
   }
-  console.log("Usage: npm run names:devnet -- init | demo");
+  console.log("Usage: npm run names:devnet -- init | demo | claim <name> [name…]");
 }
 
 main().catch((err) => {

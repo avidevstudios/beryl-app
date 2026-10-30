@@ -32,7 +32,7 @@ export function InAppWallet({ assets, prices, currency }: { assets: ReturnType<t
     <section aria-labelledby="in-app-wallet-title" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <h2 id="in-app-wallet-title" className="font-medium text-text">
-          Your Beryva wallet
+          Your BitKorra wallet
         </h2>
         <span className="flex-1" />
         <a href="/wallet/swap" className="inline-flex min-h-tap items-center gap-1.5 rounded px-2 text-sm font-medium text-accent-text hover:underline">
@@ -142,11 +142,11 @@ export function CreateWalletCard({ startOverReady }: { startOverReady: boolean }
   return (
     <Card as="section" aria-labelledby="create-wallet-title" className="flex flex-col gap-3">
       <h2 id="create-wallet-title" className="font-medium text-text">
-        {startOverReady ? "Create your new Beryva wallet" : "Create your Beryva wallet"}
+        {startOverReady ? "Create your new BitKorra wallet" : "Create your BitKorra wallet"}
       </h2>
       <p className="text-sm text-text">
         One recovery phrase for test ETH and USDC on Sepolia, SOL on Solana devnet and BTC on Bitcoin signet. The keys are made on this device and only you hold
-        them. You unlock Beryva with a 6-digit PIN or a passkey.
+        them. You unlock BitKorra with a 6-digit PIN or a passkey.
       </p>
       <div className="flex flex-wrap gap-2">
         <a href="/wallet/keys/setup" className="inline-flex h-11 items-center rounded bg-accent px-4 text-sm font-medium text-on-accent hover:bg-accent-hover">

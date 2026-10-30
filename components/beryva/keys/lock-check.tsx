@@ -49,7 +49,7 @@ export function useKeyContext(userId: string) {
       setError(null);
       setCtx(await loadKeyContext(userId));
     } catch (err) {
-      setError(errorText(err, "Couldn't load your Beryva wallet. Try again."));
+      setError(errorText(err, "Couldn't load your BitKorra wallet. Try again."));
     }
   }, [userId]);
   useEffect(() => {
@@ -133,7 +133,7 @@ export function LockCheck({
       else
         setError(
           result.reason === "no_slot"
-            ? "That passkey can unlock Beryva but can't open your wallet on its own. Use your PIN instead."
+            ? "That passkey can unlock BitKorra but can't open your wallet on its own. Use your PIN instead."
             : "This device didn't give the passkey's secret (PRF), so it can't open your wallet here. Use your PIN instead."
         );
     } catch (err) {
@@ -152,7 +152,7 @@ export function LockCheck({
               Try again after {formatTime(lockedUntil)}. {device ? `${device.attemptsLeft} ${device.attemptsLeft === 1 ? "try is" : "tries are"} left before the PIN stops working on this device.` : ""}
             </Notice>
           ) : null}
-          <PinField label="Beryva PIN" value={pin} onChange={setPin} error={error} autoFocus disabled={Boolean(lockedUntil) || pending !== null} />
+          <PinField label="BitKorra PIN" value={pin} onChange={setPin} error={error} autoFocus disabled={Boolean(lockedUntil) || pending !== null} />
           <div className="flex flex-wrap gap-2">
             {!lockedUntil && (
               <Button type="submit" loading={pending === "pin"} loadingText="Checking…" disabled={pending === "passkey"}>

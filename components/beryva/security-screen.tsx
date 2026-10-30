@@ -70,11 +70,11 @@ export function SecurityScreen({ userId }: { userId: string }) {
     if ((s && s.hasWallet && !s.unlocked) || isLockedError(devices.error)) window.location.replace(unlockPath("/wallet/security"));
   }, [s, devices.error]);
 
-  if (status.isLoading || !s) return <SkeletonList rows={4} label="Loading Beryva security" />;
+  if (status.isLoading || !s) return <SkeletonList rows={4} label="Loading BitKorra security" />;
   if (!s.hasWallet) {
     return (
       <div className="mx-auto max-w-xl px-4 py-6">
-        <Notice title="You don't have a Beryva wallet yet">
+        <Notice title="You don't have a BitKorra wallet yet">
           <a href="/wallet" className="font-medium text-accent-text hover:underline">Go to Wallet</a> to create one.
         </Notice>
       </div>
@@ -91,7 +91,7 @@ export function SecurityScreen({ userId }: { userId: string }) {
         <TestnetBadge />
         <LockBadge locked={!unlocked} />
       </div>
-      <h1 className="font-display text-xl font-semibold text-text">Beryva security</h1>
+      <h1 className="font-display text-xl font-semibold text-text">BitKorra security</h1>
 
       {s.startOver && (
         <Notice tone="warning" title={s.startOver.ready ? "Start over is ready" : "Someone asked to start your wallet over"}>
@@ -127,7 +127,7 @@ export function SecurityScreen({ userId }: { userId: string }) {
               Let people send to me by username
             </p>
             <p id="sec-username-hint" className="text-sm text-text-muted">
-              Anyone on Beryl who types your @username can then see your Beryva address for the network they pick, and send to it. Turned off, they need your
+              Anyone on BitKorra or Beryl who types your @username can then see your BitKorra address for the network they pick, and send to it. Turned off, they need your
               address.
             </p>
           </div>
@@ -246,7 +246,7 @@ export function SecurityScreen({ userId }: { userId: string }) {
         loadingText="Locking…"
         onClick={() => lock.mutate(undefined, { onSettled: () => window.location.assign(unlockPath("/wallet")) })}
       >
-        <Lock className="h-5 w-5" aria-hidden="true" /> Lock Beryva now
+        <Lock className="h-5 w-5" aria-hidden="true" /> Lock BitKorra now
       </Button>
 
       {confirmDevice && (
@@ -254,8 +254,8 @@ export function SecurityScreen({ userId }: { userId: string }) {
           title={`Remove ${confirmDevice.label}?`}
           description={
             confirmDevice.deviceId === thisDevice
-              ? "This is the device you're using. Its PIN stops working at once. To use Beryva here again you'll need a passkey or your recovery phrase."
-              : "Its PIN stops working at once, even for someone who knows it. To use Beryva there again you'll need a passkey or your recovery phrase."
+              ? "This is the device you're using. Its PIN stops working at once. To use BitKorra here again you'll need a passkey or your recovery phrase."
+              : "Its PIN stops working at once, even for someone who knows it. To use BitKorra there again you'll need a passkey or your recovery phrase."
           }
           confirmLabel="Remove device"
           pendingLabel="Removing…"
@@ -278,7 +278,7 @@ export function SecurityScreen({ userId }: { userId: string }) {
       {confirmPasskey && (
         <ConfirmDialog
           title={`Remove the passkey ${confirmPasskey.label}?`}
-          description="You won't be able to unlock Beryva with it any more. Your PIN and recovery phrase keep working."
+          description="You won't be able to unlock BitKorra with it any more. Your PIN and recovery phrase keep working."
           confirmLabel="Remove passkey"
           pendingLabel="Removing…"
           pending={removePasskey.isPending}

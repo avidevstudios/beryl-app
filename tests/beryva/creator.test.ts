@@ -360,7 +360,7 @@ describe("tipping", () => {
     expect(await reviewPayment(actor, { ...input, amount: "100", idempotencyKey: key() })).toMatchObject({ ok: false, reason: "bad_input" });
   });
 
-  it("from the Beryva wallet: the lock is bound to the exact transaction, and the payment settles from the event", async () => {
+  it("from the BitKorra wallet: the lock is bound to the exact transaction, and the payment settles from the event", async () => {
     const ctx = await walletUser(JUNK());
     const { creator, post } = await creatorWithPost();
     chain.balances.set(B.sol, 5_000_000_000n);

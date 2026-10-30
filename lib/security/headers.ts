@@ -1,4 +1,5 @@
 import { allowedOrigins, CLOUDINARY_DELIVERY_ORIGIN } from "@/lib/security/allowed-origins";
+import { APP_BRAND, type AppBrand } from "@/lib/brand";
 
 /**
  * Phase I-2 — security headers for every response (set in middleware.ts).
@@ -20,6 +21,8 @@ export interface CspOptions {
   nonce: string;
   isDev: boolean;
   supabaseUrl?: string;
+  /** Phase S-1: which app this is (defaults to the build's brand). */
+  brand?: AppBrand;
   /** Phase I-4: a Beryva key page (/wallet/keys/…). */
   keyPage?: boolean;
   /** Phase A-1: the admin console (/admin and /api/admin). */
@@ -95,10 +98,10 @@ function buildKeyPageCsp(nonce: string, isDev: boolean): string {
   return policy.join("; ");
 }
 
-export function buildCsp({ nonce, isDev, supabaseUrl, keyPage, adminPage }: CspOptions): string {
+export function buildCsp({ nonce, isDev, supabaseUrl, brand = APP_BRAND, keyPage, adminPage }: CspOptions): string {
   if (keyPage) return buildKeyPageCsp(nonce, isDev);
   if (adminPage) return buildAdminCsp(nonce, isDev);
-  const origins = allowedOrigins(supabaseUrl);
+  const origins = allowedOrigins(supabaseUrl, undefined, brand);
   const directives: [string, string[]][] = [
     ["default-src", ["'self'"]],
     // Next's own scripts carry the nonce; 'strict-dynamic' lets them load their chunks.
@@ -122,45 +125,55 @@ export function buildCsp({ nonce, isDev, supabaseUrl, keyPage, adminPage }: CspO
 }
 
 /**
- * Browser features: camera and microphone for calls (this origin only); passkeys (Phase I-4, Beryva lock);
- * clipboard writes (copy link / copy message); autoplay, fullscreen and
- * picture-in-picture for the native video players. Everything else is off.
+ * Browser features, per app (Phase S-1). Beryl: camera and microphone for
+ * calls (this origin only). BitKorra: passkeys for the BitKorra lock and the
+ * admin step-up (Phase I-4, A-1), this origin only, and no camera or
+ * microphone. Both: clipboard writes (copy link, copy address), autoplay,
+ * fullscreen and picture-in-picture. Everything else is off.
  */
-export const PERMISSIONS_POLICY = [
-  "camera=(self)",
-  "microphone=(self)",
-  "clipboard-write=(self)",
-  "autoplay=(self)",
-  "fullscreen=(self)",
-  "picture-in-picture=(self)",
-  "display-capture=()",
-  "geolocation=()",
-  "payment=()",
-  "usb=()",
-  "serial=()",
-  "hid=()",
-  "bluetooth=()",
-  "midi=()",
-  "accelerometer=()",
-  "gyroscope=()",
-  "magnetometer=()",
-  "screen-wake-lock=()",
-  "xr-spatial-tracking=()",
-  // Phase I-4: passkeys for the Beryva lock, this origin only (no cross-origin frames).
-  "publickey-credentials-get=(self)",
-  "publickey-credentials-create=(self)",
-  "browsing-topics=()",
-].join(", ");
+export function permissionsPolicy(brand: AppBrand = APP_BRAND): string {
+  const social = brand === "beryl";
+  return [
+    social ? "camera=(self)" : "camera=()",
+    social ? "microphone=(self)" : "microphone=()",
+    "clipboard-write=(self)",
+    "autoplay=(self)",
+    "fullscreen=(self)",
+    "picture-in-picture=(self)",
+    "display-capture=()",
+    "geolocation=()",
+    "payment=()",
+    "usb=()",
+    "serial=()",
+    "hid=()",
+    "bluetooth=()",
+    "midi=()",
+    "accelerometer=()",
+    "gyroscope=()",
+    "magnetometer=()",
+    "screen-wake-lock=()",
+    "xr-spatial-tracking=()",
+    // Phase I-4: passkeys for the lock, this origin only (no cross-origin frames). Only BitKorra holds keys.
+    social ? "publickey-credentials-get=()" : "publickey-credentials-get=(self)",
+    social ? "publickey-credentials-create=()" : "publickey-credentials-create=(self)",
+    "browsing-topics=()",
+  ].join(", ");
+}
+
+/** This build's policy. */
+export const PERMISSIONS_POLICY = permissionsPolicy();
 
 /** HSTS: two years, all subdomains. Production only (dev runs on plain http://localhost). */
 export const HSTS_VALUE = "max-age=63072000; includeSubDomains";
 
-export function securityHeaders({ nonce, isDev, supabaseUrl, keyPage, adminPage }: CspOptions): Record<string, string> {
+export function securityHeaders({ nonce, isDev, supabaseUrl, brand = APP_BRAND, keyPage, adminPage }: CspOptions): Record<string, string> {
   const headers: Record<string, string> = {
-    "Content-Security-Policy": buildCsp({ nonce, isDev, supabaseUrl, keyPage, adminPage }),
+    "Content-Security-Policy": buildCsp({ nonce, isDev, supabaseUrl, brand, keyPage, adminPage }),
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
-    "Permissions-Policy": PERMISSIONS_POLICY,
+    "Permissions-Policy": permissionsPolicy(brand),
+    // Phase S-1: frame-ancestors 'none' is in every CSP; this covers older browsers too.
+    "X-Frame-Options": "DENY",
     "Cross-Origin-Opener-Policy": "same-origin",
   };
   if (!isDev) headers["Strict-Transport-Security"] = HSTS_VALUE;

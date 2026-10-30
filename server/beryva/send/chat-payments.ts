@@ -180,7 +180,7 @@ export async function paymentStatus(viewerId: Types.ObjectId, sendId: string): P
   return { paymentId: fresh._id.toString(), status: fresh.status, confirmations: fresh.confirmations, isSender, isRecipient, transferId };
 }
 
-export const INVITE_TEXT = "I'd like to send you crypto on Beryva. Open the Wallet tab and create your Beryva wallet, then I can send it to you.";
+export const INVITE_TEXT = "I'd like to send you crypto on BitKorra. Open the Wallet tab and create your BitKorra wallet, then I can send it to you.";
 
 /** "They don't have a Beryva wallet yet": send them an invite in the same conversation, as an ordinary message. */
 export async function inviteToBeryva(senderId: Types.ObjectId, ctx: ChatContext): Promise<{ ok: true } | { ok: false; reason: "not_in_chat" | "cannot_message" }> {

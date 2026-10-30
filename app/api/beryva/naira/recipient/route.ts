@@ -9,7 +9,7 @@ export async function GET(req: NextRequest) {
   const route = await keyRoute(req);
   if (!route.ok) return route.response;
   const parsed = nairaRecipientQuerySchema.safeParse(Object.fromEntries(req.nextUrl.searchParams));
-  if (!parsed.success) return jsonError(400, parsed.error.issues[0]?.message ?? "Enter a Beryl username.", "bad_request");
+  if (!parsed.success) return jsonError(400, parsed.error.issues[0]?.message ?? "Enter a BitKorra username.", "bad_request");
   const result = await lookupNairaRecipient(route.actor, parsed.data.username);
   if (!result.ok) return nairaFailure(result);
   return jsonOk({ recipient: result.recipient });

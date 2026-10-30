@@ -1,4 +1,5 @@
-import { CircleDashed, MessageCircle, Phone, SquarePlay, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, AtSign, CircleDashed, History, MessageCircle, Phone, SquarePlay, Store, Wallet, type LucideIcon } from "lucide-react";
+import { APP_BRAND, type AppBrand } from "@/lib/brand";
 
 /**
  * Phase D-1: the app's destinations, in one place for the phone tab bar,
@@ -24,14 +25,47 @@ export interface MainNavItem {
  * The Chats tab has no unread total yet: counts are per row today and a total
  * needs a server endpoint (docs/DESIGN_BRIEF.md open question 8).
  */
-export const MAIN_NAV: MainNavItem[] = [
+const BERYL_NAV: MainNavItem[] = [
   { key: "calls", label: "Calls", href: "/calls", icon: Phone, match: ["/calls"] },
   { key: "status", label: "Status", href: "/status", icon: CircleDashed, match: ["/status"], badge: "status-unseen" },
   { key: "channels", label: "Channels", href: "/channels", icon: SquarePlay, match: ["/channels", "/channel"] },
   { key: "chats", label: "Chats", href: "/chat", icon: MessageCircle, match: ["/chat", "/groups"] },
-  // The money area (Beryva). "Wallet" in the navigation; Beryva stays the product name inside it.
+  // Phase S-1: the money area lives on BitKorra; Beryl's Wallet tab is the "Powered by BitKorra" screen.
   { key: "wallet", label: "Wallet", href: "/wallet", icon: Wallet, match: ["/wallet"] },
 ];
+
+/**
+ * Phase S-1: BitKorra's areas. Wallet covers the home, assets, send,
+ * receive, naira, creator and security pages; the others are the money
+ * features people use most. Settings and notifications are in the top bar.
+ */
+const BITKORRA_NAV: MainNavItem[] = [
+  { key: "wallet", label: "Wallet", href: "/wallet", icon: Wallet, match: ["/wallet"] },
+  { key: "swap", label: "Swap", href: "/wallet/swap", icon: ArrowLeftRight, match: ["/wallet/swap"] },
+  { key: "p2p", label: "P2P", href: "/wallet/p2p", icon: Store, match: ["/wallet/p2p"] },
+  { key: "names", label: "Names", href: "/wallet/names", icon: AtSign, match: ["/wallet/names"] },
+  { key: "activity", label: "Activity", href: "/wallet/history", icon: History, match: ["/wallet/history", "/wallet/tx"] },
+];
+
+export function mainNav(brand: AppBrand = APP_BRAND): MainNavItem[] {
+  return brand === "bitkorra" ? BITKORRA_NAV : BERYL_NAV;
+}
+
+export const MAIN_NAV: MainNavItem[] = mainNav();
+
+/** The key of the one active item: the longest match wins, so /wallet/swap is Swap, not Wallet. */
+export function activeNavKey(pathname: string, items: MainNavItem[] = MAIN_NAV): string | null {
+  let best: { key: string; length: number } | null = null;
+  for (const item of items) {
+    for (const m of item.match) {
+      if ((pathname === m || pathname.startsWith(`${m}/`)) && (!best || m.length > best.length)) best = { key: item.key, length: m.length };
+    }
+  }
+  return best?.key ?? null;
+}
+
+/** Search finds people and posts: a Beryl feature. */
+export const SHOW_SEARCH = APP_BRAND === "beryl";
 
 export function isActive(pathname: string, match: string[]): boolean {
   return match.some((m) => pathname === m || pathname.startsWith(`${m}/`));

@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
  * the whole money area is paused (it doesn't go through beryvaRoute).
  */
 export async function GET() {
-  if (!isBeryvaEnabled()) return jsonError(404, "Beryva isn't available.", "beryva_disabled");
+  if (!isBeryvaEnabled()) return jsonError(404, "BitKorra isn't available.", "beryva_disabled");
   const session = await getCurrentSession();
   if (!session) return Errors.unauthorized();
   const rl = await rateLimiter.consume(`beryva-pauses:${session.userId}`, 60, 60);

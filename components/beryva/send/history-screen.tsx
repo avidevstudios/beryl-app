@@ -113,7 +113,7 @@ export function HistoryScreen() {
       )}
       {!indexed && history.data && (
         <p className="text-sm text-text-muted">
-          Test ETH sent to you from outside Beryl shows in your balance, but not here: listing it needs an indexing service that isn&apos;t set up on this server.
+          Test ETH sent to you from outside BitKorra shows in your balance, but not here: listing it needs an indexing service that isn&apos;t set up on this server.
         </p>
       )}
     </div>
@@ -124,7 +124,7 @@ export function HistoryScreen() {
 function SwapRow({ transfer: t }: { transfer: TransferView }) {
   const sw = t.swap;
   const approve = t.kind === "approve";
-  const title = approve ? "USDC approval for Beryva Swap" : sw ? `Swapped ${sw.from} for ${sw.to}` : "Swap";
+  const title = approve ? "USDC approval for BitKorra Swap" : sw ? `Swapped ${sw.from} for ${sw.to}` : "Swap";
   const amount = approve
     ? `${t.amountFormatted} USDC allowed`
     : sw && t.direction === "in"

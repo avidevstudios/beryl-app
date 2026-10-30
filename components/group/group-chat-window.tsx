@@ -30,6 +30,7 @@ import { MEDIA_KIND_LABELS } from "@/lib/media-config";
 import { getDeliveryState } from "@/lib/message-actions";
 import type { UploadedAssetRef } from "@/types/media";
 import type { GroupMessageView } from "@/types/api";
+import { openInBitKorra } from "@/lib/bitkorra-handoff";
 
 interface GroupChatWindowProps {
   groupId: string;
@@ -300,7 +301,7 @@ export function GroupChatWindow({ groupId }: GroupChatWindowProps) {
         disabled={!info.canSendMessages}
         disabledReason="Only admins can send messages in this group."
         // Phase I-5: send crypto to a member from Beryva (the Wallet area may ask to unlock first).
-        onCrypto={() => window.location.assign(`/wallet/send?group=${groupId}`)}
+        onCrypto={() => openInBitKorra(`/wallet/send?group=${groupId}`)}
         {...interactions.composerProps}
       />
 

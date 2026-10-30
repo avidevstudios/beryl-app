@@ -69,8 +69,8 @@ export const NAIRA_FAILURE_TEXT: Record<string, string> = {
   reversed: "The bank sent it back. The money and the fee are back in your naira balance.",
   not_found: "It never reached the bank partner. The money and the fee are back in your naira balance.",
   delivery_failed: "The crypto couldn't be delivered on its test network. Your naira and the fee are back in your balance.",
-  treasury_low: "Beryva's test treasury didn't have enough to deliver it. Your naira and the fee are back in your balance.",
-  send_failed: "Your crypto send to Beryva didn't go through, so no naira was credited.",
+  treasury_low: "BitKorra's test treasury didn't have enough to deliver it. Your naira and the fee are back in your balance.",
+  send_failed: "Your crypto send to BitKorra didn't go through, so no naira was credited.",
   send_cancelled: "The crypto send wasn't confirmed in time, so nothing was sold.",
 };
 
@@ -89,7 +89,7 @@ function titleOf(op: INairaOperation, direction: "in" | "out", counterparty: Per
     case "deposit":
       return op.deposit?.senderName ? `From ${op.deposit.senderName}` : "Bank deposit";
     case "transfer":
-      return direction === "in" ? `From ${counterparty?.name ?? "a Beryva user"}` : `To ${counterparty?.name ?? "a Beryva user"}`;
+      return direction === "in" ? `From ${counterparty?.name ?? "a BitKorra user"}` : `To ${counterparty?.name ?? "a BitKorra user"}`;
     case "payout":
       return `To ${op.bank?.accountName ?? "a bank account"}`;
     case "buy":

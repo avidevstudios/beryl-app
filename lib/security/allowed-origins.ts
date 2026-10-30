@@ -1,3 +1,5 @@
+import { APP_BRAND, type AppBrand } from "@/lib/brand";
+
 /**
  * Phase I-2 — every outside origin the browser is allowed to talk to.
  *
@@ -79,9 +81,17 @@ export const WALLETCONNECT_CONNECT_ORIGINS = [
 ];
 export const WALLETCONNECT_FONT_ORIGINS = ["https://fonts.reown.com"];
 
-/** Origins per CSP directive, on top of 'self'. */
-export function allowedOrigins(supabaseUrl?: string, walletConnectProjectId: string | undefined = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID) {
-  const walletConnect = Boolean(walletConnectProjectId?.trim());
+/**
+ * Origins per CSP directive, on top of 'self'.
+ * Phase S-1: WalletConnect is only for linking wallets in the money area,
+ * which lives on BitKorra; Beryl's wallet sign-in uses browser wallets only.
+ */
+export function allowedOrigins(
+  supabaseUrl?: string,
+  walletConnectProjectId: string | undefined = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID,
+  brand: AppBrand = APP_BRAND
+) {
+  const walletConnect = brand === "bitkorra" && Boolean(walletConnectProjectId?.trim());
   return {
     /** fetch / XHR / WebSocket targets. */
     connect: [CLOUDINARY_UPLOAD_ORIGIN, ...supabaseOrigins(supabaseUrl), ...(walletConnect ? WALLETCONNECT_CONNECT_ORIGINS : [])],

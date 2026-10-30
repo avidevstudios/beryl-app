@@ -88,7 +88,7 @@ export function PhraseGrid({ words }: { words: string[] }) {
 export function NoRecoveryNotice() {
   return (
     <p className="text-sm text-text">
-      Beryl never sees or stores your recovery phrase, and <strong>nobody can recover it for you</strong>, not even Beryva support. If you lose it and every
+      BitKorra never sees or stores your recovery phrase, and <strong>nobody can recover it for you</strong>, not even BitKorra support. If you lose it and every
       device and passkey, the wallet and its funds are gone.
     </p>
   );

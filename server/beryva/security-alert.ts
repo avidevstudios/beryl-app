@@ -44,15 +44,15 @@ function escapeHtml(text: string): string {
 
 export function walletAlertEmail(p: { action: "link" | "unlink"; address: string; name?: string; context: BeryvaRequestContext; at: Date }) {
   const linked = p.action === "link";
-  const subject = linked ? "A wallet was linked to your Beryl account" : "A wallet was unlinked from your Beryl account";
+  const subject = linked ? "A wallet was linked to your BitKorra account" : "A wallet was unlinked from your BitKorra account";
   const when = `${p.at.toUTCString()}`;
   const from = p.context.device ? `${p.context.device}` : "an unknown device";
   const whatHappened = linked
-    ? `A wallet was linked to your Beryl account: ${p.address} (Sepolia test network).`
-    : `A wallet was unlinked from your Beryl account: ${p.address} (Sepolia test network).`;
+    ? `A wallet was linked to your BitKorra account: ${p.address} (Sepolia test network).`
+    : `A wallet was unlinked from your BitKorra account: ${p.address} (Sepolia test network).`;
   const ifNotYou = linked
-    ? "If this wasn't you, open Beryl, unlink this wallet in Wallet, and log out your other devices in Settings, Devices."
-    : "If this wasn't you, open Beryl and log out your other devices in Settings, Devices.";
+    ? "If this wasn't you, open BitKorra, unlink this wallet in Wallet, and log out your other devices in Settings, Devices."
+    : "If this wasn't you, open BitKorra and log out your other devices in Settings, Devices.";
   const lines = [
     p.name ? `Hi ${p.name},` : "Hi,",
     "",
@@ -62,7 +62,7 @@ export function walletAlertEmail(p: { action: "link" | "unlink"; address: string
     "",
     ifNotYou,
     "",
-    "Beryl will never ask for your recovery phrase or private key, by email or anywhere else.",
+    "BitKorra will never ask for your recovery phrase or private key, by email or anywhere else.",
   ];
   const text = lines.join("\n");
   const html = lines.map((l) => (l ? `<p>${escapeHtml(l)}</p>` : "")).join("");

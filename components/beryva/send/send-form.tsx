@@ -154,7 +154,7 @@ export function SendForm({
       onReviewed(res.send, v);
     } catch (err) {
       if (!(err instanceof ApiError)) {
-        setErrors({ form: "Couldn't reach Beryl. Check your connection and try again." });
+        setErrors({ form: "Couldn't reach BitKorra. Check your connection and try again." });
         return;
       }
       if (err.code === "recipient_no_wallet") {
@@ -175,7 +175,7 @@ export function SendForm({
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1.5 text-sm font-medium text-text">From</legend>
           <div className="flex flex-col gap-2">
-            {hasWallet && <FromOption id={`${id}-from-beryva`} checked={v.from === "beryva"} onSelect={() => set({ from: "beryva" })} title="Beryva wallet" detail="Confirm with your Beryva PIN or passkey" />}
+            {hasWallet && <FromOption id={`${id}-from-beryva`} checked={v.from === "beryva"} onSelect={() => set({ from: "beryva" })} title="BitKorra wallet" detail="Confirm with your BitKorra PIN or passkey" />}
             {linkedWallets.map((w) => (
               <FromOption
                 key={w.walletId}
@@ -225,7 +225,7 @@ export function SendForm({
       ) : (
         <Field
           label="To"
-          hint={otherNetwork ? undefined : `A ${network.name.replace(" (test network)", "")} address, a Beryl @username or a name.beryl.`}
+          hint={otherNetwork ? undefined : `A ${network.name.replace(" (test network)", "")} address, a @username or a ${fullName("name")}.`}
           error={
             errors.recipient ??
             otherNetwork ??
@@ -248,7 +248,7 @@ export function SendForm({
               {username && lookup.data?.recipient && (
                 <div className="rounded-card border-hairline border-border bg-surface p-3">
                   <PersonLine person={lookup.data.recipient} />
-                  {lookup.data.noWallet && <p className="mt-2 text-sm text-text">@{lookup.data.recipient.username} hasn&apos;t set up a Beryva wallet yet.</p>}
+                  {lookup.data.noWallet && <p className="mt-2 text-sm text-text">@{lookup.data.recipient.username} hasn&apos;t set up a BitKorra wallet yet.</p>}
                 </div>
               )}
               {username && lookup.isFetching && <p className="text-xs text-text-muted">Looking up @{username}…</p>}
@@ -268,7 +268,7 @@ export function SendForm({
       )}
 
       {noWallet && (
-        <Notice title={`${noWallet.name} hasn't set up a Beryva wallet yet`}>
+        <Notice title={`${noWallet.name} hasn't set up a BitKorra wallet yet`}>
           {chat ? (
             <div className="mt-2 flex flex-col items-start gap-2">
               <span>Send them a message in this chat inviting them to create one. You can send once they have.</span>
@@ -280,7 +280,7 @@ export function SendForm({
                 loadingText="Sending invite…"
                 onClick={() =>
                   invite.mutate(chat, {
-                    onSuccess: () => toast({ title: "Invite sent", description: `${noWallet.name} got a message about Beryva.`, tone: "success" }),
+                    onSuccess: () => toast({ title: "Invite sent", description: `${noWallet.name} got a message about BitKorra.`, tone: "success" }),
                     onError: (err) => toast({ title: err instanceof ApiError ? err.message : "Couldn't send the invite. Try again.", tone: "error" }),
                   })
                 }
@@ -391,7 +391,7 @@ function MemberPicker({ members, value, onChange, single }: { members: ChatPayme
               <span className="flex-1" />
               {!m.hasWallet && (
                 <span className="flex items-center gap-1 text-xs text-text-muted">
-                  <AtSign className="h-3.5 w-3.5" aria-hidden="true" /> No Beryva wallet yet
+                  <AtSign className="h-3.5 w-3.5" aria-hidden="true" /> No BitKorra wallet yet
                 </span>
               )}
             </label>

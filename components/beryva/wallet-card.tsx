@@ -151,7 +151,7 @@ export function WalletCard({ wallet, balances, loadingBalances }: { wallet: Link
       {unlinking && (
         <ConfirmDialog
           title={`Unlink ${name}?`}
-          description={`${wallet.address} will no longer be linked to your Beryl account. Nothing in the wallet changes, and you can link it again later.`}
+          description={`${wallet.address} will no longer be linked to your BitKorra account. Nothing in the wallet changes, and you can link it again later.`}
           confirmLabel="Unlink wallet"
           pendingLabel="Unlinking…"
           pending={unlink.isPending}

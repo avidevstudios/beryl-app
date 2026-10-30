@@ -29,7 +29,7 @@ describe("OPRF (RFC 9497 vectors)", () => {
   });
 });
 
-describe("OPRF in Beryva", () => {
+describe("OPRF in BitKorra", () => {
   it("the same PIN gives the same result with the same key, whatever the blind; another key or PIN gives another", () => {
     const key = newOprfKey();
     const pin = utf8("483920");

@@ -89,7 +89,7 @@ afterEach(() => {
   vi.mocked(getCurrentSession).mockReset();
 });
 
-describe("opening Beryva", () => {
+describe("opening BitKorra", () => {
   it("records that they agreed to the test network notice, and when; the first opening is kept", async () => {
     const me = await makeUser(false);
     expect(await getBeryvaAccount(me)).toMatchObject({ opened: false, openedAt: null });
@@ -135,7 +135,7 @@ describe("Sign-In with Ethereum link", () => {
 
     const user = await User.findById(me).lean();
     const email = getLastCapturedEmail(user!.email!)!;
-    expect(email.subject).toBe("A wallet was linked to your Beryl account");
+    expect(email.subject).toBe("A wallet was linked to your BitKorra account");
     expect(email.text).toContain(account.address);
     expect(email.text).toContain("If this wasn't you");
     expect(email.text).toContain("Chrome on Windows");
@@ -345,7 +345,7 @@ describe("unlinking", () => {
     const notes = await listNotifications(me);
     expect(notes.items[0]!.type).toBe("beryva_wallet_unlinked");
     const user = await User.findById(me).lean();
-    expect(getLastCapturedEmail(user!.email!)!.subject).toBe("A wallet was unlinked from your Beryl account");
+    expect(getLastCapturedEmail(user!.email!)!.subject).toBe("A wallet was unlinked from your BitKorra account");
 
     // The address can be linked again afterwards, by anyone who owns it.
     expect(await LinkedWallet.exists({ address: first.wallet.address.toLowerCase() })).toBeNull();

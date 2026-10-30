@@ -11,7 +11,7 @@ export default async function Page() {
   const userId = await getCurrentUserId();
   if (!userId) redirect("/login");
   return (
-    <KeyPageFrame title="Change your Beryva PIN">
+    <KeyPageFrame title="Change your BitKorra PIN">
       <ChangePinFlow userId={userId} />
     </KeyPageFrame>
   );

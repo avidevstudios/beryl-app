@@ -89,8 +89,8 @@ export async function connectPhoneWallet(projectId: string, themeMode: "light" |
     optionalMethods: opts.send ? ["wallet_switchEthereumChain"] : [],
     events: ["accountsChanged"],
     metadata: {
-      name: "Beryl",
-      description: "Link your wallet to Beryva on Beryl (Sepolia test network).",
+      name: "BitKorra",
+      description: "Link your wallet to BitKorra (Sepolia test network).",
       url: window.location.origin,
       icons: [`${window.location.origin}/icon.png`],
     },

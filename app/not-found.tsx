@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
+import { BRAND } from "@/lib/brand";
 
 export const metadata: Metadata = {
   title: "Page not found",
@@ -14,7 +15,7 @@ export default function NotFound() {
       <h1 className="mb-2 text-2xl font-semibold text-text">Page not found</h1>
       <p className="mb-6 text-text-muted">This page doesn&apos;t exist or the link is wrong.</p>
       <Link href="/" className={buttonVariants({ variant: "primary" })}>
-        Go to Beryl
+        Go to {BRAND.name}
       </Link>
     </main>
   );

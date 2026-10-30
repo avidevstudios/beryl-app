@@ -234,7 +234,7 @@ export async function simulateDeposit(actor: KeyActor, input: { amount: number; 
   const access = await nairaAccess(actor);
   if (access) return access;
   const provider = accountsProvider();
-  if (provider.info.mode !== "simulated") return failNaira("not_found", "Deposits are simulated only with the Beryva simulator. Use your provider's sandbox tools instead.");
+  if (provider.info.mode !== "simulated") return failNaira("not_found", "Deposits are simulated only with the BitKorra simulator. Use your provider's sandbox tools instead.");
   const account = await nairaAccountOf(actor.userId);
   if (!account) return failNaira("no_account");
   const event = simulatedDepositEvent({ accountReference: account.accountReference, amount: input.amount, senderName: input.senderName });

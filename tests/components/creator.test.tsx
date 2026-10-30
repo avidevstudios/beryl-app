@@ -9,6 +9,9 @@ import { IpfsLine } from "@/components/ipfs-line";
 import { describeNotification } from "@/lib/notifications";
 import type { PaidPostInfo } from "@/types/api";
 
+// Phase S-1: paying happens in BitKorra; these are BitKorra's sheets (tests/components/bitkorra-handoff.test.tsx covers Beryl's hand-off).
+vi.mock("@/lib/brand", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/brand")>()), APP_BRAND: "bitkorra" }));
+
 /** Phase W-2: the Tip sheet, a paid post's lock, "Stored on IPFS" and the new notifications. */
 const OPTIONS = {
   options: {
@@ -66,7 +69,7 @@ afterEach(() => {
 });
 
 describe("the Tip sheet", () => {
-  it("offers the creator's networks, presets and a note, then takes the Beryva wallet to the key page", async () => {
+  it("offers the creator's networks, presets and a note, then takes the BitKorra wallet to the key page", async () => {
     const user = userEvent.setup();
     wrap(<PaySheet target={{ type: "channel_post", id: "a".repeat(24) }} mode="tip" onClose={() => {}} />);
     expect(await screen.findByRole("dialog", { name: "Tip Ada" })).toBeInTheDocument();
@@ -75,7 +78,7 @@ describe("the Tip sheet", () => {
     await user.click(screen.getByRole("button", { name: "0.05 SOL" }));
     await user.type(screen.getByLabelText("Note (optional)"), "Thanks");
     expect(screen.getByText(/Only the creator sees it/)).toBeInTheDocument();
-    expect(screen.getByText("Beryva wallet")).toBeInTheDocument();
+    expect(screen.getByText("BitKorra wallet")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Review tip" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/wallet/keys/send/send1"));
     const review = calls.find((c) => c.url === "/api/beryva/creator/payments")!.body as Record<string, unknown>;

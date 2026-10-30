@@ -99,10 +99,10 @@ function filesOf(type: PaidPostType, post: IChannelVideo | ICommunityPost): Sour
 /** The creator's signing wallet: the unlocked Beryva wallet, or one of their own outside wallets. */
 async function creatorWallet(actor: KeyActor, chain: CreatorChain, method: "beryva" | "external", wallet?: string): Promise<string | CreatorFailure> {
   if (method === "beryva") {
-    if (!(await hasOpenedBeryva(actor.userId))) return fail("not_opened", "Open your Beryva wallet first.");
+    if (!(await hasOpenedBeryva(actor.userId))) return fail("not_opened", "Open your BitKorra wallet first.");
     const w = await getWallet(actor.userId);
-    if (!w) return fail("no_wallet", "Create your Beryva wallet first.");
-    if (!(await checkGrant(actor.userId, actor.sessionId))) return fail("locked", "Beryva is locked. Unlock it to continue.");
+    if (!w) return fail("no_wallet", "Create your BitKorra wallet first.");
+    if (!(await checkGrant(actor.userId, actor.sessionId))) return fail("locked", "BitKorra is locked. Unlock it to continue.");
     return chain === "solana" ? w.addresses.sol : getAddress(w.addresses.evm);
   }
   const a = (wallet ?? "").trim();
@@ -110,7 +110,7 @@ async function creatorWallet(actor: KeyActor, chain: CreatorChain, method: "bery
   if (!valid) return fail("bad_input", "Connect the wallet that will receive the money.");
   const n = chain === "solana" ? a : getAddress(a);
   const mine = await addressesOf(oid(actor.userId), chain);
-  if (!mine.some((m) => m.address === n && m.source !== "beryva")) return fail("not_your_wallet", "Add this wallet to your account first, so Beryl knows it's yours.");
+  if (!mine.some((m) => m.address === n && m.source !== "beryva")) return fail("not_your_wallet", "Add this wallet to your account first, so BitKorra knows it's yours.");
   return n;
 }
 

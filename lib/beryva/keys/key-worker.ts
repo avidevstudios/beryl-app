@@ -59,7 +59,7 @@ const recordKey = (userId: string, staged?: boolean) => (staged ? `${userId}:sta
 
 async function needDevice(userId: string, staged?: boolean): Promise<DeviceRecord> {
   const record = await getDevice(recordKey(userId, staged));
-  if (!record) throw new Error("This device isn't set up for your Beryva wallet.");
+  if (!record) throw new Error("This device isn't set up for your BitKorra wallet.");
   return record;
 }
 

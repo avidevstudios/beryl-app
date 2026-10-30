@@ -79,7 +79,7 @@ export function SendReview({ send, onBack, walletConnectProjectId }: { send: Sen
         <ReviewRow label="Estimated time">{send.estimatedTime}</ReviewRow>
         <ReviewRow label="From">
           <span className="flex flex-col gap-1">
-            <span>{send.source === "linked" ? "Your linked wallet" : "Your Beryva wallet"}</span>
+            <span>{send.source === "linked" ? "Your linked wallet" : "Your BitKorra wallet"}</span>
             <code className="break-all font-mono text-xs text-text-muted">{send.from}</code>
           </span>
         </ReviewRow>
@@ -210,7 +210,7 @@ export function LinkedWalletConfirm({
         <Spinner className="h-6 w-6" />
         <p className="font-medium text-text">{send.kind === "transfer" ? "Confirm the send in your wallet…" : "Confirm it in your wallet…"}</p>
         <p className="max-w-xs text-sm text-text-muted">
-          {send.kind === "transfer" ? "Check that it shows the same address, amount and the Sepolia network." : "Check that it's for Beryva Swap, with the same amount and the Sepolia network."}
+          {send.kind === "transfer" ? "Check that it shows the same address, amount and the Sepolia network." : "Check that it's for BitKorra Swap, with the same amount and the Sepolia network."}
         </p>
       </div>
     );
@@ -241,7 +241,7 @@ export function LinkedWalletConfirm({
           <Smartphone className="h-5 w-5" aria-hidden="true" /> Phone wallet (WalletConnect)
         </Button>
       )}
-      {wallets?.length === 0 && !walletConnectProjectId && <p className="text-sm text-text-muted">No wallet found in this browser. Open Beryl where your wallet is installed.</p>}
+      {wallets?.length === 0 && !walletConnectProjectId && <p className="text-sm text-text-muted">No wallet found in this browser. Open BitKorra where your wallet is installed.</p>}
       <Button variant="ghost" className="self-start" onClick={onCancel}>
         Cancel
       </Button>

@@ -94,7 +94,7 @@ export const FAILURE_TEXT: Record<string, string> = {
   reverted: "It reached the network but didn't go through, so only the network fee was paid.",
   dropped: "The network dropped it without sending it. Nothing left your wallet. Try again.",
   limit_daily: "It would have gone over your daily limit, so it wasn't sent.",
-  mismatch: "The transaction from your wallet didn't match what you reviewed in Beryl, so Beryl doesn't count it as this send.",
+  mismatch: "The transaction from your wallet didn't match what you reviewed in BitKorra, so BitKorra doesn't count it as this send.",
   not_found: "Your wallet's transaction never showed up on the network. If your wallet says it was sent, check it on the explorer.",
   swap_reverted: "The pool's price moved past your slippage setting (or the deadline passed) before it ran, so the swap didn't happen. Only the network fee was paid. Get a new quote and try again.",
 };

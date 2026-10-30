@@ -7,6 +7,7 @@ import { usePaymentStatus } from "@/hooks/beryva/use-send";
 import { formatAmount } from "@/lib/beryva/units";
 import { walletAsset } from "@/lib/beryva/networks";
 import { cn } from "@/lib/utils";
+import { APP_BRAND, bitkorraHref } from "@/lib/brand";
 import type { PaymentRef } from "@/types/api";
 
 /**
@@ -57,10 +58,23 @@ export function PaymentBubble({ payment, isMine }: { payment: PaymentRef; isMine
     </span>
   );
 
+  // Phase S-1: in Beryl the receipt opens in BitKorra, in a new tab.
   return view?.transferId ? (
-    <Link href={`/wallet/tx/${view.transferId}`} className="block rounded underline-offset-2 hover:underline" aria-label={`${title}. ${status}. Open the receipt`}>
-      {body}
-    </Link>
+    APP_BRAND === "beryl" ? (
+      <a
+        href={bitkorraHref(`/wallet/tx/${view.transferId}`)}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="block rounded underline-offset-2 hover:underline"
+        aria-label={`${title}. ${status}. Open the receipt in BitKorra (new tab)`}
+      >
+        {body}
+      </a>
+    ) : (
+      <Link href={`/wallet/tx/${view.transferId}`} className="block rounded underline-offset-2 hover:underline" aria-label={`${title}. ${status}. Open the receipt`}>
+        {body}
+      </Link>
+    )
   ) : (
     <div>{body}</div>
   );

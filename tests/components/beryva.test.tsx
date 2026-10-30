@@ -86,18 +86,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("Beryva switched off", () => {
+describe("BitKorra switched off", () => {
   it("says it isn't available and shows nothing else: no balances, no actions", () => {
     const { container } = render(<BeryvaUnavailable />);
     expect(screen.getByRole("heading", { level: 1, name: "Wallet" })).toBeInTheDocument();
-    expect(screen.getByText("Beryva isn't available right now. Check back later.")).toBeInTheDocument();
+    expect(screen.getByText("BitKorra isn't available right now. Check back later.")).toBeInTheDocument();
     expect(screen.queryAllByRole("button")).toHaveLength(0);
     expect(screen.queryAllByRole("link")).toHaveLength(0);
     expect(container.textContent).not.toMatch(/\d/);
   });
 });
 
-describe("Open your Beryva wallet", () => {
+describe("Open your BitKorra wallet", () => {
   it("explains the test network, never asks for keys, and opens only after agreeing", async () => {
     const user = userEvent.setup();
     stubFetch({
@@ -106,17 +106,17 @@ describe("Open your Beryva wallet", () => {
       "GET /api/beryva/wallets": { wallets: [] },
     });
     withClient(<BeryvaWallet walletConnectProjectId={null} />);
-    expect(await screen.findByRole("heading", { level: 1, name: "Open your Beryva wallet" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Open your BitKorra wallet" })).toBeInTheDocument();
     expect(screen.getByText("Test network")).toBeInTheDocument();
     expect(screen.getByText(/Nothing here has real money value/)).toBeInTheDocument();
-    expect(screen.getByText(/Beryl will never ask for your recovery phrase or private key/)).toBeInTheDocument();
+    expect(screen.getByText(/BitKorra will never ask for your recovery phrase or private key/)).toBeInTheDocument();
 
-    const open = screen.getByRole("button", { name: "Open Beryva" });
+    const open = screen.getByRole("button", { name: "Open BitKorra" });
     expect(open).toBeDisabled();
-    await user.click(screen.getByRole("checkbox", { name: /I understand Beryva uses test networks/ }));
+    await user.click(screen.getByRole("checkbox", { name: /I understand BitKorra uses test networks/ }));
     await user.click(open);
     await waitFor(() => expect(bodyOf("POST", "/api/beryva/account/open")).toEqual({ agree: true }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Beryva wallet" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "BitKorra wallet" })).toBeInTheDocument();
   });
 });
 
@@ -215,8 +215,8 @@ describe("Link a wallet", () => {
     const onLinked = vi.fn();
     withClient(<LinkWalletSheet onClose={() => {}} onLinked={onLinked} walletConnectProjectId={null} />);
 
-    expect(screen.getByText(/Phone wallets aren't set up on this Beryl yet/)).toBeInTheDocument();
-    expect(screen.getByText(/Beryl will never ask for your recovery phrase or private key/)).toBeInTheDocument();
+    expect(screen.getByText(/Phone wallets aren't set up here yet/)).toBeInTheDocument();
+    expect(screen.getByText(/BitKorra will never ask for your recovery phrase or private key/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/recovery phrase|private key|seed/i)).not.toBeInTheDocument(); // never asks for them
 
     await user.type(screen.getByLabelText("Nickname (optional)"), "Savings");

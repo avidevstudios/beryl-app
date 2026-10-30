@@ -15,6 +15,8 @@ import { solanaWalletErrorMessage } from "@/lib/wallet-auth/solana-wallet";
 import { assetLabel, CHAIN_ASSETS, CHAIN_LABELS, type CreatorAsset, type CreatorChain } from "@/lib/beryva/creator/config";
 import type { PaidPostType } from "@/lib/beryva/creator/reference";
 import { cn } from "@/lib/utils";
+import { APP_BRAND } from "@/lib/brand";
+import { BitKorraHandoff } from "@/components/beryva/creator/bitkorra-handoff";
 
 /**
  * Phase W-2: the author turns a post into a paid post. Pick the network,
@@ -31,7 +33,15 @@ interface Step {
 
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
-export function MakePaidSheet({ postType, postId, onClose }: { postType: PaidPostType; postId: string; onClose: () => void }) {
+export function MakePaidSheet(props: { postType: PaidPostType; postId: string; onClose: () => void }) {
+  // Phase S-1: on Beryl, registering the price on chain happens in BitKorra.
+  if (APP_BRAND === "beryl") {
+    return <BitKorraHandoff title="Make this a paid post" action="paid" target={{ type: props.postType, id: props.postId }} onClose={props.onClose} />;
+  }
+  return <MakePaidSheetBody {...props} />;
+}
+
+function MakePaidSheetBody({ postType, postId, onClose }: { postType: PaidPostType; postId: string; onClose: () => void }) {
   const mine = useQuery({ queryKey: ["beryva", "creator", "wallets"], queryFn: () => api.get<{ beryva: boolean; wallets: PaymentOptionsView["wallets"] }>("/api/beryva/creator/wallets"), retry: false });
   const [chain, setChain] = useState<CreatorChain>("solana");
   const [asset, setAsset] = useState<CreatorAsset>("SOL");
@@ -108,11 +118,11 @@ export function MakePaidSheet({ postType, postId, onClose }: { postType: PaidPos
             <Field label={`Price (${assetLabel(chain, coin)})`}>{(p) => <Input {...p} inputMode="decimal" mono value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" />}</Field>
             <fieldset className="flex flex-col gap-2">
               <legend className="mb-1 text-sm font-medium text-text">Money goes to</legend>
-              {choices.length === 0 && <p className="text-sm text-text-muted">Set up your Beryva wallet, or add a {chain === "solana" ? "Solana" : "Ethereum"} wallet in Settings, Sign-in.</p>}
+              {choices.length === 0 && <p className="text-sm text-text-muted">Set up your BitKorra wallet, or add a {chain === "solana" ? "Solana" : "Ethereum"} wallet in Settings, Sign-in.</p>}
               {choices.map((c) => (
                 <label key={c} className={cn("flex min-h-11 cursor-pointer items-center gap-3 rounded border-hairline px-3", chosen === c ? "border-accent" : "border-border")}>
                   <input type="radio" name="paid-wallet" checked={chosen === c} onChange={() => setWallet(c)} />
-                  <span className="text-sm text-text">{c === "beryva" ? "Your Beryva wallet" : `Your wallet ${short(c)}`}</span>
+                  <span className="text-sm text-text">{c === "beryva" ? "Your BitKorra wallet" : `Your wallet ${short(c)}`}</span>
                 </label>
               ))}
             </fieldset>

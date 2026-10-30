@@ -79,7 +79,7 @@ export function SignInSettings() {
           Sign-in wallets
         </h2>
         <p className="text-sm text-text-muted">
-          Wallets that can sign you in. They&apos;re separate from your Beryva wallet: signing in with one doesn&apos;t open Beryva or move anything.
+          Wallets that can sign you in. They&apos;re separate from your BitKorra wallet: signing in with one doesn&apos;t open BitKorra or move anything.
         </p>
         {data.wallets.length > 0 && (
           <ul className="flex flex-col divide-y divide-border rounded-lg border border-border bg-surface">

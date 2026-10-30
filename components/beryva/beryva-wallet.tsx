@@ -26,11 +26,11 @@ export function BeryvaWallet({ walletConnectProjectId }: { walletConnectProjectI
     if (locked) window.location.replace(unlockPath("/wallet"));
   }, [locked]);
 
-  if (account.isLoading || (opened && keys.isLoading)) return <SkeletonList rows={3} label="Loading Beryva" />;
+  if (account.isLoading || (opened && keys.isLoading)) return <SkeletonList rows={3} label="Loading BitKorra" />;
   if (account.isError || !account.data || keys.isError) {
     return (
       <div role="alert" className="mx-auto flex max-w-lg flex-col items-start gap-2 px-4 py-6 text-sm text-danger">
-        Couldn&apos;t load Beryva.
+        Couldn&apos;t load BitKorra.
         <Button size="sm" variant="secondary" onClick={() => void (account.isError ? account.refetch() : keys.refetch())}>
           Try again
         </Button>
@@ -39,14 +39,14 @@ export function BeryvaWallet({ walletConnectProjectId }: { walletConnectProjectI
   }
   const { opened: isOpen, noticeOutdated } = account.data.account;
   if (!isOpen) return <OpenBeryva again={noticeOutdated} />;
-  if (!status) return <SkeletonList rows={3} label="Loading Beryva" />;
+  if (!status) return <SkeletonList rows={3} label="Loading BitKorra" />;
   if (locked) {
     return (
       <div className="mx-auto flex max-w-lg flex-col items-start gap-3 px-4 py-6">
         <LockBadge locked />
-        <p className="text-sm text-text">Beryva is locked. Opening the lock screen…</p>
+        <p className="text-sm text-text">BitKorra is locked. Opening the lock screen…</p>
         <a href={unlockPath("/wallet")} className="text-sm font-medium text-accent-text hover:underline">
-          Unlock Beryva
+          Unlock BitKorra
         </a>
       </div>
     );
