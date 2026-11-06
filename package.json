@@ -27,7 +27,8 @@
     "ipfs:backfill": "tsx scripts/ipfs-backfill.ts",
     "tips:devnet": "tsx scripts/tips-devnet.ts",
     "p2p:devnet": "tsx scripts/p2p-devnet.ts",
-    "demo:pool": "tsx scripts/demo-pool.ts"
+    "demo:pool": "tsx scripts/demo-pool.ts",
+    "screenshots": "tsx scripts/screenshots.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "3.9.0",
@@ -76,6 +77,7 @@
     "zustand": "4.5.4"
   },
   "devDependencies": {
+    "@playwright/test": "1.64.1",
     "@testing-library/jest-dom": "6.4.8",
     "@testing-library/react": "16.1.0",
     "@testing-library/user-event": "14.5.2",

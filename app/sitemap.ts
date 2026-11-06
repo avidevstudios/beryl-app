@@ -8,5 +8,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: `${base}/`, changeFrequency: "weekly", priority: 1 },
     { url: `${base}/login`, changeFrequency: "monthly", priority: 0.5 },
+    // Phase DOCS
+    ...["/privacy", "/terms", "/risk"].map((p) => ({ url: `${base}${p}`, changeFrequency: "monthly" as const, priority: 0.3 })),
   ];
 }

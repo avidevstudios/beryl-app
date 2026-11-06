@@ -17,6 +17,7 @@ import { APP_BRAND, BRAND } from "@/lib/brand";
 import { LogoTile } from "@/components/brand/logo";
 import { TestNetworkBanner } from "@/components/brand/test-network-banner";
 import { TryDemoButton } from "@/components/demo/try-demo-button";
+import { ConsentLine, LegalLinks } from "@/components/legal/legal-links";
 
 /**
  * Phase S-1: BitKorra opens on wallet sign-in (email codes can't reach
@@ -219,6 +220,7 @@ export default function LoginPage() {
             </p>
           )}
           <TryDemoButton variant="secondary" size="md" className="self-start" />
+          <ConsentLine action="opening a demo" />
         </section>
       )}
 
@@ -273,8 +275,11 @@ export default function LoginPage() {
             {completeProfile.isPending && <Spinner />}
             Finish
           </Button>
+          {/* Phase DOCS: making the account is agreeing. */}
+          <ConsentLine action="making an account" />
         </form>
       )}
+      <LegalLinks className="mt-10 pb-6" />
     </main>
     </>
   );

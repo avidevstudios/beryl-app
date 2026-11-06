@@ -6,6 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { onchainItems } from "@/lib/bitkorra-onchain";
 import { cn } from "@/lib/utils";
 import { TryDemoButton } from "@/components/demo/try-demo-button";
+import { ConsentLine, LegalLinks } from "@/components/legal/legal-links";
 
 /**
  * Phase S-1: BitKorra's public landing page. Plain words, the real
@@ -90,6 +91,7 @@ export function BitKorraLanding({ contractsRepoUrl }: { contractsRepoUrl: string
               </Link>
               . Signing in costs nothing and moves nothing.
             </p>
+            <ConsentLine action="opening a demo or making an account" className="mt-2 max-w-md" />
           </div>
           <aside className="self-start rounded-lg border-hairline border-border bg-surface p-5" aria-label="What test networks mean">
             <h2 className="font-display text-xl font-medium">Test networks only</h2>
@@ -194,6 +196,7 @@ export function BitKorraLanding({ contractsRepoUrl }: { contractsRepoUrl: string
       <footer className="border-t-hairline border-border">
         <div className="mx-auto flex max-w-5xl flex-col gap-2 px-gutter py-6 text-sm text-text-muted sm:flex-row sm:justify-between">
           <span>BitKorra. Test networks only, no real money.</span>
+          <LegalLinks />
           <Link href="/login" className="hover:text-text">
             Sign in
           </Link>

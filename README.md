@@ -1,113 +1,147 @@
-# Beryl
+# Beryl and BitKorra
 
-Private/group messaging, phone- and username-based discovery,
-status updates, TikTok-style channels, and voice/video calls — a
-professional, free-tier-first foundation.
+Two apps from one codebase, built by Avidevstudios:
 
-> **Calling:** 1:1 voice/video calls (Phase 12b) and group calls of up to 4 people (Phase 12c) are
-> built (WebRTC, see `docs/calling.md`). See `docs/ROADMAP.md` for current status — the phase notes below are a
-> historical record from Phase 6.
+- **Beryl** is a social app: chats and groups, voice and video calls, status updates, a short-video channels feed and communities.
+- **BitKorra** is a self-custody money app: keep crypto, send it to anyone, swap coins, tip creators, buy paid posts and trade with other people for naira through an on-chain escrow.
 
-## Status: Phase 6 (Group chat + group permissions) built on the approved foundation
+They share accounts (the same email or wallet signs in to both), but run as two sites. BitKorra holds the wallet and its lock; Beryl hands every money step to it.
 
-Phases 0–5 (foundation, auth, profiles, search/follow UI, followers/
-following lists, private chat + realtime messaging) were verified and
-approved.
+**Test networks only.** BitKorra runs on Ethereum Sepolia, Solana devnet and Bitcoin signet, and naira runs in a payment partner's sandbox. Coins there have no value. Nothing has had an independent audit yet.
 
-## What's implemented (real code, not stubs)
+| | Live | |
+|---|---|---|
+| BitKorra | https://bitkorra.vercel.app | landing page, wallet, admin console |
+| Beryl | https://berylchat.vercel.app | sign-in, then the social app |
+| Contracts and programs | https://github.com/avidevstudios/bitkorra-contracts | Solidity and Rust, MIT |
 
-**Phases 0–5 (approved):** database layer, `relationship.service.ts`,
-auth/OTP/onboarding, personal + channel profiles, search UI,
-follow/followers/following, private chat + realtime messaging.
+## Try the demo
 
-**Phase 6 — group chat + group permissions (new):**
-- `models/Group.ts` — `Group`/`GroupMember` split out of `Chat.ts` (zero-risk refactor: nothing imported them yet). Added `GroupMember.unreadCount`/`lastReadAt` as **plain fields**, not a `Map` — a lesson directly applied from Phase 5's two `Chat.unreadCounts` Map-vs-`.lean()` bugs. Added `MAX_GROUP_MEMBERS = 250`, enforced in the service layer (`GroupMember` is a separate collection, not an array — there's no schema path to attach a length validator to).
-- `types/group.ts` — a **separate** `GroupDenialReason`/`GroupPermissionResult` type, not a reuse of `relationship.service.ts`'s `DenialReason`. **I caught myself mid-build reusing `"not_friends"` to mean "insufficient group role"** — semantically wrong, exactly the cross-domain conflation the plan said to avoid — and fixed it before writing anything on top of it.
-- `server/services/group-permission.service.ts` — the single source of truth for group authorization: `getGroupMembership`/`getGroupMembershipsForUsers` (batch, same N+1-avoidance rationale as `relationship.service.ts`'s `getRelationshipStates`), `canSendGroupMessage`, `canChangeGroupInfo`, `canAddGroupMembers`, `canRemoveGroupMember` (admin removes member; only the creator removes another admin), `canPromoteOrDemoteMember`, `canDeleteGroup` (creator only).
-- `server/services/group.service.ts` — `createGroup` (block-checks initial members via `getRelationshipStates`, same rule as adding members later), `getGroupIfMember`, `getGroupInfo` (includes a computed `canSendMessages`), `updateGroupInfo`, `addGroupMembers`, `removeGroupMember`, `leaveGroup` (self-removal, always allowed — deletes an orphaned last-member group, auto-promotes the longest-standing member if the sole admin leaves), `promoteToAdmin`/`demoteAdmin`, `deleteGroup` (hard cascade: Group + GroupMember + Messages), `getGroupMembersList` (full, not paginated), `getUserGroupList` (cursor-paginated by `updatedAt`).
-- `server/services/group-message.service.ts` — `sendGroupMessage`/`getGroupMessages`/`markGroupMessagesRead`/`publishGroupTyping`, sharing the pure DTO-conversion logic with `message.service.ts` via a new `server/lib/message-view.ts` extraction (Phase 5's `message.service.ts` was refactored to use it too — its external behavior and all 11 existing tests are unchanged).
-- 10 routes under `/api/groups/...` (create/list, get/update/delete, leave, members list/add, remove/promote/demote member, messages send/fetch, read, typing).
-- Hooks: `use-groups`, `use-group-mutations`, `use-group-messages`, `use-group-realtime`.
-- Components: `GroupList`/`GroupListItem`, `GroupChatWindow`, `CreateGroupForm`, `MemberPicker` (sources candidates from Phase 4's friends list — exactly the dependency flagged in the Phase 4 plan), `GroupInfoPanel`, `GroupMemberListItem`.
-- Pages: `/groups`, `/groups/new`, `/groups/[groupId]`, `/groups/[groupId]/info`. Nav gets a Groups link (additive only — Chats/Search unchanged).
-- `MessageBubble` gained an optional `senderName` prop (group chat only, never rendered on your own bubble or when omitted) — Phase 5's 6 existing tests never pass it, so their rendering is provably unaffected; 3 new tests cover the new behavior directly.
+Press **Try the demo** on either site. You get a fresh account in a few seconds, with no wallet, email or PIN: a demo cast to chat with, a group, a community with a paid post, and a wallet holding test coins with its own `.korra` name. Within seconds one of the cast sends you a real tip on Solana devnet. Demo sends are real too, capped at tiny amounts, and the account is deleted after 24 hours. Demo accounts and real accounts never see each other. How it works: [docs/demo.md](docs/demo.md).
 
-## Two real bugs caught and fixed before they shipped, not after
+## Screenshots
 
-1. **Dead-code permission check.** `demoteAdmin` originally tried to refuse "demoting the last admin" — but `canPromoteOrDemoteMember` already requires the *actor* to be an admin and denies self-action, so with only one admin, the only person who could ever reach that check is the admin acting on themselves, which is already blocked first. The check was unreachable — worse than useless, since it looked like protection that wasn't real. Removed, with the actual guarantee (an admin leaving auto-promotes someone) staying in `leaveGroup`, where it's genuinely reachable.
-2. **Wrong typing-endpoint reuse.** `MessageComposer`/`useTypingIndicator` hardcoded `/api/chats/{id}/typing` internally. Passing a `groupId` into that unchanged would have silently broadcast group typing to the *chat* typing route. Fixed by generalizing `useTypingIndicator` to take a full endpoint URL, with `MessageComposer` defaulting to the exact original chat URL (Phase 5's existing test is unaffected) and a new `typingEndpoint` override for group chat — with a dedicated test proving the override actually routes correctly, not just that it doesn't crash.
+| | |
+|---|---|
+| ![BitKorra landing page](docs/screenshots/bitkorra-landing.png) | ![BitKorra wallet in a demo account](docs/screenshots/bitkorra-wallet.png) |
+| ![Sending SOL: the review](docs/screenshots/bitkorra-send.png) | ![The P2P market](docs/screenshots/bitkorra-p2p.png) |
+| ![Beryl chats](docs/screenshots/beryl-chats.png) | ![A Beryl chat](docs/screenshots/beryl-chat.png) |
 
-## What's intentionally deferred (per the approved plan)
+Taken from the live sites with `npm run screenshots` (Playwright, through "Try the demo").
 
-- **Message actions** (edit/delete/react/reply/reply-privately) for group messages — Phase 5.5, extended to groups at that time rather than duplicated now.
-- **Media in group messages** — Phase 7 (Cloudinary), same dependency as private-chat media.
-- **Voice/video calls** — 1:1 calls built in Phase 12b, group calls in Phase 12c (`docs/calling.md`).
-- **Join requests/approval flow** — `approveNewMembers` is stored on the schema but there's no invite-link/discovery mechanism yet for a "pending request" state to attach to.
-- **Group avatar upload** — same Cloudinary dependency as everything else image-related.
-- **The unified Chats+Groups list proposal** from the Phase 6 plan — I didn't wire this up. The plan flagged it explicitly for sign-off and "continue" didn't confirm each flagged item individually, so I kept Chats (Phase 5, approved) and Groups (this phase) as fully parallel, separate lists rather than risk silently changing already-approved `/chat` behavior. `useGroups`/`useChats` both exist and are shaped the same way — merging them client-side into one list is a small, low-risk follow-up whenever you want it.
+## Architecture
 
-## A repeated, deliberate test-strategy note (same as Phase 5)
+```mermaid
+flowchart LR
+  subgraph Browser
+    BerylUI["Beryl pages"]
+    BKUI["BitKorra pages"]
+    KeyPages["Key pages (/wallet/keys)<br/>stricter CSP, Trusted Types"]
+    Worker["Key worker<br/>recovery phrase, signing"]
+    KeyPages --> Worker
+  end
 
-No dedicated HTTP-level route tests this phase either, for the same
-reason as Phase 5: every group route is a thin wrapper around a service
-function that's already tested for the same ownership/permission
-boundary, and building a real route-handler test harness (`next/headers`
-cookie mocking) remains outside this project's existing test
-infrastructure. Flag if you want that harness built now — it would
-benefit both Phase 5 and Phase 6's routes at once.
+  subgraph Vercel["Vercel: one codebase, two deployments"]
+    Beryl["Beryl<br/>NEXT_PUBLIC_APP_BRAND=beryl"]
+    BitKorra["BitKorra<br/>NEXT_PUBLIC_APP_BRAND=bitkorra"]
+    Cron["Daily job<br/>reconciliation, indexers, demo cleanup"]
+  end
 
-## Verify this before Phase 6.5, Phase 7, or wherever you want to go next
+  BerylUI --> Beryl
+  BKUI --> BitKorra
+  Worker -- "signed transaction only" --> BitKorra
+  BerylUI -- "Tip, Unlock, crypto in chat<br/>via /api/handoff" --> BKUI
 
-```bash
-npm install
-npm run typecheck
-npm run test
+  Mongo[("MongoDB Atlas<br/>one database")]
+  Beryl --> Mongo
+  BitKorra --> Mongo
+  Beryl & BitKorra --> Supabase["Supabase Realtime<br/>private channels"]
+  Beryl & BitKorra --> Cloudinary["Cloudinary<br/>signed direct uploads"]
+  Beryl & BitKorra --> Pinata["Pinata / IPFS<br/>posts, encrypted paid media"]
+  BitKorra --> Resend["Resend<br/>sign-in codes"]
+  BitKorra --> Sentry["Sentry<br/>scrubbed errors"]
+  BitKorra --> Monnify["Monnify sandbox<br/>naira"]
+
+  subgraph Chains["Test networks"]
+    Sepolia["Ethereum Sepolia<br/>Swap, Escrow, Tips, Paid posts"]
+    Devnet["Solana devnet<br/>Names, Tips, Escrow"]
+    Signet["Bitcoin signet"]
+  end
+  BitKorra -- "Alchemy, devnet RPC, Esplora" --> Chains
 ```
 
-**Expected:** typecheck clean, test run now reports **186 tests
-passing** (115 from Phases 0–5 + 19 group-permission + 28 group.service
-+ 11 group-message.service + 3 GroupList + 6 GroupMemberListItem + 3
-new MessageBubble senderName + 1 new MessageComposer typingEndpoint).
+- **Next.js 15 App Router.** Route handlers in `app/api` stay thin; the logic lives in `server/services` (social) and `server/beryva` (money: "Beryva" is BitKorra's internal code name). Permissions are checked on the server for every action (`relationship.service.ts`, `group-permission.service.ts`, the admin console's role checks).
+- **One codebase, two apps.** `NEXT_PUBLIC_APP_BRAND` picks the brand at build time; `lib/brand-routes.ts` in `middleware.ts` decides what each app serves and sends everything else to the other app. Each app signs its own sessions. Deploying: [docs/DEPLOY.md](docs/DEPLOY.md).
+- **Realtime** is broadcast-only Supabase on private channels, each joined with a short-lived token the server signs after checking membership in MongoDB.
 
-**If something fails:** paste the exact terminal output and I'll fix it
-before continuing.
+## Tech stack
 
-## Testing on your phone
+- Next.js 15.5, React 19, TypeScript 5.5, Tailwind CSS 3
+- MongoDB with Mongoose 8, Zod validators, TanStack Query
+- viem (Ethereum), `@solana/kit` (Solana), `@scure/btc-signer`, `@scure/bip32` and `@scure/bip39`, `@noble/curves` and `@noble/hashes`
+- WebAuthn passkeys (`@simplewebauthn/server`), WebRTC calls
+- Solidity 0.8.30 with Foundry and Slither; Rust with Anchor 1.2.1, LiteSVM and proptest
+- Supabase Realtime, Cloudinary, Pinata (IPFS), Resend, Sentry, Alchemy, CoinGecko, Monnify (sandbox)
+- Vitest with mongodb-memory-server and Testing Library; Playwright for screenshots
 
-Camera, microphone and calls need HTTPS, so a phone can't use `http://<your-pc>:3000`. Run:
+## Security design, in short
 
-```bash
-npm run dev:phone
+- **Non-custodial wallet.** One 12-word phrase for ETH and USDC (Sepolia), SOL (devnet) and BTC (signet), made in the browser with each ecosystem's standard derivation path, so MetaMask, Phantom and Sparrow show the same addresses. The server stores public addresses and nothing that can open the wallet. Design and threat model: [docs/beryva-key-design.md](docs/beryva-key-design.md).
+- **A separate lock.** A passkey (with PRF) or a 6-digit PIN that can't be guessed offline: every try needs the device's own non-extractable key and a server answer (an RFC 9497 OPRF), counted on the server, with waits after 5 and 8 wrong tries and the device's key deleted after 10. A stolen session can't move money.
+- **The lock covers one exact transaction.** The server builds the unsigned transaction, the lock check is bound to its hash, and the key worker decodes it and refuses to sign anything but the reviewed recipient, amount or contract call. The server relays it only with a matching one-time approval.
+- **Isolation.** Keys only exist on BitKorra's origin, on key pages under a stricter Content Security Policy with Trusted Types and no outside origins. Both apps send a nonce-based CSP and strict security headers, and every outside origin the browser may reach is listed with a reason in `lib/security/allowed-origins.ts`.
+- **Money controls.** Per-send and daily limits, kill switches per feature, account freezes, an append-only audit log, four-eyes approval for sensitive admin actions, and an admin console behind a passkey or authenticator step-up. Naira uses a double-entry ledger in kobo with idempotency keys.
+- **Contracts and programs.** Ownable2Step, ReentrancyGuard and SafeERC20 on Sepolia; seed, signer, owner and mint checks on every Solana account; fees capped in code; money only ever to the parties of an order.
+
+## Contracts and programs
+
+Source, tests and deployment notes: [bitkorra-contracts](https://github.com/avidevstudios/bitkorra-contracts) (also [docs/contracts.md](docs/contracts.md) here).
+
+| Name | Network | Address |
+|---|---|---|
+| BerylEscrow (P2P escrow) | Sepolia | [`0xe5E5beEf9820615d606753e490554ef77BfCd6F8`](https://sepolia.etherscan.io/address/0xe5E5beEf9820615d606753e490554ef77BfCd6F8) |
+| BerylTips | Sepolia | [`0x60C687622a8dDABe6aB4F9A935211cAC1D26113a`](https://sepolia.etherscan.io/address/0x60C687622a8dDABe6aB4F9A935211cAC1D26113a) |
+| BerylPaidPosts | Sepolia | [`0x08410EEE4f0F558Bf17Aa6c6488faF9B866fa04b`](https://sepolia.etherscan.io/address/0x08410EEE4f0F558Bf17Aa6c6488faF9B866fa04b) |
+| BitKorra Swap factory | Sepolia | [`0xDf38C32C3d72a11782d240d9BC362C8091D20ED7`](https://sepolia.etherscan.io/address/0xDf38C32C3d72a11782d240d9BC362C8091D20ED7) |
+| BitKorra Swap router | Sepolia | [`0x00BAE4bf12c1261176B7a90C74E0C0DB5A97D0C2`](https://sepolia.etherscan.io/address/0x00BAE4bf12c1261176B7a90C74E0C0DB5A97D0C2) |
+| ETH/USDC pool | Sepolia | [`0x4B05eaBF44b802122952F476CfF98D2c056B8F1C`](https://sepolia.etherscan.io/address/0x4B05eaBF44b802122952F476CfF98D2c056B8F1C) |
+| Beryl Escrow | Solana devnet | [`8wDapxboCTEKfBzNQzrzZUnspmTixKFfCuNmUuQLrcDA`](https://explorer.solana.com/address/8wDapxboCTEKfBzNQzrzZUnspmTixKFfCuNmUuQLrcDA?cluster=devnet) |
+| Beryl Tips | Solana devnet | [`B9oecLNJC7SCTMbZc6G7UJSwj9mUpL9AwF6r3CFE5CEf`](https://explorer.solana.com/address/B9oecLNJC7SCTMbZc6G7UJSwj9mUpL9AwF6r3CFE5CEf?cluster=devnet) |
+| Beryl Names | Solana devnet | [`92jgXoEDydnpZhUFbcqoFf7aPasLGPP1S2E7CcpLYuPR`](https://explorer.solana.com/address/92jgXoEDydnpZhUFbcqoFf7aPasLGPP1S2E7CcpLYuPR?cluster=devnet) |
+
+The Sepolia contracts are verified on Etherscan and Sourcify. The names starting with Beryl or Beryva are earlier code names, kept because renaming deployed contracts means new addresses.
+
+## Running it locally
+
+Needs Node.js 20 or later and npm (`package-lock.json` is the only lockfile).
+
+```sh
+npm ci
+cp .env.example .env.local     # then fill it in: every setting is explained in the file
+npm run dev                    # http://localhost:3000
 ```
 
-It starts the dev server and a temporary HTTPS link (a Cloudflare quick tunnel, no account needed), then prints the link to open on your phone. Stop `npm run dev` first: both use port 3000.
+The minimum is `MONGODB_URI` (a MongoDB Atlas free cluster works) and `AUTH_SECRET` (`openssl rand -base64 32`). Without Resend, sign-in codes print in the terminal; without Supabase, Cloudinary or Pinata, those features say they aren't set up. `BERYVA_ENABLED=true` turns on the money area, and `NEXT_PUBLIC_APP_BRAND=bitkorra` runs the BitKorra app instead of Beryl.
 
-- The link is different every time you run the command.
-- It only works while the command is running. Ctrl+C closes it.
-- Don't share it. Anyone with the link reaches your dev server and your dev database.
-- Sign in on the phone with the usual email code. Without Resend configured, the code is printed in this terminal.
-- This is for development only. Production settings don't change.
-
-## Project structure so far
-
+```sh
+npm test               # the test suite
+npm run typecheck      # tsc --noEmit
+npm run build          # production build (stop npm run dev first)
 ```
-/app
-  /(app)             chat(+[chatId],new), groups(+[groupId],new,[groupId]/info), search, channel/[username], u/[userId](+followers/following)
-  /(auth)            login (OTP + onboarding)
-  /api               auth, channel, chats(+messages,read,typing), groups(+members,leave,messages,read,typing), profile, search, users
-  layout.tsx, page.tsx, providers.tsx
-/components
-  /chat              chat-list, chat-list-item, chat-window, message-bubble, message-composer, typing-indicator (shared with groups)
-  /group             group-list, group-list-item, group-chat-window, create-group-form, member-picker, group-info-panel, group-member-list-item
-  /follow, /nav, /profile, /search, /ui
-  theme-provider.tsx, theme-toggle.tsx
-/docs              architecture.md, database.md, authentication.md
-/hooks             typed TanStack Query hooks around the API, realtime
-/lib               mongodb.ts, api-client.ts, search-query.ts, supabase-client.ts, utils.ts
-/models            Mongoose schemas — 20 collections + OtpCode, RateLimit; Group/GroupMember now in their own file
-/server/lib        session, rate-limit, api-response, cursor-pagination, message-view
-/server/services   relationship, follow-list, chat, message, group, group-permission, group-message services; auth/otp/profile/email/realtime providers
-/tests             service tests (node) + component tests (jsdom)
-/types             shared TS types (relationship.ts, group.ts, api.ts)
-/validators        Zod schemas
-```
+
+Contracts: `cd contracts && forge test`. Solana programs (Linux or WSL with Anchor 1.2.1): `bash solana/scripts/test.sh`.
+
+## Tests
+
+- **App:** 1,561 Vitest tests in 128 files: services against an in-memory MongoDB (permissions, blocks, sends end to end on fake networks, the lock and OPRF, the naira ledger under concurrency, the demo's isolation and caps) and components in jsdom.
+- **Solidity:** 84 Foundry tests (unit, fuzz with 1,000 runs per property, invariants), plus Slither.
+- **Rust:** 72 LiteSVM and proptest tests across Beryl Names, Beryl Tips and Beryl Escrow, with clippy and rustfmt.
+
+## Documents
+
+- [Roadmap](docs/ROADMAP.md), [deploying](docs/DEPLOY.md), [the money area](docs/beryva.md), [key design](docs/beryva-key-design.md), [contracts](docs/contracts.md), [demo mode](docs/demo.md), [admin console](docs/admin.md)
+- [Privacy Policy](https://bitkorra.vercel.app/privacy), [Terms of Service](https://bitkorra.vercel.app/terms), [Risk notice](https://bitkorra.vercel.app/risk) (drafts, pending legal review)
+
+## License and contact
+
+No license has been chosen for the app code yet, so it isn't open source. The contracts and programs are MIT in [bitkorra-contracts](https://github.com/avidevstudios/bitkorra-contracts). Contact: bitkorra@gmail.com.

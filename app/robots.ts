@@ -12,11 +12,11 @@ export default function robots(): MetadataRoute.Robots {
   if (APP_BRAND === "bitkorra") {
     const base = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "");
     return {
-      rules: { userAgent: "*", allow: ["/$", "/login"], disallow: "/" },
+      rules: { userAgent: "*", allow: ["/$", "/login", "/privacy", "/terms", "/risk"], disallow: "/" },
       ...(base ? { sitemap: `${base}/sitemap.xml` } : {}),
     };
   }
   return {
-    rules: { userAgent: "*", allow: "/login", disallow: "/" },
+    rules: { userAgent: "*", allow: ["/login", "/privacy", "/terms", "/risk"], disallow: "/" },
   };
 }

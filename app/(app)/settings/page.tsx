@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Bell, ChevronRight, KeyRound, Lock, MonitorSmartphone, Palette, UserCircle, UserX } from "lucide-react";
 import { APP_BRAND } from "@/lib/brand";
+import { LegalLinks } from "@/components/legal/legal-links";
 
 export const metadata: Metadata = {
   title: "Settings",
@@ -40,6 +41,8 @@ export default function SettingsPage() {
           </Link>
         ))}
       </nav>
+      {/* Phase DOCS */}
+      <LegalLinks className="mt-6 px-1" />
     </div>
   );
 }

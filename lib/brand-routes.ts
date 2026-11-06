@@ -38,7 +38,8 @@ function isPlatformPath(pathname: string): boolean {
   return under(pathname, "/api/health") || under(pathname, "/api/cron") || under(pathname, "/monitoring");
 }
 
-const BITKORRA_PAGES_EXACT = ["/", "/login", "/settings", "/notifications"];
+// Phase DOCS: the Privacy Policy, Terms of Service and Risk notice are on both apps.
+const BITKORRA_PAGES_EXACT = ["/", "/login", "/settings", "/notifications", "/privacy", "/terms", "/risk"];
 const BITKORRA_PAGE_PREFIXES = [
   "/wallet",
   "/admin",
