@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import { realmSeparatedPair, withRealmHidden } from "@/server/demo/realm";
 import { connectToDatabase } from "@/lib/mongodb";
 import {
   Community,
@@ -91,6 +92,8 @@ export async function loadCommunity(
     membershipOf(id, viewer),
   ]);
   if (!community || membership?.status === "banned") return null;
+  // Phase DEMO: a community owned on the other side of demo mode doesn't exist for the viewer.
+  if (await realmSeparatedPair(viewer, community.ownerId)) return null;
   return { community, membership };
 }
 
@@ -127,8 +130,10 @@ export async function blockedIdsFor(
   })
     .select("blockerId blockedId")
     .lean();
-  return blocks.map((b) =>
-    b.blockerId.equals(viewer) ? b.blockedId : b.blockerId,
+  // Phase DEMO: demo and real accounts are hidden from each other like a block (server/demo/realm.ts).
+  return withRealmHidden(
+    viewer,
+    blocks.map((b) => (b.blockerId.equals(viewer) ? b.blockedId : b.blockerId)),
   );
 }
 

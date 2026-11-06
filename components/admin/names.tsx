@@ -49,7 +49,7 @@ export function AdminNames() {
                 </a>
               </Td>
               <Td>
-                {n.person ? <Person person={n.person} /> : <span className="text-xs text-text-muted">Not a Beryl wallet</span>}
+                {n.person ? <Person person={n.person} /> : <span className="text-xs text-text-muted">Not a BitKorra wallet</span>}
                 <Mono className="block text-xs">{n.owner}</Mono>
               </Td>
               <Td className="max-w-[320px] text-xs">

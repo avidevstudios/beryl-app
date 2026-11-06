@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import { realmSeparatedPair } from "@/server/demo/realm";
 import { connectToDatabase } from "@/lib/mongodb";
 import { User } from "@/models/User";
 import { Block } from "@/models/Relationship";
@@ -32,6 +33,8 @@ export interface RecipientView {
 export type RecipientResult = { ok: true; recipient: RecipientView } | { ok: false; reason: "not_found" | "self" | "no_wallet"; recipient?: RecipientView } | LockFailure;
 
 export async function isBlockedEitherWay(a: Types.ObjectId, b: Types.ObjectId): Promise<boolean> {
+  // Phase DEMO: a demo account and a real account can't find or pay each other by @username.
+  if (await realmSeparatedPair(a, b)) return true;
   return Boolean(await Block.exists({ $or: [{ blockerId: a, blockedId: b }, { blockerId: b, blockedId: a }] }));
 }
 

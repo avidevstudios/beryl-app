@@ -94,7 +94,7 @@ describe("posts on IPFS", () => {
     expect(pinner.unpinned).toEqual(["pin-1"]);
   });
 
-  it("without a pinning service, posts wait and say why; paid posts are never pinned in the clear; only Beryl's own media is fetched", async () => {
+  it("without a pinning service, posts wait and say why; paid posts are never pinned in the clear; only media uploaded here is fetched", async () => {
     setIpfsPinnerForTests(null);
     const post = await photoPost();
     expect(await pinPost("channel_post", post._id)).toMatchObject({ status: "pending", error: expect.stringContaining("PINATA_JWT") });
@@ -103,7 +103,7 @@ describe("posts on IPFS", () => {
     await pinPost("channel_post", paid._id);
     expect(pinner.n).toBe(0);
     const outside = await ChannelVideo.create({ authorId: new Types.ObjectId(), kind: "photos", photos: [{ url: "https://evil.example/x.jpg", publicId: "x" }] });
-    expect(await pinPost("channel_post", outside._id)).toMatchObject({ status: "failed", error: expect.stringContaining("Beryl's own media") });
+    expect(await pinPost("channel_post", outside._id)).toMatchObject({ status: "failed", error: expect.stringContaining("Only media uploaded here") });
   });
 });
 

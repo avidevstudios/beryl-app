@@ -177,3 +177,18 @@ describe("navigation per brand", () => {
     expect(activeNavKey("/chat/abc", mainNav("beryl"))).toBe("chats");
   });
 });
+
+describe("Phase DEMO routes", () => {
+  it("both apps answer Try the demo, the hand-off links and a demo account's arrival", () => {
+    for (const brand of ["bitkorra", "beryl"] as const) {
+      for (const path of ["/api/demo/start", "/api/demo/enter", "/api/demo/me", "/api/handoff"]) expect(routeDecision(brand, path), `${brand} ${path}`).toEqual(serve);
+    }
+  });
+
+  it("the demo confirm page and its signing route live on BitKorra only", () => {
+    expect(routeDecision("bitkorra", "/wallet/demo/confirm/0123456789abcdef01234567")).toEqual(serve);
+    expect(routeDecision("bitkorra", "/api/beryva/demo/sends/0123456789abcdef01234567/confirm")).toEqual(serve);
+    expect(routeDecision("beryl", "/wallet/demo/confirm/0123456789abcdef01234567")).toEqual(other);
+    expect(routeDecision("beryl", "/api/beryva/demo/sends/0123456789abcdef01234567/confirm")).toEqual(notFound);
+  });
+});

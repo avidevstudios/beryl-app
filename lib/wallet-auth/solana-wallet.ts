@@ -1,5 +1,7 @@
 "use client";
 
+import { BRAND } from "@/lib/brand";
+
 /**
  * Phase W-1: Solana browser wallets (Phantom, Solflare, Backpack and
  * others) through the Wallet Standard, without its npm packages: the page
@@ -114,7 +116,7 @@ export async function signSolanaMessage(w: SolanaWallet, account: StandardAccoun
  */
 export async function signAndSendOnDevnet(w: SolanaWallet, account: StandardAccount, messageB64u: string): Promise<string> {
   const feature = w.wallet.features["solana:signAndSendTransaction"] as SignAndSendFeature | undefined;
-  if (!feature) throw new SolanaWalletError("This wallet can't send transactions from Beryl. Try Phantom or another Solana wallet.");
+  if (!feature) throw new SolanaWalletError(`This wallet can't send transactions from ${BRAND.name}. Try Phantom or another Solana wallet.`);
   const message = fromB64u(messageB64u);
   const wire = new Uint8Array(1 + 64 + message.length);
   wire[0] = 1;

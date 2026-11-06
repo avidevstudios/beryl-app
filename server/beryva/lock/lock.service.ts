@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import { isDemoVisitor } from "@/server/demo/realm";
 import { connectToDatabase } from "@/lib/mongodb";
 import { rateLimiter } from "@/server/lib/rate-limit";
 import { BeryvaWallet, type IBeryvaWallet } from "@/models/beryva/BeryvaWallet";
@@ -171,6 +172,8 @@ export interface GrantView {
   expiresAt: string;
   /** When it ends without activity (5 minutes after the last). */
   idleExpiresAt: string;
+  /** Phase DEMO: a demo account's grant (no lock, no auto-lock; it ends with the account). */
+  demo?: boolean;
 }
 
 /**
@@ -183,6 +186,11 @@ export async function checkGrant(userId: string, sessionId: string, opts: { touc
   const grant = await BeryvaUnlock.findOne({ sessionId: oid(sessionId), userId: oid(userId) }).lean();
   if (!grant) return null;
   const now = Date.now();
+  // Phase DEMO: a demo account has no lock (its pool wallet is held by the server); its grant lasts until the account expires.
+  if (grant.method === "demo") {
+    if (grant.expiresAt.getTime() <= now) return null;
+    return { expiresAt: grant.expiresAt.toISOString(), idleExpiresAt: grant.expiresAt.toISOString(), demo: true };
+  }
   const idleEnd = grant.lastActiveAt.getTime() + LOCK_TIMINGS.idleMinutes * 60_000;
   if (grant.expiresAt.getTime() <= now || idleEnd <= now) {
     await BeryvaUnlock.deleteOne({ _id: grant._id });
@@ -200,7 +208,8 @@ export async function checkGrant(userId: string, sessionId: string, opts: { touc
 export async function lockSession(userId: string, sessionId: string): Promise<void> {
   await connectToDatabase();
   if (!Types.ObjectId.isValid(sessionId)) return;
-  await BeryvaUnlock.deleteMany({ sessionId: oid(sessionId), userId: oid(userId) });
+  // Phase DEMO: "Lock" does nothing to a demo grant (there's no lock to open it again); signing out revokes the session itself.
+  await BeryvaUnlock.deleteMany({ sessionId: oid(sessionId), userId: oid(userId), method: { $ne: "demo" } });
 }
 
 export async function getWallet(userId: string): Promise<IBeryvaWallet | null> {
@@ -251,6 +260,8 @@ export interface KeyStatusView {
   /** Phase I-5: the Bitcoin change address is registered (until then change goes to receive address 0). */
   btcChangeRegistered: boolean;
   startOver: { requestedAt: string; readyAt: string; ready: boolean } | null;
+  /** Phase DEMO: a "Try the demo" account (its wallet, if any, is a pool wallet with no lock). */
+  demo?: boolean;
 }
 
 function waitAfter(failures: number): number {
@@ -277,7 +288,7 @@ export function deviceStatus(device: IBeryvaDevice, wallet: IBeryvaWallet | null
 
 export async function getKeyStatus(actor: KeyActor, deviceId?: string | null): Promise<KeyStatusView> {
   await connectToDatabase();
-  const [opened, wallet] = await Promise.all([hasOpenedBeryva(actor.userId), getWallet(actor.userId)]);
+  const [opened, wallet, demo] = await Promise.all([hasOpenedBeryva(actor.userId), getWallet(actor.userId), isDemoVisitor(actor.userId)]);
   const grant = wallet ? await checkGrant(actor.userId, actor.sessionId) : null;
   const device = deviceId ? await BeryvaDevice.findOne({ deviceId, userId: oid(actor.userId), status: { $ne: "revoked" } }) : null;
   const passkeyCount = wallet ? await BeryvaPasskey.countDocuments({ userId: oid(actor.userId) }) : 0;
@@ -293,6 +304,7 @@ export async function getKeyStatus(actor: KeyActor, deviceId?: string | null): P
     device: device ? deviceStatus(device, wallet) : null,
     btcChangeRegistered: Boolean(wallet?.btcChange),
     startOver: so ? { requestedAt: so.requestedAt.toISOString(), readyAt: so.readyAt.toISOString(), ready: so.readyAt.getTime() <= Date.now() } : null,
+    demo,
   };
 }
 

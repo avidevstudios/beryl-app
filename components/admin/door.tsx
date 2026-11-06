@@ -29,13 +29,13 @@ export function AdminDoor({ door, onIn }: { door: DoorState; onIn: () => void })
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col justify-center gap-5 px-gutter py-10">
       <div className="flex flex-col gap-1">
-        <p className="text-sm text-text-muted">Beryl admin console</p>
+        <p className="text-sm text-text-muted">BitKorra admin console</p>
         <h1 className="font-display text-3xl font-medium text-text">{door.needsSetup ? "Set up your sign-in" : "Confirm it's you"}</h1>
         <p className="text-sm text-text-muted">
           {door.name ? `${door.name}, ` : ""}
           {ROLE_LABELS[door.role]}.{" "}
           {door.needsSetup
-            ? "The console needs a second check on top of your Beryl sign-in. Use the setup code you were given."
+            ? "The console needs a second check on top of your BitKorra sign-in. Use the setup code you were given."
             : "Every visit needs a fresh check. The console locks after 15 minutes without activity."}
         </p>
       </div>

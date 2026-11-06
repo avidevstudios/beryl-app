@@ -339,7 +339,7 @@ export async function freezeMoney(actor: AdminActor, userId: string, input: { re
     throw err;
   });
   if (res.modifiedCount === 0 && res.upsertedCount === 0) return adminFail("conflict", "Their money is already frozen.");
-  await auditNaira({ userId: target.id, action: "money_frozen", context: { device: "Beryl admin console" } });
+  await auditNaira({ userId: target.id, action: "money_frozen", context: { device: "BitKorra admin console" } });
   await createSecurityNotification({ userId: target.id, type: "beryl_notice", detail: "money_frozen" });
   await audit(actor, { action: "freeze_money", targetType: "user", targetId: userId, reason });
   return { ok: true };

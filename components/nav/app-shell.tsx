@@ -8,6 +8,7 @@ import { isFocusedScreen, isImmersiveScreen } from "@/components/nav/nav-config"
 import { cn } from "@/lib/utils";
 import { APP_BRAND } from "@/lib/brand";
 import { TestNetworkBanner } from "@/components/brand/test-network-banner";
+import { DemoBanner } from "@/components/demo/demo-banner";
 
 /**
  * Phase D-1: the signed-in app shell (DESIGN_SPEC.md section 7).
@@ -40,6 +41,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
       >
         {APP_BRAND === "bitkorra" && <TestNetworkBanner />}
+        {/* Phase DEMO: shown only to "Try the demo" accounts (not over a chat or a full-screen player, which fill the screen). */}
+        {!focused && !immersive && <DemoBanner />}
         {children}
       </main>
       {!focused && <BottomTabBar />}

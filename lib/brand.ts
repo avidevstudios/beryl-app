@@ -109,3 +109,20 @@ export function safeBerylBack(value: string | null | undefined): string | null {
     return null;
   }
 }
+
+/**
+ * Phase DEMO: a link to the other app that goes through this app's
+ * /api/handoff first. Real accounts are simply sent on; a demo account
+ * arrives signed in as itself. Takes a path or a full URL of the other
+ * app and keeps only its path and query.
+ */
+export function viaHandoff(href: string): string {
+  let path = href;
+  try {
+    const url = new URL(href);
+    path = `${url.pathname}${url.search}`;
+  } catch {
+    // Already a path.
+  }
+  return `/api/handoff?next=${encodeURIComponent(path)}`;
+}

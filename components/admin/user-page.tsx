@@ -411,7 +411,7 @@ function UserActionDialog({ action, name, onClose, run }: { action: Action; name
   const [lim, setLim] = useState({ perTransfer: "", dailyOut: "", tradePerOrder: "", tradeDaily: "", untilDays: "30" });
   const text: Record<Action["kind"], { title: string; description: string; confirm: string; destructive?: boolean }> = {
     logout: { title: `Log ${name} out of ${action.kind === "logout" ? action.label : ""}?`, description: "They'll need their email code to sign in again. Their BitKorra PIN on those devices stops working, as when they log out themselves.", confirm: "Log out", destructive: true },
-    warn: { title: `Warn ${name}?`, description: "They get a notice that they broke Beryl's rules. Nothing else changes.", confirm: "Send warning" },
+    warn: { title: `Warn ${name}?`, description: "They get a notice that they broke our rules. Nothing else changes.", confirm: "Send warning" },
     suspend: { title: `Suspend ${name}?`, description: "They're logged out everywhere at once and can't sign in until the suspension ends.", confirm: `Suspend for ${days} days`, destructive: true },
     ban: { title: `Ban ${name}?`, description: "They're logged out everywhere at once and can't sign in again until the ban is lifted.", confirm: "Ban", destructive: true },
     unban: { title: `Let ${name} back in?`, description: "They can sign in again.", confirm: "Lift it" },

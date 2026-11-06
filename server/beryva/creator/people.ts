@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import { realmSeparatedPair } from "@/server/demo/realm";
 import { getAddress } from "viem";
 import { connectToDatabase } from "@/lib/mongodb";
 import { User } from "@/models/User";
@@ -34,6 +35,8 @@ export type TargetFailure = { ok: false; reason: "not_found" | "blocked" | "crea
 const oid = (id: string | Types.ObjectId) => (typeof id === "string" ? new Types.ObjectId(id) : id);
 
 export async function blockedEitherWay(a: Types.ObjectId, b: Types.ObjectId): Promise<boolean> {
+  // Phase DEMO: a demo account and a real account can't tip or pay each other.
+  if (await realmSeparatedPair(a, b)) return true;
   return Boolean(await Block.exists({ $or: [{ blockerId: a, blockedId: b }, { blockerId: b, blockedId: a }] }));
 }
 

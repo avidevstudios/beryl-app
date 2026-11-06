@@ -100,6 +100,7 @@ For each app:
 | `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` | optional; add `bitkorra.vercel.app` to the Reown project's allowed domains |
 | `BERYVA_TREASURY_MNEMONIC` | The test-network treasury's phrase (I-7). Test coins only. |
 | `P2P_ARBITER_SOLANA_KEYPAIR`, `P2P_ARBITER_EVM_PRIVATE_KEY` | The throwaway arbiter keys (I-8) |
+| `DEMO_WALLET_SEED` | Phase DEMO: 32 random bytes as hex (`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`). The demo pool's test-network wallets come from it, so BitKorra can sign for demo accounts (tiny, capped amounts). Never set it on Beryl. Without it, "Try the demo" still opens accounts, but their wallet can't send. Setup: `docs/demo.md`. |
 | `NAIRA_ACCOUNTS_PROVIDER` | `monnify` (sandbox) or `simulated` |
 | `MONNIFY_API_KEY`, `MONNIFY_SECRET_KEY`, `MONNIFY_CONTRACT_CODE`, `MONNIFY_WALLET_ACCOUNT_NUMBER`, `MONNIFY_BANK_CODE` | From the Monnify **sandbox** dashboard. The base URL is fixed to the sandbox in code. |
 | `NAIRA_SIMULATOR_SECRET`, `NAIRA_ADMIN_SECRET` | At least 32 random characters each |
@@ -119,7 +120,8 @@ Monnify sandbox: set the webhook URL to `https://bitkorra.vercel.app/api/beryva/
 `vercel.json` runs `GET /api/cron/daily` once a day at 03:15 UTC. Hobby allows one run a day per job, and Vercel may start it any time within that hour. Vercel sends `Authorization: Bearer <CRON_SECRET>` by itself. Without a `CRON_SECRET` of 32 characters or more, the route refuses every call.
 
 - **BitKorra:** the naira reconciliation (results in Admin, Money) and a full catch-up of the P2P escrow and creator indexers on both chains. Everything that has to be fresh already updates when someone opens the page that needs it (orders, the creator dashboard, send status, prices, the history), so once a day is a safety net, not the main path. P2P payment deadlines are enforced by the escrow contracts themselves, and unsent drafts expire when they're next read, so neither needs a timer.
-- **Beryl:** nothing yet. Old-session and expired status media cleanup are on the Phase 16 list.
+- **Both:** demo accounts older than 24 hours are deleted (`demo-cleanup`, phase DEMO). They share one database, so whichever runs first does it.
+- **Beryl:** nothing else yet. Old-session and expired status media cleanup are on the Phase 16 list.
 
 Each run answers with what each job did. See it under the project's Cron Jobs tab, or run it yourself: `curl -H "Authorization: Bearer $CRON_SECRET" https://bitkorra.vercel.app/api/cron/daily`.
 
@@ -216,3 +218,4 @@ When the domain changes: update `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_BITKORRA_URL
 6. Admin console: grant the first owner from a trusted machine (`npm run admin:grant`, see `docs/admin.md`) against the production database, then sign in at `https://bitkorra.vercel.app/admin`.
 7. Wait for the first cron run, or call it with curl (section 5), and check Admin, Money for the reconciliation.
 8. Trigger a test error and check it reaches Sentry.
+9. Demo mode: set up the pool once (`docs/demo.md`, "Setting it up"), then press "Try the demo" on both apps in a private window.

@@ -1,4 +1,6 @@
 import { NextRequest } from "next/server";
+import { DEMO_TEXT } from "@/server/demo/config";
+import { demoRefusal } from "@/server/demo/guard";
 import { getCurrentUserId } from "@/server/lib/session";
 import { rateLimiter } from "@/server/lib/rate-limit";
 import { createSignedUpload } from "@/server/services/media.service";
@@ -15,6 +17,9 @@ import { Errors, jsonOk, mediaRejected } from "@/server/lib/api-response";
 export async function POST(req: NextRequest) {
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
+  // Phase DEMO: demo accounts are anonymous, so they can't put files on the app's media storage.
+  const demo = await demoRefusal(userId, DEMO_TEXT.uploads);
+  if (demo) return demo;
 
   const body = await req.json().catch(() => null);
   const parsed = signUploadSchema.safeParse(body);

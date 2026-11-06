@@ -4,6 +4,7 @@ import { ArrowUpRight } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { buttonVariants } from "@/components/ui/button";
 import { creatorActionHref, type CreatorAction } from "@/lib/bitkorra-handoff";
+import { viaHandoff } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
 /**
@@ -23,7 +24,8 @@ export function BitKorraHandoff({
   target: { type: string; id: string };
   onClose: () => void;
 }) {
-  const href = creatorActionHref(action, target, typeof window !== "undefined" ? window.location.href : null);
+  // Phase DEMO: through /api/handoff, so a demo account arrives in BitKorra signed in as itself.
+  const href = viaHandoff(creatorActionHref(action, target, typeof window !== "undefined" ? window.location.href : null));
   return (
     <Dialog title={title} onClose={onClose}>
       <div className="flex flex-col gap-4 p-4">

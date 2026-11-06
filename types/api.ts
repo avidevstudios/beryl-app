@@ -24,6 +24,8 @@ export interface CurrentUser {
     whoCanSeeLastSeen: "everyone" | "contacts" | "nobody";
     whoCanSeeStatus: "everyone" | "contacts" | "friends" | "custom";
   };
+  /** Phase DEMO: a "Try the demo" account, deleted at `expiresAt`. Null for real accounts. */
+  demo?: { expiresAt: string } | null;
 }
 
 export interface MeResponse {

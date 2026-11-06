@@ -3,6 +3,7 @@
 // easy to test.
 
 import { isMediaKind, MEDIA_KIND_LABELS } from "@/lib/media-config";
+import { BRAND } from "@/lib/brand";
 import type { AppNotification, InboxItem } from "@/types/api";
 import { securityEventText } from "@/lib/beryva/security-events";
 import { noticeText } from "@/lib/notices";
@@ -50,18 +51,18 @@ export function describeNotification(n: AppNotification): { actorName: string; a
     case "beryva_wallet_linked":
       return {
         actorName: "Security",
-        action: `A wallet${n.detail ? ` (${n.detail})` : ""} was linked to your Beryl account. If this wasn't you, unlink it in Wallet and log out your other devices.`,
+        action: `A wallet${n.detail ? ` (${n.detail})` : ""} was linked to your account. If this wasn't you, unlink it in Wallet and log out your other devices.`,
       };
     // Phase I-4: in-app wallet security events (the event is in `detail`).
     case "beryva_security":
       return { actorName: "Security", action: securityEventText(n.detail) };
     // Phase A-1: notices from Beryl about your account.
     case "beryl_notice":
-      return { actorName: "Beryl", action: noticeText(n.detail) };
+      return { actorName: BRAND.name, action: noticeText(n.detail) };
     case "beryva_wallet_unlinked":
       return {
         actorName: "Security",
-        action: `A wallet${n.detail ? ` (${n.detail})` : ""} was unlinked from your Beryl account. If this wasn't you, log out your other devices in Settings.`,
+        action: `A wallet${n.detail ? ` (${n.detail})` : ""} was unlinked from your account. If this wasn't you, log out your other devices in Settings.`,
       };
     // Phase I-5: Beryva payments. `detail` is "event|amount|symbol"; the actor is the sender of crypto you received.
     case "beryva_payment": {
@@ -79,13 +80,13 @@ export function describeNotification(n: AppNotification): { actorName: string; a
           p2p_refunded: `took back the crypto for order ${ref} after the payment window ended.`,
           p2p_cancelled: `cancelled order ${ref}.`,
           p2p_expired: `didn't lock the crypto in time, so order ${ref} expired.`,
-          p2p_dispute_opened: `opened a dispute on order ${ref}. Beryl will review it.`,
-          p2p_resolved_buyer: `Beryl resolved the dispute on order ${ref} for the buyer.`,
-          p2p_resolved_seller: `Beryl resolved the dispute on order ${ref} for the seller.`,
+          p2p_dispute_opened: `opened a dispute on order ${ref}. BitKorra will review it.`,
+          p2p_resolved_buyer: `BitKorra resolved the dispute on order ${ref} for the buyer.`,
+          p2p_resolved_seller: `BitKorra resolved the dispute on order ${ref} for the seller.`,
           p2p_message: `sent a message on order ${ref}.`,
         };
         const text = P2P[event] ?? `updated order ${ref}.`;
-        return event.startsWith("p2p_resolved") ? { actorName: "Beryl", action: text.replace(/^Beryl /, "") } : { actorName, action: text };
+        return event.startsWith("p2p_resolved") ? { actorName: "BitKorra", action: text.replace(/^BitKorra /, "") } : { actorName, action: text };
       }
       // Phase W-2: tips and paid posts. `detail` is "event|amount|coin".
       if (event === "tip_received") return { actorName, action: `tipped you ${what}. It's in your wallet.` };

@@ -1,7 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 import { BitKorraMark } from "@/components/brand/logo";
 import { buttonVariants } from "@/components/ui/button";
-import { bitkorraHref } from "@/lib/brand";
+import { viaHandoff } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
 /**
@@ -30,7 +30,7 @@ export function PoweredByBitKorra() {
         </p>
         <p className="text-sm font-medium text-text">Test networks only. Coins there have no real value.</p>
       </div>
-      <a href={bitkorraHref("/wallet", "beryl")} className={cn(buttonVariants({ variant: "primary", size: "lg" }), "self-start")}>
+      <a href={viaHandoff("/wallet")} className={cn(buttonVariants({ variant: "primary", size: "lg" }), "self-start")}>
         Open BitKorra <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
       </a>
     </div>

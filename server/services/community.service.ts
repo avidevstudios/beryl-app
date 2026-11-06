@@ -1,4 +1,5 @@
 import { Types, type FilterQuery } from "mongoose";
+import { realmHiddenIds } from "@/server/demo/realm";
 import { customAlphabet } from "nanoid";
 import { connectToDatabase } from "@/lib/mongodb";
 import {
@@ -418,6 +419,9 @@ export async function listCommunities(
   if (options.topic) filter.topic = options.topic;
   const banned = await bannedCommunityIds(viewer);
   if (banned.length) filter._id = { $nin: banned };
+  // Phase DEMO: communities from the other side of demo mode never show up.
+  const hiddenOwners = await realmHiddenIds(viewer);
+  if (hiddenOwners.length) filter.ownerId = { $nin: hiddenOwners };
   const rows = await Community.find(filter)
     .sort({ memberCount: -1, _id: -1 })
     .skip(offset)
@@ -444,12 +448,15 @@ export async function suggestedCommunities(
   const myTopics = exclude.length
     ? await Community.distinct("topic", { _id: { $in: exclude } })
     : [];
+  // Phase DEMO: never suggest a community from the other side of demo mode.
+  const hiddenOwners = await realmHiddenIds(viewer);
   const picked: CommunityLean[] = [];
   if (myTopics.length) {
     picked.push(
       ...(await Community.find({
         _id: { $nin: exclude },
         topic: { $in: myTopics },
+        ownerId: { $nin: hiddenOwners },
       })
         .sort({ memberCount: -1, _id: -1 })
         .limit(limit)
@@ -459,7 +466,7 @@ export async function suggestedCommunities(
   if (picked.length < limit) {
     const taken = [...exclude, ...picked.map((c) => c._id)];
     picked.push(
-      ...(await Community.find({ _id: { $nin: taken } })
+      ...(await Community.find({ _id: { $nin: taken }, ownerId: { $nin: hiddenOwners } })
         .sort({ memberCount: -1, _id: -1 })
         .limit(limit - picked.length)
         .lean<CommunityLean[]>()),

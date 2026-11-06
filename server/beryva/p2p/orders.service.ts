@@ -1,4 +1,5 @@
 import { createHash, randomInt } from "node:crypto";
+import { realmSeparatedPair } from "@/server/demo/realm";
 import { Types } from "mongoose";
 import { getAddress, type Hex } from "viem";
 import { connectToDatabase } from "@/lib/mongodb";
@@ -178,6 +179,8 @@ export async function openOrder(actor: KeyActor, input: OpenInput): Promise<{ ok
   if (!ad || ad.status !== "active") return fail("ad_unavailable", "This ad isn't available any more.");
   if (ad.userId.equals(me)) return fail("self", "That's your own ad.");
   if (await Block.exists({ $or: [{ blockerId: me, blockedId: ad.userId }, { blockerId: ad.userId, blockedId: me }] })) return fail("blocked", "You can't trade with this person.");
+  // Phase DEMO: the market isn't part of the demo (the ad list hides the other side too).
+  if (await realmSeparatedPair(me, ad.userId)) return fail("ad_unavailable", "This ad isn't available any more.");
   const maker = await User.findById(ad.userId).select("restriction username").lean();
   if (!maker || activeRestriction(maker)) return fail("unavailable_user", "This merchant can't trade right now.");
   if (!ad.methods.includes(input.method)) return fail("bad_input", "This ad doesn't take that payment method.");

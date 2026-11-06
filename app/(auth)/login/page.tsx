@@ -16,6 +16,7 @@ import { Notice } from "@/components/ui/notice";
 import { APP_BRAND, BRAND } from "@/lib/brand";
 import { LogoTile } from "@/components/brand/logo";
 import { TestNetworkBanner } from "@/components/brand/test-network-banner";
+import { TryDemoButton } from "@/components/demo/try-demo-button";
 
 /**
  * Phase S-1: BitKorra opens on wallet sign-in (email codes can't reach
@@ -52,6 +53,11 @@ export default function LoginPage() {
   const [formError, setFormError] = useState<string | null>(null);
   // Phase W-1: a new account started with a wallet, not an email.
   const [viaWallet, setViaWallet] = useState(false);
+  // Phase DEMO: arriving from a hand-off link that had already been used or had run out.
+  const [demoExpired, setDemoExpired] = useState(false);
+  useEffect(() => {
+    setDemoExpired(new URLSearchParams(window.location.search).get("demo") === "expired");
+  }, []);
 
   const requestOtp = useRequestOtp();
   const verifyOtp = useVerifyOtp();
@@ -195,6 +201,25 @@ export default function LoginPage() {
             Use a different email
           </button>
         </form>
+      )}
+
+      {(step === "email" || step === "wallet") && (
+        <section aria-labelledby="demo-title" className="mt-8 flex flex-col gap-2 border-t-hairline border-border pt-6">
+          <h2 id="demo-title" className="font-medium text-text">
+            Just looking?
+          </h2>
+          <p className="text-sm text-text-muted">
+            {APP_BRAND === "bitkorra"
+              ? "Open a ready-made demo account with a funded test wallet. No wallet, email or PIN. It's deleted after 24 hours."
+              : "Open a ready-made demo account with chats, a group and a community, and a test wallet in BitKorra. No email needed. It's deleted after 24 hours."}
+          </p>
+          {demoExpired && (
+            <p role="alert" className="text-sm text-text">
+              That demo link had already been used or ran out. Start a new demo here.
+            </p>
+          )}
+          <TryDemoButton variant="secondary" size="md" className="self-start" />
+        </section>
       )}
 
       {step === "profile" && (

@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import { realmSeparatedPair } from "@/server/demo/realm";
 import { getAddress } from "viem";
 import { connectToDatabase } from "@/lib/mongodb";
 import { BeryvaWallet, type IBeryvaWallet } from "@/models/beryva/BeryvaWallet";
@@ -59,7 +60,8 @@ async function fileTransfer(userId: Types.ObjectId, t: FoundTransfer, notifyAfte
   if (await BeryvaTransfer.exists({ userId, network: t.network, hash: t.hash, asset: t.asset, direction: t.direction, sendId: { $ne: null } })) return;
   const counterpartyAddress = t.direction === "in" ? t.fromAddress : t.toAddress;
   const owner = await beryvaOwnerOf(t.asset, counterpartyAddress);
-  const counterpartyUserId = owner && owner.showName && !owner.userId.equals(userId) ? owner.userId : null;
+  // Phase DEMO: a demo wallet and a real one never learn who the other is.
+  const counterpartyUserId = owner && owner.showName && !owner.userId.equals(userId) && !(await realmSeparatedPair(userId, owner.userId)) ? owner.userId : null;
   const res = await BeryvaTransfer.findOneAndUpdate(
     { userId, network: t.network, hash: t.hash, asset: t.asset, direction: t.direction },
     {

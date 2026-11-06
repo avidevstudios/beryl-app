@@ -25,7 +25,7 @@ export function AdminKyc() {
     <div className="flex flex-col gap-6">
       <PageHeader title="KYC review" description="Tier 3 proofs of address, oldest first. The person is told either way." />
       <Notice tone="warning" title="Simulated check">
-        Identity checks are simulated until Dojah is connected. The document stays on the person&apos;s device; Beryl only has its fingerprint.
+        Identity checks are simulated until Dojah is connected. The document stays on the person&apos;s device; BitKorra only has its fingerprint.
       </Notice>
       <QueryState isLoading={q.isLoading} error={q.error} empty={(q.data?.items.length ?? 0) === 0} emptyTitle="Nothing to review" emptyText="New Tier 3 submissions show up here.">
         <ul className="flex flex-col gap-3">

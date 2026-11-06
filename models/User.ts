@@ -25,6 +25,13 @@ export interface IUser extends Document {
   isOnline: boolean;
   /** Phase A-1: suspended (until a date) or banned from the admin console. Sign-in refuses it; its sessions were ended. */
   restriction?: { kind: "suspended" | "banned"; until?: Date | null; at: Date } | null;
+  /**
+   * Phase DEMO: set only on demo accounts (server/demo). "visitor": made by
+   * "Try the demo", deleted after `expiresAt` by the daily job, holding one
+   * pool wallet (`slot`). "cast": the demo people visitors chat with (`key`),
+   * kept. Demo accounts and real accounts never see each other (server/demo/realm.ts).
+   */
+  demo?: { role: "visitor" | "cast"; slot?: number | null; expiresAt?: Date | null; key?: string | null } | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -73,9 +80,24 @@ const userSchema = new Schema<IUser>(
       type: new Schema({ kind: { type: String, enum: ["suspended", "banned"], required: true }, until: { type: Date, default: null }, at: { type: Date, required: true } }, { _id: false }),
       default: null,
     },
+    demo: {
+      type: new Schema(
+        {
+          role: { type: String, enum: ["visitor", "cast"], required: true },
+          slot: { type: Number, default: null },
+          expiresAt: { type: Date, default: null },
+          key: { type: String, default: null },
+        },
+        { _id: false }
+      ),
+      default: undefined,
+    },
   },
   { timestamps: true }
 );
+
+// Phase DEMO: demo accounts are few; real accounts don't have the field, so the index stays small.
+userSchema.index({ "demo.role": 1, "demo.expiresAt": 1 }, { sparse: true });
 
 // username and phoneNumber are indexed by `unique: true` on their fields; a second schema.index() made Mongoose 8.9+ warn about duplicates.
 

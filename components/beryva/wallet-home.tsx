@@ -24,6 +24,7 @@ import { PULL_THRESHOLD, usePullToRefresh } from "@/hooks/beryva/use-pull-to-ref
 import { ApiError } from "@/lib/api-client";
 import { MAX_LINKED_WALLETS } from "@/lib/beryva/limits";
 import { cn } from "@/lib/utils";
+import { Notice } from "@/components/ui/notice";
 
 /**
  * Phase I-3: the Beryva wallet screen. Linked outside wallets with their
@@ -44,6 +45,8 @@ import { cn } from "@/lib/utils";
  */
 export function WalletHome({ walletConnectProjectId, keyStatus }: { walletConnectProjectId: string | null; keyStatus: KeyStatusView }) {
   const hasWallet = keyStatus.hasWallet;
+  // Phase DEMO: a demo account without a pool wallet sees why, not "Create wallet" (it has no key pages).
+  const isDemo = Boolean(keyStatus.demo);
   const assets = useWalletAssets(hasWallet && keyStatus.unlocked);
   const prices = usePrices(hasWallet && keyStatus.unlocked);
   const [currency, setCurrency] = useCurrency();
@@ -103,7 +106,16 @@ export function WalletHome({ walletConnectProjectId, keyStatus }: { walletConnec
       {/* Phase I-7 */}
       {hasWallet && keyStatus.unlocked && <NairaCard enabled />}
 
-      {hasWallet ? <InAppWallet assets={assets} prices={prices.data?.prices} currency={currency} /> : <CreateWalletCard startOverReady={Boolean(keyStatus.startOver?.ready)} />}
+      {hasWallet ? (
+        <InAppWallet assets={assets} prices={prices.data?.prices} currency={currency} demo={Boolean(keyStatus.unlock?.demo)} />
+      ) : isDemo ? (
+        // Phase DEMO: every pool wallet was in use when this demo account was made.
+        <Notice title="No demo wallet free right now">
+          Every demo wallet was in use when this account was made. Chats and posts work. Start a new demo in a few minutes to get a wallet.
+        </Notice>
+      ) : (
+        <CreateWalletCard startOverReady={Boolean(keyStatus.startOver?.ready)} />
+      )}
 
       {/* Phase I-5 */}
       {(hasWallet || list.length > 0) && <LatestActivity enabled={!hasWallet || keyStatus.unlocked} />}

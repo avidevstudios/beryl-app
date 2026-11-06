@@ -7,7 +7,7 @@ import { usePaymentStatus } from "@/hooks/beryva/use-send";
 import { formatAmount } from "@/lib/beryva/units";
 import { walletAsset } from "@/lib/beryva/networks";
 import { cn } from "@/lib/utils";
-import { APP_BRAND, bitkorraHref } from "@/lib/brand";
+import { APP_BRAND, viaHandoff } from "@/lib/brand";
 import type { PaymentRef } from "@/types/api";
 
 /**
@@ -62,7 +62,7 @@ export function PaymentBubble({ payment, isMine }: { payment: PaymentRef; isMine
   return view?.transferId ? (
     APP_BRAND === "beryl" ? (
       <a
-        href={bitkorraHref(`/wallet/tx/${view.transferId}`)}
+        href={viaHandoff(`/wallet/tx/${view.transferId}`)}
         target="_blank"
         rel="noopener noreferrer"
         className="block rounded underline-offset-2 hover:underline"

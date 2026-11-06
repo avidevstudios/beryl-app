@@ -140,8 +140,8 @@ function Console({ children, onLeft }: { children: ReactNode; onLeft: () => void
             <LogOut className="h-4 w-4" aria-hidden="true" />
             Leave console
           </Button>
-          <Link href="/chat" className="text-xs text-text-muted hover:underline">
-            Back to Beryl
+          <Link href="/wallet" className="text-xs text-text-muted hover:underline">
+            Back to BitKorra
           </Link>
         </div>
       </aside>

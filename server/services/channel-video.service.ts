@@ -1,4 +1,5 @@
 import { ipfsView, onPostGone, PENDING_IPFS, schedulePostPin, type PostIpfsView } from "@/server/services/ipfs/ipfs.service";
+import { withRealmHidden } from "@/server/demo/realm";
 import { paidViewsFor, type PaidPostView } from "@/server/beryva/creator/post-views";
 import { Types, type FilterQuery } from "mongoose";
 import { connectToDatabase } from "@/lib/mongodb";
@@ -66,7 +67,8 @@ type LeanVideo = Pick<
 /** Everyone with a block against `viewer`, either direction. */
 async function blockedIdsFor(viewer: Types.ObjectId): Promise<Types.ObjectId[]> {
   const blocks = await Block.find({ $or: [{ blockerId: viewer }, { blockedId: viewer }] }).select("blockerId blockedId").lean();
-  return blocks.map((b) => (b.blockerId.equals(viewer) ? b.blockedId : b.blockerId));
+  // Phase DEMO: demo and real accounts are hidden from each other like a block (server/demo/realm.ts).
+  return withRealmHidden(viewer, blocks.map((b) => (b.blockerId.equals(viewer) ? b.blockedId : b.blockerId)));
 }
 
 // ---------------------------------------------------------------------------

@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import { isDemoAccount } from "@/server/demo/realm";
 import { connectToDatabase } from "@/lib/mongodb";
 import { ChannelVideo, type IChannelVideo } from "@/models/ChannelVideo";
 import { CommunityPost, type ICommunityPost } from "@/models/Community";
@@ -44,7 +45,7 @@ export function mimeFromUrl(url: string): string {
 
 /** Downloads one of Beryl's own Cloudinary files (server side, size-capped). */
 export async function fetchMediaBytes(url: string, maxBytes = IPFS_MAX_FILE_BYTES): Promise<Uint8Array> {
-  if (!url.startsWith("https://res.cloudinary.com/")) throw new IpfsError("Only Beryl's own media can be stored.");
+  if (!url.startsWith("https://res.cloudinary.com/")) throw new IpfsError("Only media uploaded here can be stored.");
   const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }).catch(() => null);
   if (!res || !res.ok) throw new IpfsError("Couldn't read the post's media.");
   const declared = Number(res.headers.get("content-length") ?? "0");
@@ -90,6 +91,8 @@ export async function pinPost(type: IpfsPostType, postId: string | Types.ObjectI
   const post = await loadPost(type, id);
   if (!post) return null;
   if (post.paidPostId || post.ipfs?.status === "pinned" || post.ipfs?.status === "private") return post.ipfs ?? null;
+  // Phase DEMO: demo accounts are anonymous and deleted after a day; their posts aren't pinned for good on IPFS.
+  if (await isDemoAccount(post.authorId)) return post.ipfs ?? null;
   if (type === "community_post") {
     const c = post as ICommunityPost;
     if (c.deletedAt || c.kind === "repost") return null;

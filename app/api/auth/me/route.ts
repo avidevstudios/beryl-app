@@ -27,6 +27,8 @@ export async function GET() {
       phoneNumber: user.phoneVerified ? (user.phoneNumber ?? null) : null,
       phoneVerified: user.phoneVerified,
       privacy: user.privacy,
+      // Phase DEMO: set for "Try the demo" accounts (the banner, and hand-offs between the two apps).
+      demo: user.demo?.role === "visitor" && user.demo.expiresAt ? { expiresAt: user.demo.expiresAt.toISOString() } : null,
     },
     channelProfile: channel
       ? {

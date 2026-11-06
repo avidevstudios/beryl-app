@@ -5,6 +5,8 @@ import { getCurrentUserId } from "@/server/lib/session";
 import { isBeryvaEnabled } from "@/server/beryva/config";
 import { BeryvaUnavailable } from "@/components/beryva/beryva-unavailable";
 import { APP_BRAND } from "@/lib/brand";
+import { isDemoVisitor } from "@/server/demo/realm";
+import { DemoKeyRedirect } from "@/components/demo/demo-key-redirect";
 
 /**
  * Phase I-4: the Beryva key pages (/wallet/keys/…), outside the app shell
@@ -22,5 +24,7 @@ export default async function BeryvaKeysLayout({ children }: { children: ReactNo
   const userId = await getCurrentUserId();
   if (!userId) redirect("/login");
   if (!isBeryvaEnabled()) return <BeryvaUnavailable />;
+  // Phase DEMO: demo accounts have no lock or keys in the browser; they never get a key page.
+  if (await isDemoVisitor(userId)) return <DemoKeyRedirect />;
   return children;
 }

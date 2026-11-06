@@ -62,7 +62,10 @@ export interface KeyStatusView {
   opened: boolean;
   hasWallet: boolean;
   unlocked: boolean;
-  unlock: { expiresAt: string; idleExpiresAt: string } | null;
+  /** Phase DEMO: `demo` on a demo account (no lock, so nothing locks it on the client either). */
+  unlock: { expiresAt: string; idleExpiresAt: string; demo?: boolean } | null;
+  /** Phase DEMO: a "Try the demo" account. */
+  demo?: boolean;
   addresses: WalletAddressesView | null;
   createdAt: string | null;
   passkeyCount: number;

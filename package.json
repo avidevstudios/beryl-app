@@ -26,7 +26,8 @@
     "names:devnet": "tsx scripts/names-devnet.ts",
     "ipfs:backfill": "tsx scripts/ipfs-backfill.ts",
     "tips:devnet": "tsx scripts/tips-devnet.ts",
-    "p2p:devnet": "tsx scripts/p2p-devnet.ts"
+    "p2p:devnet": "tsx scripts/p2p-devnet.ts",
+    "demo:pool": "tsx scripts/demo-pool.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "3.9.0",

@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import { realmSeparatedFrom } from "@/server/demo/realm";
 import { getAddress } from "viem";
 import { isAddress as isSolAddress } from "@solana/kit";
 import { connectToDatabase } from "@/lib/mongodb";
@@ -305,7 +306,9 @@ export async function market(userId: string, f: MarketFilter): Promise<{ ok: tru
     Block.find({ $or: [{ blockerId: me, blockedId: { $in: owners } }, { blockedId: me, blockerId: { $in: owners } }] }).lean(),
     User.find({ _id: { $in: owners } }).select("restriction").lean(),
   ]);
-  const hidden = new Set([...blocks.map((b) => (b.blockerId.equals(me) ? b.blockedId : b.blockerId).toString()), ...users.filter((u) => activeRestriction(u)).map((u) => u._id.toString())]);
+  // Phase DEMO: ads from the other side of demo mode are hidden like blocked ones.
+  const separated = await realmSeparatedFrom(me, owners);
+  const hidden = new Set([...blocks.map((b) => (b.blockerId.equals(me) ? b.blockedId : b.blockerId).toString()), ...users.filter((u) => activeRestriction(u)).map((u) => u._id.toString()), ...separated]);
   const views = (await toAdViews(ads.filter((a) => !hidden.has(a.userId.toString())), me)).filter((v) => v.price !== null);
   // Buying: the cheapest first. Selling: who pays the most first.
   views.sort((a, b) => (f.want === "buy" ? a.price! - b.price! : b.price! - a.price!));

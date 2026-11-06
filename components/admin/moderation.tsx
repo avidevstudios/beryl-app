@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { berylHref } from "@/lib/brand";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -62,7 +63,7 @@ export function Preview({ c }: { c: ContentPreview }) {
       )}
       {c.video && <video src={c.video} controls preload="metadata" className="max-h-72 w-full max-w-sm rounded bg-black" aria-label="Reported video" />}
       {c.href && (
-        <a href={c.href} target="_blank" rel="noreferrer noopener" className="text-sm text-accent-text hover:underline">
+        <a href={berylHref(c.href)} target="_blank" rel="noreferrer noopener" className="text-sm text-accent-text hover:underline">
           Open in Beryl
         </a>
       )}

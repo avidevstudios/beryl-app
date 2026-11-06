@@ -7,8 +7,8 @@ import { APP_BRAND, type AppBrand } from "@/lib/brand";
  * send status, prices); this run is the safety net for quiet days.
  *
  * BitKorra: the naira reconciliation and a forced catch-up of both on-chain
- * indexers. Beryl: nothing is scheduled yet (Phase 16 adds status media
- * cleanup and old-session cleanup).
+ * indexers. Both: deleting expired demo accounts (Phase DEMO). Phase 16
+ * adds status media cleanup and old-session cleanup.
  *
  * Each job runs on its own: one failing doesn't stop the others.
  */
@@ -53,8 +53,24 @@ async function bitkorraJobs(): Promise<Job[]> {
   ];
 }
 
+/**
+ * Phase DEMO: demo accounts older than 24 hours are deleted (both apps run
+ * it; they share one database and the job is safe to run twice).
+ */
+function sharedJobs(): Job[] {
+  return [
+    {
+      name: "demo-cleanup",
+      run: async () => {
+        const { deleteExpiredDemoAccounts } = await import("@/server/demo/cleanup.service");
+        return `${await deleteExpiredDemoAccounts()} expired demo account(s) deleted`;
+      },
+    },
+  ];
+}
+
 export async function runDailyJobs(brand: AppBrand = APP_BRAND, jobs?: Job[]): Promise<JobResult[]> {
-  const list = jobs ?? (brand === "bitkorra" ? await bitkorraJobs() : []);
+  const list = jobs ?? [...sharedJobs(), ...(brand === "bitkorra" ? await bitkorraJobs() : [])];
   const results: JobResult[] = [];
   for (const job of list) {
     const started = Date.now();

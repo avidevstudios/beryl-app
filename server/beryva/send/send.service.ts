@@ -1,4 +1,7 @@
 import { moneyBlock, type MoneyFeature } from "@/server/beryva/controls";
+import { isDemoVisitor } from "@/server/demo/realm";
+import { DEMO_PER_ACTION, DEMO_TEXT } from "@/server/demo/config";
+import { realmSeparatedPair } from "@/server/demo/realm";
 import { resolveNameForAsset, type NameAsset } from "@/server/beryva/names/names.service";
 import { fullName, nameFromRecipient } from "@/lib/beryva/names/rules";
 import { Types } from "mongoose";
@@ -288,6 +291,10 @@ export async function createDraft(actor: KeyActor, input: DraftInput): Promise<D
   }
   const limits = limitsFor(asset);
   if (amount !== "max" && amount > limits.perSend) return failSend("limit_per_send", limitMessage(asset, "perSend"));
+  // Phase DEMO: a demo account's sends are tiny (checked again when the server signs: server/demo/signer.service.ts).
+  if (!linkedWalletId && (await isDemoVisitor(me))) {
+    if (amount === "max" || amount > DEMO_PER_ACTION[asset]) return failSend("limit_per_send", DEMO_TEXT.limitAction(asset));
+  }
   const used = await sentToday(me, asset);
   if (amount !== "max" && used + amount > limits.daily) return failSend("limit_daily", limitMessage(asset, "daily", used));
 
@@ -543,7 +550,7 @@ export async function approvableIntent(userId: string, sendId: string | undefine
 
 export async function createApproval(
   actor: KeyActor,
-  p: { sendId: Types.ObjectId; intentHash: string; method: "pin" | "passkey" | "gate"; deviceId?: string | null }
+  p: { sendId: Types.ObjectId; intentHash: string; method: "pin" | "passkey" | "gate" | "demo"; deviceId?: string | null }
 ): Promise<void> {
   await connectToDatabase();
   const send = await BeryvaSend.findOne({ _id: p.sendId, userId: oid(actor.userId) }).lean();
@@ -692,7 +699,9 @@ export async function recordSendTransfers(send: IBeryvaSend): Promise<void> {
   if (send.kind === "p2p") return;
   const base = { network: send.network, asset: send.asset, hash: send.hash, fromAddress: send.fromAddress, toAddress: send.toAddress, amount: send.amount, sendId: send._id };
   const owner = await beryvaOwnerOf(send.asset, send.toAddress);
-  const counterparty = send.recipient.userId ?? (owner?.showName ? owner.userId : null);
+  // Phase DEMO: coins can reach a real wallet from a demo one (it's an address on a test network), but neither side learns who the other is.
+  const separated = owner ? await realmSeparatedPair(send.userId, owner.userId) : false;
+  const counterparty = send.recipient.userId ?? (owner?.showName && !separated ? owner.userId : null);
   await BeryvaTransfer.updateOne(
     { userId: send.userId, network: send.network, hash: send.hash, asset: send.asset, direction: "out" },
     {
@@ -705,7 +714,7 @@ export async function recordSendTransfers(send: IBeryvaSend): Promise<void> {
     await BeryvaTransfer.updateOne(
       { userId: owner.userId, network: send.network, hash: send.hash, asset: send.asset, direction: "in" },
       {
-        $setOnInsert: { ...base, userId: owner.userId, direction: "in", source: send.source, at, counterpartyUserId: send.userId },
+        $setOnInsert: { ...base, userId: owner.userId, direction: "in", source: send.source, at, counterpartyUserId: separated ? null : send.userId },
         $set: { status, confirmations: send.confirmations },
       },
       { upsert: true }

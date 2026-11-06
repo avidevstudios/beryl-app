@@ -23,7 +23,7 @@ import type { PricesView, WalletAssetView } from "@/types/beryva";
  * Phase I-6: each asset's value and 24-hour change (test coins valued at
  * the real coin's price, for display only), its asset page, and Swap.
  */
-export function InAppWallet({ assets, prices, currency }: { assets: ReturnType<typeof useWalletAssets>; prices?: PricesView; currency: Currency }) {
+export function InAppWallet({ assets, prices, currency, demo = false }: { assets: ReturnType<typeof useWalletAssets>; prices?: PricesView; currency: Currency; demo?: boolean }) {
   const lock = useLockNow();
   const list = assets.data?.assets ?? [];
   const error = assets.error ? (assets.error instanceof ApiError ? assets.error.message : "Couldn't load balances. Try again.") : null;
@@ -53,6 +53,8 @@ export function InAppWallet({ assets, prices, currency }: { assets: ReturnType<t
         <a href="/wallet/security" className="inline-flex min-h-tap items-center gap-1.5 rounded px-2 text-sm font-medium text-accent-text hover:underline">
           <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Security
         </a>
+        {/* Phase DEMO: a demo wallet has no lock to open again. */}
+        {!demo && (
         <Button
           size="sm"
           variant="secondary"
@@ -62,6 +64,7 @@ export function InAppWallet({ assets, prices, currency }: { assets: ReturnType<t
         >
           <Lock className="h-4 w-4" aria-hidden="true" /> Lock
         </Button>
+        )}
       </div>
       {error && (
         <p role="alert" className="text-sm text-danger">

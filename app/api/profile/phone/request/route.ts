@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { demoRefusal } from "@/server/demo/guard";
 import { getCurrentUserId } from "@/server/lib/session";
 import { requestPhoneVerification } from "@/server/services/phone-verification.service";
 import { phoneVerificationRequestSchema } from "@/validators/profile";
@@ -19,6 +20,9 @@ const REASON_MESSAGES: Record<string, string> = {
 export async function POST(req: NextRequest) {
   const userId = await getCurrentUserId();
   if (!userId) return Errors.unauthorized();
+  // Phase DEMO: no texts to real phone numbers from demo accounts.
+  const demo = await demoRefusal(userId);
+  if (demo) return demo;
 
   const body = await req.json().catch(() => null);
   const parsed = phoneVerificationRequestSchema.safeParse(body);

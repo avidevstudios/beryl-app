@@ -393,7 +393,8 @@ describe("crypto in chat", () => {
     routes = { "GET /api/beryva/payments/": { payment: { paymentId: "p1", status: "pending", confirmations: 0, isSender: false, isRecipient: true, transferId: "f".repeat(24) } } };
     withClient(<PaymentBubble payment={{ paymentId: "p1", recipientId: "u2", asset: "SOL", amount: "500000000" }} isMine={false} />);
     const link = await screen.findByRole("link", { name: /Sent you 0.5 SOL. pending. Open the receipt/ });
-    expect(link).toHaveAttribute("href", `/wallet/tx/${"f".repeat(24)}`);
+    // Phase S-1 and DEMO: on Beryl the receipt opens in BitKorra, through /api/handoff (a demo account takes its session along).
+    expect(link).toHaveAttribute("href", `/api/handoff?next=${encodeURIComponent(`/wallet/tx/${"f".repeat(24)}`)}`);
     expect(within(link).getByText("Pending")).toBeInTheDocument();
     // A realtime "payment:updated" refreshes it.
     routes["GET /api/beryva/payments/"] = { payment: { paymentId: "p1", status: "confirmed", confirmations: 1, isSender: false, isRecipient: true, transferId: "f".repeat(24) } };

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentSession } from "@/server/lib/session";
 import { Errors, jsonError } from "@/server/lib/api-response";
 import { isBeryvaEnabled } from "@/server/beryva/config";
+import { demoRefusal, isDemoBlockedMoneyWrite } from "@/server/demo/guard";
 import { moneyAreaPaused } from "@/server/beryva/controls";
 import { requestContext, type BeryvaRequestContext } from "@/server/beryva/request-context";
 import type { WalletFailure } from "@/server/beryva/wallet.service";
@@ -28,6 +29,11 @@ export async function beryvaRoute(
   // Phase A-1: the "whole money area" kill switch. Webhooks and reconciliation don't come through here, so money arriving still lands.
   const paused = await moneyAreaPaused();
   if (paused) return { ok: false, response: jsonError(503, paused, "money_paused") };
+  // Phase DEMO: a demo account can look at everything, but only change what the demo allows (server/demo/guard.ts).
+  if (isDemoBlockedMoneyWrite(req.nextUrl.pathname, req.method)) {
+    const refused = await demoRefusal(session.userId);
+    if (refused) return { ok: false, response: refused };
+  }
   // Phase I-4: with an in-app wallet, the Wallet area's data needs the Beryva lock.
   if (opts.lockGate && !(await requireUnlockedIfWallet(session.userId, session.sessionId))) return { ok: false, response: lockFailure({ ok: false, reason: "locked" }) };
   return { ok: true, userId: session.userId, sessionId: session.sessionId, context: () => requestContext(session.sessionId, req.headers) };

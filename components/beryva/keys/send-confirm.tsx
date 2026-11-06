@@ -21,6 +21,7 @@ import { describeBtc } from "@/lib/beryva/tx/btc";
 import { formatAmount } from "@/lib/beryva/units";
 import { WALLET_NETWORKS, walletAsset } from "@/lib/beryva/networks";
 import { PIN_LENGTH } from "@/lib/beryva/keys/slots";
+import { afterConfirmPath } from "@/lib/beryva/after-confirm";
 import { PIN_LIMITS } from "@/lib/beryva/limits";
 import { PREPARE_FRESH_SECONDS, SOL_SIGNATURE_FEE } from "@/lib/beryva/send-config";
 import { checkNameMessage, type NameIntent } from "@/lib/beryva/names/tx";
@@ -247,17 +248,7 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
       setStage({ kind: "done", send: res.send });
       return;
     }
-    // Phase W-1: back to Names, which follows the change until it confirms.
-    if (res.send.kind === "name") window.location.assign(`/wallet/names?step=${res.send.sendId}`);
-    // Phase W-2: a tip or purchase goes to its payment page (the next step or the receipt); a paid-post step to the creator page.
-    // Phase I-8: back to the order, which follows the step until it confirms.
-    else if (res.send.kind === "p2p" && res.send.p2p) window.location.assign(`/wallet/p2p/order/${res.send.p2p.orderId}`);
-    else if (res.send.kind === "creator") window.location.assign(res.send.creator?.paymentId ? `/wallet/creator/pay/${res.send.creator.paymentId}` : `/wallet/creator?step=${res.send.sendId}`);
-    // Phase I-6: after an approval, back to the swap (which follows it until it confirms).
-    else if (res.send.kind === "approve") window.location.assign(`/wallet/swap?approval=${res.send.sendId}`);
-    // Phase I-7: a sale for naira goes back to its naira receipt.
-    else if (res.send.naira) window.location.assign(`/wallet/naira/op/${res.send.naira.opId}?done=1`);
-    else window.location.assign(res.send.transferId ? `/wallet/tx/${res.send.transferId}?sent=1` : "/wallet/history");
+    window.location.assign(afterConfirmPath(res.send));
   };
 
   /** Solana's blockhash and gas prices go stale: rebuild before the lock check, and stop if what's paid changed. */

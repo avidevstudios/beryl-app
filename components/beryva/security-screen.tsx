@@ -92,6 +92,12 @@ export function SecurityScreen({ userId }: { userId: string }) {
         <LockBadge locked={!unlocked} />
       </div>
       <h1 className="font-display text-xl font-semibold text-text">BitKorra security</h1>
+      {s?.unlock?.demo && (
+        <Notice title="This is a demo wallet">
+          It has no PIN, passkey or recovery phrase for you to keep: it belongs to the demo, and BitKorra signs for it. A wallet you make with your
+          own account is different. Its keys are made in your browser, and only your PIN or passkey opens them.
+        </Notice>
+      )}
 
       {s.startOver && (
         <Notice tone="warning" title={s.startOver.ready ? "Start over is ready" : "Someone asked to start your wallet over"}>

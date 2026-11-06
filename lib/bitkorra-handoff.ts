@@ -1,4 +1,4 @@
-import { APP_BRAND, bitkorraHref, type AppBrand } from "@/lib/brand";
+import { APP_BRAND, bitkorraHref, viaHandoff, type AppBrand } from "@/lib/brand";
 
 /**
  * Phase S-1: links from Beryl into BitKorra for the money steps that start
@@ -30,7 +30,7 @@ export function parseCreatorAction(params: URLSearchParams): { action: CreatorAc
   return { action, target: { type, id } };
 }
 
-/** Opens a BitKorra page in a new tab (crypto in a chat). */
+/** Opens a BitKorra page in a new tab (crypto in a chat). Phase DEMO: through /api/handoff, so a demo account arrives signed in. */
 export function openInBitKorra(path: string): void {
-  window.open(bitkorraHref(path, APP_BRAND), "_blank", "noopener,noreferrer");
+  window.open(APP_BRAND === "beryl" ? viaHandoff(path) : path, "_blank", "noopener,noreferrer");
 }

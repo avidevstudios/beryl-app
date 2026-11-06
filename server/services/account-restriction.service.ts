@@ -21,7 +21,7 @@ export function activeRestriction(user: Pick<IUser, "restriction"> | null | unde
 export function signInRefusal(user: Pick<IUser, "restriction"> | null | undefined): string | null {
   const r = activeRestriction(user);
   if (!r) return null;
-  if (r.kind === "banned") return "This account has been banned for breaking Beryl's rules.";
+  if (r.kind === "banned") return "This account has been banned for breaking our rules.";
   const until = r.until ? r.until.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Lagos" }) : "further notice";
   return `This account is suspended until ${until}.`;
 }

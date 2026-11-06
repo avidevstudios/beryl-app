@@ -15,12 +15,15 @@ describe("BitKorra landing page", () => {
     expect(screen.getByRole("note")).toHaveTextContent("No real money");
   });
 
-  it("puts wallet sign-in first and keeps email as the other way in", () => {
+  it("puts the demo first, then wallet sign-in, and keeps email as the other way in", () => {
     render(<BitKorraLanding contractsRepoUrl={null} />);
+    // Phase DEMO: the one orange button opens a demo account; signing in comes next.
+    expect(screen.getByRole("button", { name: "Try the demo" })).toBeInTheDocument();
     const wallet = screen.getByRole("link", { name: "Sign in with a wallet" });
     expect(wallet).toHaveAttribute("href", "/login?with=wallet");
-    expect(screen.getByRole("link", { name: "Use an email code" })).toHaveAttribute("href", "/login?with=email");
+    expect(screen.getByRole("link", { name: "an email code" })).toHaveAttribute("href", "/login?with=email");
     expect(screen.getAllByRole("link", { name: "Sign in" })[0]).toHaveAttribute("href", "/login");
+    expect(screen.getByText(/deleted after 24 hours/)).toBeInTheDocument();
   });
 
   it("lists the chains and every deployed contract with an explorer link", () => {

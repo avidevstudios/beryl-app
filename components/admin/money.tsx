@@ -74,7 +74,7 @@ function Recheck({ type, id }: { type: "naira_op" | "send"; id: string }) {
       {open && (
         <ReasonDialog
           title="Check this again now?"
-          description="Beryl asks the provider or the network for its status, the same way the tracker does. If it settled, the ledger and the person's history update."
+          description="BitKorra asks the provider or the network for its status, the same way the tracker does. If it settled, the ledger and the person's history update."
           confirmLabel="Check again"
           onClose={() => setOpen(false)}
           onConfirm={(reason) => recheck.mutateAsync({ type, id, reason })}

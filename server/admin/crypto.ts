@@ -160,7 +160,7 @@ export function verifyTotp(secret: Buffer, code: string, opts: { atMs?: number; 
 }
 
 /** The otpauth:// link an authenticator app reads from the QR code. */
-export function otpauthUri(secret: Buffer, account: string, issuer = "Beryl admin"): string {
+export function otpauthUri(secret: Buffer, account: string, issuer = "BitKorra admin"): string {
   const label = encodeURIComponent(`${issuer}:${account}`);
   return `otpauth://totp/${label}?secret=${base32Encode(secret)}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=${TOTP.digits}&period=${TOTP.periodSeconds}`;
 }

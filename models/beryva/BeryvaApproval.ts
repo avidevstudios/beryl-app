@@ -14,7 +14,8 @@ export interface IBeryvaApproval extends Document {
   sessionId: Types.ObjectId;
   sendId: Types.ObjectId;
   intentHash: string;
-  method: "pin" | "passkey" | "gate";
+  /** Phase DEMO: "demo" when the server signed for a demo pool wallet (server/demo/signer.service.ts). */
+  method: "pin" | "passkey" | "gate" | "demo";
   deviceId?: string | null;
   expiresAt: Date;
   usedAt?: Date | null;
@@ -27,7 +28,7 @@ const beryvaApprovalSchema = new Schema<IBeryvaApproval>(
     sessionId: { type: Schema.Types.ObjectId, ref: "Session", required: true },
     sendId: { type: Schema.Types.ObjectId, ref: "BeryvaSend", required: true },
     intentHash: { type: String, required: true, maxlength: 128 },
-    method: { type: String, enum: ["pin", "passkey", "gate"], required: true },
+    method: { type: String, enum: ["pin", "passkey", "gate", "demo"], required: true },
     deviceId: { type: String, default: null },
     expiresAt: { type: Date, required: true },
     usedAt: { type: Date, default: null },

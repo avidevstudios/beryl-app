@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import { isDemoAccount } from "@/server/demo/realm";
 import {
   generateAuthenticationOptions,
   generateRegistrationOptions,
@@ -92,9 +93,9 @@ const oid = (id: string | Types.ObjectId) => (typeof id === "string" ? new Types
 /** Where admin passkeys live: ADMIN_ORIGIN and ADMIN_RP_ID, or the same site as Beryva's passkeys. */
 export function adminSite(): { rpId: string; origin: string; rpName: string } {
   const configured = process.env.ADMIN_ORIGIN?.trim();
-  if (!configured) return { ...passkeySite(), rpName: "Beryl admin" };
+  if (!configured) return { ...passkeySite(), rpName: "BitKorra admin" };
   const origin = new URL(configured).origin;
-  return { origin, rpId: process.env.ADMIN_RP_ID?.trim() || new URL(origin).hostname, rpName: "Beryl admin" };
+  return { origin, rpId: process.env.ADMIN_RP_ID?.trim() || new URL(origin).hostname, rpName: "BitKorra admin" };
 }
 
 export interface RequestInfo {
@@ -112,7 +113,7 @@ export async function grantAdmin(email: string, role: string): Promise<GrantResu
   await connectToDatabase();
   if (!(ADMIN_ROLES as readonly string[]).includes(role)) return { ok: false, message: `Role must be one of: ${ADMIN_ROLES.join(", ")}.` };
   const user = await User.findOne({ email: email.trim().toLowerCase() }).select("_id email").lean();
-  if (!user) return { ok: false, message: "No Beryl account uses that email. Sign up in the app first." };
+  if (!user) return { ok: false, message: "No account uses that email. Sign up in the app first." };
   const before = await AdminUser.findOne({ userId: user._id }).lean();
   await AdminUser.updateOne(
     { userId: user._id },
@@ -141,7 +142,7 @@ export async function grantAdmin(email: string, role: string): Promise<GrantResu
 export async function revokeAdmin(email: string): Promise<{ ok: true } | { ok: false; message: string }> {
   await connectToDatabase();
   const user = await User.findOne({ email: email.trim().toLowerCase() }).select("_id").lean();
-  if (!user) return { ok: false, message: "No Beryl account uses that email." };
+  if (!user) return { ok: false, message: "No account uses that email." };
   const res = await AdminUser.updateOne({ userId: user._id, revokedAt: null }, { $set: { revokedAt: new Date() } });
   if (res.modifiedCount === 0) return { ok: false, message: "That account isn't an admin." };
   await Promise.all([
@@ -156,6 +157,8 @@ export async function revokeAdmin(email: string): Promise<{ ok: true } | { ok: f
 
 export async function activeAdmin(userId: string | Types.ObjectId): Promise<IAdminUser | null> {
   await connectToDatabase();
+  // Phase DEMO: a demo account is never an admin, whatever the table says.
+  if (await isDemoAccount(userId)) return null;
   return AdminUser.findOne({ userId: oid(userId), revokedAt: null });
 }
 
@@ -291,7 +294,7 @@ export async function startPasskeyEnrol(who: Who, input: { setupCode?: string })
     rpName: site.rpName,
     rpID: site.rpId,
     userName: user?.email ?? who.userId,
-    userDisplayName: `${user?.name ?? "Admin"} (Beryl admin)`,
+    userDisplayName: `${user?.name ?? "Admin"} (BitKorra admin)`,
     userID: new TextEncoder().encode(`beryl-admin:${who.userId}`),
     attestationType: "none",
     timeout: 120_000,

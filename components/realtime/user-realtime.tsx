@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
+import { BRAND } from "@/lib/brand";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCurrentUser } from "@/hooks/use-current-user";
@@ -149,7 +150,7 @@ export function UserRealtime() {
       ) {
         const { actorName, action } = describeNotification(n);
         showDesktopNotification(
-          { title: "Beryl", body: `${actorName} ${action}`, tag: `notification:${n.notificationId}`, href: n.href, icon: n.actor?.avatarUrl },
+          { title: BRAND.name, body: `${actorName} ${action}`, tag: `notification:${n.notificationId}`, href: n.href, icon: n.actor?.avatarUrl },
           (href) => router.push(href)
         );
       }

@@ -97,13 +97,14 @@ export function useCancelStartOver() {
  * the server's unlock grant and goes to the lock screen with a full page
  * load, which also drops anything the page held.
  */
-export function useAutoLock(unlock: { expiresAt: string } | null | undefined) {
+export function useAutoLock(unlock: { expiresAt: string; demo?: boolean } | null | undefined) {
   const lastActive = useRef(Date.now());
   const hiddenAt = useRef<number | null>(null);
   const locking = useRef(false);
 
   useEffect(() => {
-    if (!unlock) return;
+    // Phase DEMO: a demo account has no lock to come back through.
+    if (!unlock || unlock.demo) return;
     const lock = () => {
       if (locking.current) return;
       locking.current = true;

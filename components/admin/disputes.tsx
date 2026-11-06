@@ -305,7 +305,7 @@ function Evidence({ d, canAdd }: { d: DisputeView; canAdd: boolean }) {
               <select {...p} className={inputClassName} value={source} onChange={(e) => setSource(e.target.value as typeof source)}>
                 <option value="buyer">Buyer</option>
                 <option value="seller">Seller</option>
-                <option value="beryl">Beryl</option>
+                <option value="beryl">BitKorra</option>
               </select>
             )}
           </Field>
@@ -427,7 +427,7 @@ function CaseOrder({ o }: { o: CaseOrderView }) {
         {o.chat.length === 0 && <p className="text-text-muted">No messages.</p>}
         {o.chat.map((m) => (
           <p key={m.id} className={cn(m.from === "system" && "text-text-muted")}>
-            <span className="font-medium">{m.from === "system" ? "Beryl" : m.from === "buyer" ? "Buyer" : "Seller"}:</span> {m.text}{" "}
+            <span className="font-medium">{m.from === "system" ? "BitKorra" : m.from === "buyer" ? "Buyer" : "Seller"}:</span> {m.text}{" "}
             <span className="text-xs text-text-muted">
               <When at={m.at} />
             </span>

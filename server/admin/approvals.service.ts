@@ -36,7 +36,7 @@ import { formatNaira } from "@/lib/beryva/naira/money";
  * admin audit log, linked by the request's id.
  */
 
-const SYSTEM_CONTEXT = { device: "Beryl admin console" };
+const SYSTEM_CONTEXT = { device: "BitKorra admin console" };
 
 export interface ApprovalView {
   approvalId: string;

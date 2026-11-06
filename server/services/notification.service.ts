@@ -1,4 +1,5 @@
 import { noticeHref } from "@/lib/notices";
+import { realmSeparatedPair, withRealmHidden } from "@/server/demo/realm";
 import { Types, type FilterQuery } from "mongoose";
 import { connectToDatabase } from "@/lib/mongodb";
 import { Notification, type INotification } from "@/models/Misc";
@@ -332,7 +333,7 @@ export async function createPaymentNotification(input: {
     const actorId = input.actorId ?? userId;
     if (!actorId.equals(userId)) {
       const blocked = await Block.exists({ $or: [{ blockerId: userId, blockedId: actorId }, { blockerId: actorId, blockedId: userId }] });
-      if (blocked) return;
+      if (blocked || (await realmSeparatedPair(userId, actorId))) return;
     }
     // Phase I-8: a P2P order's events go to both sides, so its key also names the recipient.
     const key = `beryva_payment:${input.transferId.toString()}:${input.event}${input.entityType === "p2p_order" ? `:${userId.toString()}` : ""}`;
@@ -490,7 +491,8 @@ type LeanNotification = Pick<
 
 async function blockedUserIds(userId: Types.ObjectId): Promise<Types.ObjectId[]> {
   const blocks = await Block.find({ $or: [{ blockerId: userId }, { blockedId: userId }] }).select("blockerId blockedId").lean();
-  return blocks.map((b) => (b.blockerId.equals(userId) ? b.blockedId : b.blockerId));
+  // Phase DEMO: nothing from the other side of demo mode is listed.
+  return withRealmHidden(userId, blocks.map((b) => (b.blockerId.equals(userId) ? b.blockedId : b.blockerId)));
 }
 
 async function visibleFilter(userId: Types.ObjectId): Promise<FilterQuery<INotification>> {

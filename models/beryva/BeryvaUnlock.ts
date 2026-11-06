@@ -11,7 +11,8 @@ export interface IBeryvaUnlock extends Document {
   _id: Types.ObjectId;
   sessionId: Types.ObjectId;
   userId: Types.ObjectId;
-  method: "pin" | "passkey" | "phrase" | "setup";
+  /** Phase DEMO: "demo" is a demo account's grant: no lock exists, it lasts until the account expires. */
+  method: "pin" | "passkey" | "phrase" | "setup" | "demo";
   lastActiveAt: Date;
   expiresAt: Date;
   createdAt: Date;
@@ -21,7 +22,7 @@ const beryvaUnlockSchema = new Schema<IBeryvaUnlock>(
   {
     sessionId: { type: Schema.Types.ObjectId, ref: "Session", required: true, unique: true },
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
-    method: { type: String, enum: ["pin", "passkey", "phrase", "setup"], required: true },
+    method: { type: String, enum: ["pin", "passkey", "phrase", "setup", "demo"], required: true },
     lastActiveAt: { type: Date, required: true },
     expiresAt: { type: Date, required: true },
   },

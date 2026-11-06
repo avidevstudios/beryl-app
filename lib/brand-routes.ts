@@ -62,6 +62,9 @@ const BITKORRA_API_PREFIXES = [
   // The bell's live count and the revoked-session check.
   "/api/realtime",
   "/api/presence",
+  // Phase DEMO: "Try the demo", and links between the two apps (a demo account takes its session along).
+  "/api/demo",
+  "/api/handoff",
 ];
 
 function bitkorraDecision(pathname: string): RouteDecision {

@@ -5,6 +5,7 @@ import { Chat } from "@/models/Chat";
 import { Status, type IStatus } from "@/models/Status";
 import { User } from "@/models/User";
 import { allow, deny, type PermissionResult, type RelationshipState } from "@/types/relationship";
+import { realmSeparatedFrom } from "@/server/demo/realm";
 
 function toId(id: string | Types.ObjectId): Types.ObjectId {
   return typeof id === "string" ? new Types.ObjectId(id) : id;
@@ -56,7 +57,7 @@ export async function getRelationshipStates(
   const targets = Array.from(seen.values());
   if (targets.length === 0) return result;
 
-  const [blocksByViewer, blocksOnViewer, followingForward, followingBack, friendships, viewerChats] =
+  const [blocksByViewer, blocksOnViewer, followingForward, followingBack, friendships, viewerChats, separated] =
     await Promise.all([
       Block.find({ blockerId: viewer, blockedId: { $in: targets } }).select("blockedId").lean(),
       Block.find({ blockerId: { $in: targets }, blockedId: viewer }).select("blockerId").lean(),
@@ -73,10 +74,13 @@ export async function getRelationshipStates(
         ],
       }).lean(),
       Chat.find({ participantIds: viewer }).select("participantIds").lean(),
+      // Phase DEMO: demo and real accounts never see each other (server/demo/realm.ts).
+      realmSeparatedFrom(viewer, targets),
     ]);
 
   const blockedByViewerSet = new Set(blocksByViewer.map((b) => b.blockedId.toString()));
-  const blockedByTargetSet = new Set(blocksOnViewer.map((b) => b.blockerId.toString()));
+  // Phase DEMO: a demo/real pair reads as blocked by the other side, so every check built on this denies it and nothing offers "Unblock".
+  const blockedByTargetSet = new Set([...blocksOnViewer.map((b) => b.blockerId.toString()), ...separated]);
   const followingSet = new Set(followingForward.map((f) => f.followingId.toString()));
   const followedBySet = new Set(followingBack.map((f) => f.followerId.toString()));
 
@@ -329,6 +333,8 @@ export async function canDiscoverByPhone(
   await connectToDatabase();
   const target = await User.findById(toId(targetId)).select("privacy.findByPhone").lean();
   if (!target) return deny("not_found");
+  // Phase DEMO: a demo account and a real account can't find each other by phone either.
+  if ((await realmSeparatedFrom(viewerId, [targetId])).size > 0) return deny("not_found");
 
   const policy = target.privacy?.findByPhone ?? "everyone";
   if (policy === "nobody") return deny("phone_discovery_disabled");

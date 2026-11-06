@@ -104,3 +104,14 @@ export async function uploadBlurredPreview(source: { publicId: string; resourceT
   })) as { secure_url: string; public_id: string };
   return { url: res.secure_url, publicId: res.public_id };
 }
+
+/**
+ * Phase DEMO: uploads image bytes made on the server (the demo cast's photo,
+ * drawn in code by server/demo/demo-image.ts). Only the owner's pool setup
+ * calls it (npm run demo:pool); people always upload straight from the browser.
+ */
+export async function uploadImageBytes(bytes: Uint8Array, folder: string): Promise<{ url: string; publicId: string; width: number; height: number }> {
+  configured();
+  const res = await cloudinary.uploader.upload(`data:image/png;base64,${Buffer.from(bytes).toString("base64")}`, { folder, resource_type: "image" });
+  return { url: res.secure_url, publicId: res.public_id, width: res.width, height: res.height };
+}

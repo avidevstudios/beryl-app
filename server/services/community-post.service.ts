@@ -1,4 +1,5 @@
 import { ipfsView, onPostGone, PENDING_IPFS, schedulePostPin, type PostIpfsView } from "@/server/services/ipfs/ipfs.service";
+import { realmSeparatedFrom } from "@/server/demo/realm";
 import { paidViewsFor, type PaidPostView } from "@/server/beryva/creator/post-views";
 import { Types, type FilterQuery } from "mongoose";
 import { connectToDatabase } from "@/lib/mongodb";
@@ -499,11 +500,17 @@ export async function createPost(
 
   // @mentions: people who exist and can read this community.
   const usernames = extractMentions(text);
-  const mentioned = usernames.length
+  const found = usernames.length
     ? await User.find({ username: { $in: usernames } })
         .select("_id username")
         .lean()
     : [];
+  // Phase DEMO: a name from the other side of demo mode stays plain text.
+  const separated = await realmSeparatedFrom(
+    author,
+    found.map((m) => m._id),
+  );
+  const mentioned = found.filter((m) => !separated.has(m._id.toString()));
   let readers = mentioned;
   if (community.joinType === "request" && mentioned.length) {
     const members = await CommunityMember.find({

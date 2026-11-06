@@ -548,3 +548,15 @@ The repository is https://github.com/avidevstudios/bitkorra-contracts (MIT, owne
 
 `@sentry/nextjs` 10.76.2, exact (owner approved 2026-10-30). Its `@sentry/cli` install script was not run (`npm approve-scripts` wasn't used); it's only needed to upload source maps, which happens on Vercel.
 
+
+## Phase DEMO: demo mode
+
+"Try the demo" opens a fresh demo account in seconds, with no wallet, email or PIN: friends in a demo cast, chats, a group, a community with a real paid post, and a wallet from a pool of test-network wallets with a `.korra` name and real history. The BitKorra server holds the pool's keys (`DEMO_WALLET_SEED`) and signs for demo accounts only, in tiny capped amounts, with the key worker's read-back checks; real wallets never use that path. Demo and real accounts never see each other; demo accounts can't change how they sign in, reach the admin console, upload files, or use naira and P2P; they're deleted after 24 hours by the daily job. A one-time code carries a demo account between Beryl and BitKorra. Everything, including the owner's pool setup (`npm run demo:pool`): `docs/demo.md`.
+
+### Env vars added in DEMO
+
+`DEMO_WALLET_SEED` (BitKorra only, server-only, a secret). Nothing on Beryl.
+
+### Dependencies
+
+None.

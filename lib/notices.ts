@@ -23,9 +23,9 @@ export function noticeText(event: string | null | undefined): string {
     case "kyc_address_rejected":
       return "Your proof of address wasn't accepted. Open Verify to see why and send another.";
     case "warning":
-      return "You've received a warning for breaking Beryl's rules. Repeated breaks can lead to a suspension.";
+      return "You've received a warning for breaking our rules. Repeated breaks can lead to a suspension.";
     case "content_removed":
-      return "One of your posts was removed for breaking Beryl's rules.";
+      return "One of your posts was removed for breaking our rules.";
     case "money_frozen":
       return "Money can't leave your BitKorra account for now while we check something. Your balance is safe.";
     case "money_unfrozen":

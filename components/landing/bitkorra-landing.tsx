@@ -5,6 +5,7 @@ import { TestNetworkBanner } from "@/components/brand/test-network-banner";
 import { buttonVariants } from "@/components/ui/button";
 import { onchainItems } from "@/lib/bitkorra-onchain";
 import { cn } from "@/lib/utils";
+import { TryDemoButton } from "@/components/demo/try-demo-button";
 
 /**
  * Phase S-1: BitKorra's public landing page. Plain words, the real
@@ -72,17 +73,22 @@ export function BitKorraLanding({ contractsRepoUrl }: { contractsRepoUrl: string
               Keep your crypto, send it to anyone, swap coins, and buy or sell for naira directly with other people, safely. Everything here runs on
               test networks, so you can try all of it without spending a kobo.
             </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link href="/login?with=wallet" className={buttonVariants({ variant: "primary", size: "lg" })}>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-start">
+              <TryDemoButton />
+              <Link href="/login?with=wallet" className={buttonVariants({ variant: "secondary", size: "lg" })}>
                 Sign in with a wallet
-              </Link>
-              <Link href="/login?with=email" className={buttonVariants({ variant: "secondary", size: "lg" })}>
-                Use an email code
               </Link>
             </div>
             <p className="mt-4 max-w-md text-sm text-text-muted">
-              MetaMask or any Ethereum wallet, Phantom or any Solana wallet. Signing in costs nothing and moves nothing. Demo accounts you can open
-              in one tap come in the next update.
+              The demo opens a ready-made account in a few seconds: a wallet with test coins, a .korra name, past sends and a paid post to unlock.
+              No wallet, email or PIN. It&apos;s deleted after 24 hours.
+            </p>
+            <p className="mt-2 max-w-md text-sm text-text-muted">
+              To keep an account, sign in with MetaMask or any Ethereum wallet, Phantom or any Solana wallet, or{" "}
+              <Link href="/login?with=email" className="font-medium text-accent-text hover:underline">
+                an email code
+              </Link>
+              . Signing in costs nothing and moves nothing.
             </p>
           </div>
           <aside className="self-start rounded-lg border-hairline border-border bg-surface p-5" aria-label="What test networks mean">

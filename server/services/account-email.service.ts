@@ -42,7 +42,7 @@ export async function confirmAddEmail(userId: string, rawEmail: string, code: st
     const res = await User.updateOne({ _id: uid, $or: [{ email: { $exists: false } }, { email: null }] }, { $set: { email } });
     if (res.modifiedCount !== 1) return { ok: false, reason: "has_email", message: "Your account already has an email." };
   } catch (err) {
-    if ((err as { code?: number }).code === 11000) return { ok: false, reason: "taken", message: "That email is already used by another Beryl account." };
+    if ((err as { code?: number }).code === 11000) return { ok: false, reason: "taken", message: "That email is already used by another account." };
     throw err;
   }
   await WalletAuditLog.create({ userId: uid, action: "account_email_added", sessionId: context.sessionId && Types.ObjectId.isValid(context.sessionId) ? new Types.ObjectId(context.sessionId) : undefined, device: context.device, ip: context.ip, at: new Date() });
