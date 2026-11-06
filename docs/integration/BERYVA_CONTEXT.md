@@ -54,9 +54,8 @@
 - Regulation: holding customer funds and paying out to banks is regulated (in Nigeria by the SEC and CBN, among others). The owner was told to get legal advice, and that bank payouts must go through a licensed partner. Everything so far is testnet only.
 
 ## 4. Owner's rules for this work
-- The guide chat only guides and reviews. It does not run code, push, or connect the GitHub repo.
-- the build tooling in VS Code does all inspection, coding and testing: one prompt per phase covering inspect → plan → implement → verify → self-audit → report. It must stop and ask on any deviation, and never weaken validation or skip tests.
-- the build tooling makes no git writes. The owner commits and pushes, and only after testing in the browser. Every phase so far had at least one problem that only the browser test caught.
+- Each phase covers inspect → plan → implement → verify → self-audit → report. Any deviation stops for the owner's decision; validation is never weakened and tests are never skipped.
+- Only the owner commits and pushes, and only after testing in the browser. Every phase so far had at least one problem that only the browser test caught.
 - Verification each phase: `pnpm install --frozen-lockfile`, lint, typecheck, test, build, then delete `apps/web/.next`.
 - Replies stay brief; browser checks go one step at a time.
 - Never share the recovery phrase, private keys or `.env` contents.

@@ -1,6 +1,6 @@
 # Beryl with Beryva: design spec and build instructions
 
-For the Claude (or developer) that builds the UI. Read this together with `DESIGN_BRIEF.md`, which lists every screen, state, flow and open question. This file adds the visual system, the layouts per device, and the rules the designs follow. The visual mockups are in the canvas named "Beryl screen designs" (9 artboards: 6 phone, 1 tablet, 2 laptop).
+For the developer who builds the UI. Read this together with `DESIGN_BRIEF.md`, which lists every screen, state, flow and open question. This file adds the visual system, the layouts per device, and the rules the designs follow. The visual mockups are in the canvas named "Beryl screen designs" (9 artboards: 6 phone, 1 tablet, 2 laptop).
 
 Where this file and `DESIGN_BRIEF.md` disagree about looks, this file wins. About behavior and copy, the brief wins.
 

@@ -32,3 +32,21 @@ next-env.d.ts
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# Local tool settings (kept on disk, not part of the project)
+CLAUDE.md
+.claude/
+AGENTS.md
+GEMINI.md
+.cursor/
+.cursorrules
+.cursorignore
+.windsurf/
+.windsurfrules
+.aider*
+.continue/
+.codex/
+.github/copilot-instructions.md
+.github/copilot*/
+.github/instructions/
+docs/LEGAL_AND_LAUNCH_CHECKLIST.md

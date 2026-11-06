@@ -28,11 +28,23 @@ count=0
 while IFS= read -r file; do
   case "$file" in
     *.env|*.env.*|*-keypair.json|*.json.key) echo "Refusing to copy $file" >&2; exit 1 ;;
+    # Local tool settings never go to the public repo, even if one was tracked by mistake.
+    CLAUDE.md|*/CLAUDE.md|AGENTS.md|*/AGENTS.md|GEMINI.md|*/GEMINI.md|.cursorrules|*/.cursorrules|.windsurfrules|*/.windsurfrules) echo "Skipping local tool file $file"; continue ;;
+    .claude/*|*/.claude/*|.cursor/*|*/.cursor/*|.windsurf/*|*/.windsurf/*|.continue/*|*/.continue/*|.codex/*|*/.codex/*|.aider*|*/.aider*) echo "Skipping local tool file $file"; continue ;;
+    .github/copilot*|*/.github/copilot*|.github/instructions/*|*/.github/instructions/*) echo "Skipping local tool file $file"; continue ;;
   esac
   mkdir -p "$DEST/$(dirname "$file")"
   cp "$file" "$DEST/$file"
   count=$((count + 1))
 done < <(git ls-files -- contracts solana)
+
+# A last check on the copy itself: no local tool settings in the public repo.
+tool_files="$(find "$DEST" -path "$DEST/.git" -prune -o \( -iname "CLAUDE.md" -o -iname "AGENTS.md" -o -iname "GEMINI.md" -o -name ".claude" -o -name ".cursor" -o -name ".cursorrules" -o -name ".windsurf*" -o -name ".continue" -o -name ".codex" -o -name ".aider*" -o -name "copilot*" \) -print)"
+if [ -n "$tool_files" ]; then
+  echo "Local tool settings ended up in the copy; nothing is ready to push:" >&2
+  echo "$tool_files" >&2
+  exit 1
+fi
 
 cp docs/public-contracts/README.md "$DEST/README.md"
 cp docs/public-contracts/gitignore "$DEST/.gitignore"

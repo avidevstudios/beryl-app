@@ -82,7 +82,7 @@ The order above was changed by the owner on 2026-10-15: C-1 and C-2 come before 
 
 ## 11. Rules that apply to every integration phase
 
-- the build tooling makes no git writes. The owner commits and pushes (see `CLAUDE.md`).
+- Only the owner commits and pushes, after reviewing each phase.
 - `docs/LEGAL_AND_LAUNCH_CHECKLIST.md` is the owner's checklist. Every phase follows it and reports against it.
 - The design spec in `docs/design/` is the source of truth for looks.
 
@@ -217,7 +217,7 @@ Beryva must show real Web3 engineering across Solidity and the EVM, Rust and Sol
 ### What changes
 
 - **Solana programs in Rust (Anchor)** join the Solidity contracts. They live in their own workspace (`solana/`), with their own tests, and are deployed to Solana devnet. Their addresses go in `docs/contracts.md` next to Beryva Swap's.
-- **Wallet login (W-1):** Beryl's email code stops being the only way in. A person can sign in with an Ethereum or Solana wallet alone. This changes the "sign-in is Beryl's email code for everyone" rule (section 13 and `CLAUDE.md`): email stays available, and can be added to a wallet-only account for recovery and notifications.
+- **Wallet login (W-1):** Beryl's email code stops being the only way in. A person can sign in with an Ethereum or Solana wallet alone. This changes the "sign-in is Beryl's email code for everyone" rule (section 13): email stays available, and can be added to a wallet-only account for recovery and notifications.
 - **S-1 splits Beryva out** into its own app with a new name. Until then the "one app" rule holds, and money code stays in its own route groups and folders so the split is a move, not a rewrite. The admin console (A-1) moves with it.
 - **DEMO** gives visitors seeded demo accounts so they can try everything without signing up, and an automated walkthrough video.
 
