@@ -248,3 +248,106 @@ describe("a second provider", () => {
     await expect(multichainReader().btcBalance("tb1qexample")).rejects.toThrow("Couldn't reach Bitcoin signet. Try again in a minute.");
   });
 });
+
+// A live bug: the SOL row said "Couldn't reach Solana devnet" with nothing in the logs to say why.
+// Each failed endpoint is now logged with a reason, and never with the URL (it can hold an API key).
+describe("why a Solana read failed, in the logs", () => {
+  const SOL_ADDRESS = "BLeUXTx9thHGT7VJUtF9vHEmfMDgW1nnKZ9UVer2CoLX";
+  const KEY = "k3yThatMustNeverBeLogged0123456789";
+  const PRIMARY = `https://solana-devnet.example/v2/${KEY}`;
+  const BACKUP = "https://backup.example/rpc";
+
+  const balanceAnswer = async (init?: RequestInit) => {
+    const id = (JSON.parse(String(init?.body ?? "{}")) as { id?: unknown }).id ?? 1;
+    return new Response(JSON.stringify({ jsonrpc: "2.0", id, result: { context: { slot: 1 }, value: 1234 } }), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  const logged = (spy: ReturnType<typeof vi.spyOn>) => spy.mock.calls.map((c: unknown[]) => c.map(String).join(" "));
+
+  it("a key the provider refuses (HTTP 401) is logged as such, the fallback answers, and the URL never appears", async () => {
+    vi.stubEnv("BERYVA_SOLANA_RPC_URL", PRIMARY);
+    vi.stubEnv("BERYVA_SOLANA_RPC_FALLBACK_URL", BACKUP);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => (String(url).startsWith(PRIMARY) ? new Response("Unauthorized", { status: 401 }) : balanceAnswer(init)))
+    );
+    expect(await multichainReader().solBalance(SOL_ADDRESS)).toBe(1234n);
+    const lines = logged(warn);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("[beryva] solana devnet read failed (endpoint 1 of 2)");
+    expect(lines[0]).toContain("HTTP 401");
+    expect(lines.join("\n")).not.toContain(KEY);
+    expect(lines.join("\n")).not.toContain("solana-devnet.example");
+    warn.mockRestore();
+  });
+
+  it("a network failure names its code; with no endpoint left the person sees the usual message", async () => {
+    vi.stubEnv("BERYVA_SOLANA_RPC_URL", PRIMARY);
+    vi.stubEnv("BERYVA_SOLANA_RPC_FALLBACK_URL", BACKUP);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        throw new TypeError(`fetch failed for ${url}`, { cause: Object.assign(new Error(`getaddrinfo ENOTFOUND ${url}`), { code: "ENOTFOUND" }) });
+      })
+    );
+    await expect(multichainReader().solBalance(SOL_ADDRESS)).rejects.toThrow("Couldn't reach Solana devnet. Try again in a minute.");
+    const lines = logged(warn);
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain("(endpoint 1 of 2)");
+    expect(lines[1]).toContain("(endpoint 2 of 2)");
+    expect(lines.every((l) => l.includes("ENOTFOUND"))).toBe(true);
+    expect(lines.join("\n")).not.toContain(KEY);
+    warn.mockRestore();
+  });
+
+  it("a wss:// or quoted setting is named as a setting problem, without calling it", async () => {
+    vi.stubEnv("BERYVA_SOLANA_RPC_URL", `wss://solana-devnet.example/v2/${KEY}`);
+    vi.stubEnv("BERYVA_SOLANA_RPC_FALLBACK_URL", BACKUP);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const asked: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        asked.push(String(url));
+        return balanceAnswer(init);
+      })
+    );
+    expect(await multichainReader().solBalance(SOL_ADDRESS)).toBe(1234n);
+    expect(asked).toEqual([BACKUP]);
+    expect(logged(warn)[0]).toContain("is a wss address; use the https one");
+
+    resetFailoverForTests();
+    vi.stubEnv("BERYVA_SOLANA_RPC_URL", `"${PRIMARY}"`);
+    expect(await multichainReader().solBalance(SOL_ADDRESS)).toBe(1234n);
+    expect(logged(warn)[1]).toContain("isn't a valid URL");
+    expect(logged(warn).join("\n")).not.toContain(KEY);
+    warn.mockRestore();
+  });
+
+  it("in production with no endpoint set, the log says which setting is missing", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("BERYVA_SOLANA_RPC_URL", "");
+    vi.stubEnv("BERYVA_SOLANA_RPC_FALLBACK_URL", "");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await expect(multichainReader().solBalance(SOL_ADDRESS)).rejects.toBeInstanceOf(NetworkUnavailableError);
+    expect(logged(warn)[0]).toContain("no endpoint set (BERYVA_SOLANA_RPC_URL)");
+    warn.mockRestore();
+  });
+
+  it("the send path's Solana calls log the same way", async () => {
+    vi.stubEnv("BERYVA_SOLANA_RPC_URL", PRIMARY);
+    vi.stubEnv("BERYVA_SOLANA_RPC_FALLBACK_URL", BACKUP);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => (String(url).startsWith(PRIMARY) ? new Response("Too many requests", { status: 429 }) : balanceAnswer(init)))
+    );
+    expect(await sendChains().sol.balance(SOL_ADDRESS)).toBe(1234n);
+    const lines = logged(warn);
+    expect(lines[0]).toContain("[beryva] solana devnet read failed (endpoint 1 of 2)");
+    expect(lines[0]).toContain("HTTP 429");
+    expect(lines.join("\n")).not.toContain(KEY);
+    warn.mockRestore();
+  });
+});

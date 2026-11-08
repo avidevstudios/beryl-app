@@ -23,6 +23,17 @@ const BLOCKED_MONEY_WRITES: RegExp[] = [
   /^\/api\/beryva\/swaps\/[^/]+\/external$/,
 ];
 
+/**
+ * Naira isn't part of the demo at all (no phone, no bank account, no
+ * KYC), so a demo account can't even read it: every method is refused,
+ * and the naira pages send it back to the wallet.
+ */
+const HIDDEN_FROM_DEMO: RegExp[] = [/^\/api\/beryva\/naira(\/|$)/];
+
+export function isDemoHiddenMoneyRoute(pathname: string): boolean {
+  return HIDDEN_FROM_DEMO.some((re) => re.test(pathname));
+}
+
 export function isDemoBlockedMoneyWrite(pathname: string, method: string): boolean {
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") return false;
   return BLOCKED_MONEY_WRITES.some((re) => re.test(pathname));

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentSession } from "@/server/lib/session";
 import { Errors, jsonError } from "@/server/lib/api-response";
 import { isBeryvaEnabled } from "@/server/beryva/config";
-import { demoRefusal, isDemoBlockedMoneyWrite } from "@/server/demo/guard";
+import { demoRefusal, isDemoBlockedMoneyWrite, isDemoHiddenMoneyRoute } from "@/server/demo/guard";
 import { moneyAreaPaused } from "@/server/beryva/controls";
 import { requestContext, type BeryvaRequestContext } from "@/server/beryva/request-context";
 import type { WalletFailure } from "@/server/beryva/wallet.service";
@@ -30,7 +30,7 @@ export async function beryvaRoute(
   const paused = await moneyAreaPaused();
   if (paused) return { ok: false, response: jsonError(503, paused, "money_paused") };
   // Phase DEMO: a demo account can look at everything, but only change what the demo allows (server/demo/guard.ts).
-  if (isDemoBlockedMoneyWrite(req.nextUrl.pathname, req.method)) {
+  if (isDemoBlockedMoneyWrite(req.nextUrl.pathname, req.method) || isDemoHiddenMoneyRoute(req.nextUrl.pathname)) {
     const refused = await demoRefusal(session.userId);
     if (refused) return { ok: false, response: refused };
   }

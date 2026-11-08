@@ -16,7 +16,7 @@ import { CreateWalletCard, InAppWallet } from "@/components/beryva/in-app-wallet
 import { PortfolioCard } from "@/components/beryva/prices/portfolio";
 import { useCurrency, usePrices } from "@/hooks/beryva/use-prices";
 import { LatestActivity } from "@/components/beryva/send/latest-activity";
-import { NairaCard } from "@/components/beryva/naira/naira-card";
+import { NairaCard, showNairaCard } from "@/components/beryva/naira/naira-card";
 import { LockBadge } from "@/components/beryva/keys/parts";
 import { WALLET_ASSETS } from "@/lib/beryva/networks";
 import type { KeyStatusView } from "@/types/beryva";
@@ -103,8 +103,8 @@ export function WalletHome({ walletConnectProjectId, keyStatus }: { walletConnec
         />
       )}
 
-      {/* Phase I-7 */}
-      {hasWallet && keyStatus.unlocked && <NairaCard enabled />}
+      {/* Phase I-7. Phase DEMO: not for demo accounts. */}
+      {showNairaCard(keyStatus) && <NairaCard enabled />}
 
       {hasWallet ? (
         <InAppWallet assets={assets} prices={prices.data?.prices} currency={currency} demo={Boolean(keyStatus.unlock?.demo)} />

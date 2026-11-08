@@ -6,6 +6,12 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useNairaSummary } from "@/hooks/beryva/use-naira";
 import { formatNaira } from "@/lib/beryva/naira/money";
+import type { KeyStatusView } from "@/types/beryva";
+
+/** The wallet home shows the naira card to an unlocked wallet, never to a demo account (naira isn't part of the demo). */
+export function showNairaCard(status: Pick<KeyStatusView, "hasWallet" | "unlocked" | "demo">): boolean {
+  return status.hasWallet && status.unlocked && !status.demo;
+}
 
 /** Phase I-7: the naira balance on the wallet home, next to the crypto portfolio. Opens /wallet/naira. */
 export function NairaCard({ enabled }: { enabled: boolean }) {

@@ -22,6 +22,7 @@ import { bitcoinEsploraUrls, sepoliaRpcUrl, solanaRpcUrls } from "@/server/beryv
 import { withFailover } from "@/server/beryva/failover";
 import { ChainUnavailableError } from "@/server/beryva/chain-reader";
 import { NetworkUnavailableError } from "@/server/beryva/multichain-reader";
+import { chainFailureReason, endpointProblem, logChainFailure } from "@/server/beryva/chain-log";
 
 /**
  * Phase I-5: everything the send, status and history code asks the three
@@ -219,16 +220,29 @@ type SolRpc = ReturnType<typeof createSolanaRpc>;
 
 const isRefusal = (err: unknown) => err instanceof BroadcastRejectedError;
 
-async function solCall<T>(rpcs: SolRpc[], fn: (rpc: SolRpc, signal: AbortSignal) => Promise<T>): Promise<T> {
-  if (rpcs.length === 0) throw new NetworkUnavailableError("solana");
+async function solCall<T>(rpcs: SolRpc[], fn: (rpc: SolRpc, signal: AbortSignal) => Promise<T>, problems: (string | null)[] = []): Promise<T> {
+  if (rpcs.length === 0) {
+    logChainFailure("solana devnet", { index: 0, of: 0 }, "no endpoint set (BERYVA_SOLANA_RPC_URL)");
+    throw new NetworkUnavailableError("solana");
+  }
   try {
     return await withFailover(
       rpcs.map((_, i) => String(i)),
       async (i) => {
+        const endpoint = { index: Number(i) + 1, of: rpcs.length };
+        const problem = problems[Number(i)];
+        if (problem) {
+          logChainFailure("solana devnet", endpoint, problem);
+          throw new NetworkUnavailableError("solana");
+        }
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
         try {
           return await fn(rpcs[Number(i)]!, controller.signal);
+        } catch (err) {
+          // A refusal is the network's answer, not a failure to reach it.
+          if (!isRefusal(err)) logChainFailure("solana devnet", endpoint, chainFailureReason(err, controller.signal.aborted));
+          throw err;
         } finally {
           clearTimeout(timer);
         }
@@ -272,8 +286,10 @@ export function solRejection(err: unknown): RejectReason | "known" | null {
 }
 
 function solChain(): SolChain {
-  const rpcs = solanaRpcUrls().map((u) => createSolanaRpc(u));
-  const call = <T>(fn: (rpc: SolRpc, signal: AbortSignal) => Promise<T>) => solCall(rpcs, fn);
+  const urls = solanaRpcUrls();
+  const rpcs = urls.map((u) => createSolanaRpc(u));
+  const problems = urls.map(endpointProblem);
+  const call = <T>(fn: (rpc: SolRpc, signal: AbortSignal) => Promise<T>) => solCall(rpcs, fn, problems);
   return {
     latestBlockhash: () =>
       call(async (rpc, signal) => {
