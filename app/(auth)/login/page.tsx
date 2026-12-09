@@ -16,7 +16,6 @@ import { Notice } from "@/components/ui/notice";
 import { APP_BRAND, BRAND } from "@/lib/brand";
 import { LogoTile, Wordmark } from "@/components/brand/logo";
 import { BackButton } from "@/components/ui/top-bar";
-import { TestNetworkBanner } from "@/components/brand/test-network-banner";
 import { TryDemoButton } from "@/components/demo/try-demo-button";
 import { ConsentLine, LegalLinks } from "@/components/legal/legal-links";
 
@@ -146,7 +145,6 @@ export default function LoginPage() {
 
   return (
     <>
-    {isKorra && <TestNetworkBanner />}
     <main className="mx-auto flex min-h-dvh max-w-md flex-col px-6 pb-[30px] pt-10">
       {isKorra ? (
         <>

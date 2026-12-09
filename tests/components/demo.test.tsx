@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { ReactNode } from "react";
-import { DemoBanner, timeLeftText } from "@/components/demo/demo-banner";
+import { DemoPill, timeLeftText } from "@/components/demo/demo-banner";
 import { TryDemoButton } from "@/components/demo/try-demo-button";
 import { demoKeyTarget } from "@/components/demo/demo-key-redirect";
 import { viaHandoff } from "@/lib/brand";
@@ -22,12 +22,18 @@ function me(demo: { expiresAt: string } | null) {
   return { user: { userId: "u1", email: "", name: "Ife (demo)", username: "demo.abc", avatarUrl: null, bio: null, hasChannel: false, phoneNumber: null, phoneVerified: false, privacy: {}, demo }, channelProfile: null };
 }
 
-describe("the demo banner", () => {
+describe("the demo pill", () => {
   it("tells a demo account when it's deleted, that the coins are test coins, and opens the other app as the same account", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(me({ expiresAt: new Date(Date.now() + 23.5 * 3600_000).toISOString() }))));
-    wrap(<DemoBanner />);
-    const region = await screen.findByRole("region", { name: "Demo account" });
-    expect(region).toHaveTextContent("Demo account.");
+    wrap(<DemoPill />);
+    // Phase UI: a small "Demo" pill; the details open in a bottom sheet.
+    const pill = await screen.findByRole("button", { name: "Demo account: details" });
+    expect(pill).toHaveTextContent("Demo");
+    expect(screen.queryByRole("region", { name: "Demo account" })).toBeNull();
+    fireEvent.click(pill);
+    expect(screen.getByRole("dialog", { name: "Demo" })).toBeInTheDocument();
+    const region = screen.getByRole("region", { name: "Demo account" });
+    expect(region).toHaveTextContent("Demo account, deleted in");
     expect(region).toHaveTextContent("deleted in about 23 hours");
     expect(region).toHaveTextContent("Test coins only");
     const link = screen.getByRole("link", { name: /Open/ });
@@ -38,7 +44,7 @@ describe("the demo banner", () => {
   it("shows nothing to a real account", async () => {
     const fetchMock = vi.fn().mockResolvedValue(json(me(null)));
     vi.stubGlobal("fetch", fetchMock);
-    const { container } = wrap(<DemoBanner />);
+    const { container } = wrap(<DemoPill />);
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     expect(container).toBeEmptyDOMElement();
   });

@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { Notice } from "@/components/ui/notice";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
-import { TestnetBadge } from "@/components/beryva/testnet";
+import { TestnetBadge, TestnetNotice } from "@/components/beryva/testnet";
 import { LockBadge } from "@/components/beryva/keys/parts";
 import { QrCode } from "@/components/beryva/keys/qr-code";
 import { isLockedError, unlockPath, useAutoLock, useKeyStatus } from "@/hooks/beryva/use-keys";
@@ -139,6 +139,8 @@ export function ReceiveScreen({ assetKey }: { assetKey: WalletAssetKey }) {
       <Notice tone="warning" title={`Only send ${meta.name} on ${network.name.replace(" (test network)", "")}`}>
         Coins sent from {network.wrongNetworkExamples} can be lost. This is a test network address: never send real funds to it.
       </Notice>
+      {/* Phase UI (banner clean-up): the full test-network explanation stays here, on the landing page and at the send review. */}
+      <TestnetNotice />
 
       {assetKey === "USDC" && <p className="text-sm text-text-2">USDC uses the same address as ETH. It&apos;s Circle&apos;s test USDC on Sepolia.</p>}
 

@@ -10,7 +10,8 @@ import { NotificationBell } from "@/components/notifications/notification-bell";
 import { AccountMenu } from "@/components/nav/account-menu";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
-import { NeverAskForKeys, TestnetBadge, TestnetNotice } from "@/components/beryva/testnet";
+import { NeverAskForKeys, TestnetBadge } from "@/components/beryva/testnet";
+import { DemoPill } from "@/components/demo/demo-banner";
 import { WalletCard } from "@/components/beryva/wallet-card";
 import { LinkWalletSheet } from "@/components/beryva/link-wallet-sheet";
 import { useLinkedWallets, useWalletBalances } from "@/hooks/beryva/use-beryva";
@@ -92,18 +93,26 @@ export function WalletHome({ walletConnectProjectId, keyStatus }: { walletConnec
         <RefreshCw className={cn("h-5 w-5 self-end text-text-muted", pull >= PULL_THRESHOLD && "text-accent-text")} style={{ transform: `rotate(${pull * 4}deg)` }} />
       </div>
 
+      {/* From 1024 px the side menu carries the logo, so the page shows its title instead (one logo on screen). */}
       <header className="flex items-center justify-between gap-3">
         <h1 className="flex items-center gap-2.5">
           <span className="sr-only">BitKorra wallet</span>
-          <LogoTile size={38} />
-          <span aria-hidden="true" className="text-xl font-bold tracking-[-0.3px] text-text">
-            bitkorra<span className="text-accent">.</span>
+          <span aria-hidden="true" className="contents lg:hidden">
+            <LogoTile size={38} />
+            <span className="text-xl font-bold tracking-[-0.3px] text-text">
+              bitkorra<span className="text-accent">.</span>
+            </span>
+          </span>
+          <span aria-hidden="true" className="hidden text-title-lg text-text lg:inline">
+            Wallet
           </span>
         </h1>
         <div className="flex items-center gap-2.5">
           <div className="lg:hidden">
             <NotificationBell variant="icon" />
           </div>
+          {/* Phase UI: the demo pill right next to the avatar. */}
+          <DemoPill className="lg:hidden" />
           <div className="lg:hidden">
             <AccountMenu variant="icon" />
           </div>
@@ -116,7 +125,6 @@ export function WalletHome({ walletConnectProjectId, keyStatus }: { walletConnec
 
       <div className="lg:mt-2 lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-10">
         <div className="flex flex-col">
-          <TestnetNotice className="mt-4" />
 
           {hasWallet ? (
             <div className="mt-5">

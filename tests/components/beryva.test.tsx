@@ -121,12 +121,12 @@ describe("Open your BitKorra wallet", () => {
 });
 
 describe("Wallet screen", () => {
-  it("empty: test network badge and notice, faucet links, and Link a wallet", async () => {
+  it("empty: test network badge (the full notice lives on the landing page, Receive and the send review), faucet links, and Link a wallet", async () => {
     stubFetch({ "GET /api/beryva/account": { account: opened }, "GET /api/beryva/wallets": { wallets: [] } });
     withClient(<BeryvaWallet walletConnectProjectId={null} />);
     expect(await screen.findByText("No wallets linked yet")).toBeInTheDocument();
     expect(screen.getByText("Test network")).toBeInTheDocument();
-    expect(screen.getByText("Test networks only")).toBeInTheDocument();
+    expect(screen.queryByText("Test networks only")).toBeNull();
     // Phase I-4: before the in-app wallet exists, the screen offers to create it (the one orange action).
     expect(screen.getByRole("link", { name: "Create wallet" })).toHaveAttribute("href", "/wallet/keys/setup");
     expect(screen.getByRole("link", { name: /Google Cloud Sepolia faucet/ })).toHaveAttribute(

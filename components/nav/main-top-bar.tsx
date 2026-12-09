@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { AccountMenu } from "@/components/nav/account-menu";
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import { DemoPill } from "@/components/demo/demo-banner";
 import { cn } from "@/lib/utils";
 
 interface MainTopBarProps {
@@ -31,6 +32,8 @@ export function MainTopBar({ title, actions, account = false, bell = false, clas
             <AccountMenu variant="icon" />
           </div>
         )}
+        {/* Phase UI: a demo account's pill, right after the avatar (where the avatar sits on screens without one). The side menu has it from 1024 px. */}
+        <DemoPill className="lg:hidden" />
         <h1 className="truncate text-title text-text">{title}</h1>
       </div>
       <div className="flex shrink-0 items-center gap-2">

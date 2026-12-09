@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Search } from "lucide-react";
 import { LogoTile, Wordmark } from "@/components/brand/logo";
 import { AccountMenu } from "@/components/nav/account-menu";
+import { DemoPill } from "@/components/demo/demo-banner";
 import { MAIN_NAV, SHOW_SEARCH, activeNavKey, isActive } from "@/components/nav/nav-config";
 import { BRAND } from "@/lib/brand";
 import { badgeLabel, useNavBadges } from "@/components/nav/nav-badges";
@@ -69,7 +70,13 @@ export function SideNav() {
       </div>
 
       <div className="mt-auto border-t border-border pt-4">
-        <AccountMenu variant="row" />
+        {/* Phase UI: the demo pill on the same line as the avatar and name. */}
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <AccountMenu variant="row" />
+          </div>
+          <DemoPill />
+        </div>
       </div>
     </nav>
   );

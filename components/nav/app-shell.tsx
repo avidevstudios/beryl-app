@@ -6,9 +6,6 @@ import { BottomTabBar } from "@/components/nav/mobile-nav";
 import { SideNav } from "@/components/nav/side-nav";
 import { isFocusedScreen, isImmersiveScreen } from "@/components/nav/nav-config";
 import { cn } from "@/lib/utils";
-import { APP_BRAND } from "@/lib/brand";
-import { TestNetworkBanner } from "@/components/brand/test-network-banner";
-import { DemoBanner } from "@/components/demo/demo-banner";
 
 /**
  * Phase UI: the signed-in app shell (docs/design/new-ui).
@@ -39,9 +36,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           !focused && !immersive && "pb-[calc(100px+env(safe-area-inset-bottom))] lg:pb-0"
         )}
       >
-        {APP_BRAND === "bitkorra" && <TestNetworkBanner />}
-        {/* Phase DEMO: shown only to "Try the demo" accounts (not over a chat or a full-screen player, which fill the screen). */}
-        {!focused && !immersive && <DemoBanner />}
+        {/* Phase UI (banner clean-up): no banners here. The demo shows as a "Demo" pill in the top bar and the side menu, the test network as the "Test network" pill on money screens. */}
         {children}
       </main>
       {!focused && <BottomTabBar />}

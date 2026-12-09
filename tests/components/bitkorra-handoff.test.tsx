@@ -58,7 +58,7 @@ describe("Beryl hands money steps to BitKorra", () => {
 
   it("the Wallet tab says it's powered by BitKorra and shows no balances", () => {
     vi.stubEnv("NEXT_PUBLIC_BITKORRA_URL", "https://bitkorra.example");
-    render(<PoweredByBitKorra />);
+    wrap(<PoweredByBitKorra />);
     expect(screen.getByText("Powered by BitKorra")).toBeInTheDocument();
     expect(landsOn(screen.getByRole("link", { name: /Open BitKorra/ }).getAttribute("href")).pathname).toBe("/wallet");
     expect(screen.getByText(/Test networks only/)).toBeInTheDocument();

@@ -2,9 +2,12 @@
 
 import { useState } from "react";
 import { ArrowUpRight } from "lucide-react";
+import { Dialog } from "@/components/ui/dialog";
+import { buttonVariants } from "@/components/ui/button";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { api } from "@/lib/api-client";
 import { APP_BRAND, viaHandoff } from "@/lib/brand";
+import { cn } from "@/lib/utils";
 
 /** "about 23 hours" / "about 40 minutes", never negative. */
 export function timeLeftText(expiresAt: string, now = Date.now()): string {
@@ -16,18 +19,22 @@ export function timeLeftText(expiresAt: string, now = Date.now()): string {
 }
 
 /**
- * Phase DEMO: on every page of a demo account, in both apps. Says plainly
- * that it's a demo, when it's deleted, and that the coins are test coins;
- * opens the other app as the same demo account; and offers the way out.
- * Phase UI: the amber caution note from the designs, flat (it sits over money screens too).
+ * Phase DEMO: tells a demo account, in both apps, that it's a demo, when
+ * it's deleted and that the coins are test coins; opens the other app as
+ * the same demo account; and offers the way out.
+ * Phase UI (banner clean-up): a small "Demo" pill right next to the avatar in
+ * the top bar on every screen (and beside it in the side menu from 1024 px). Tapping it opens a bottom
+ * sheet with the same text and the same two actions. Nothing for real accounts.
  */
-export function DemoBanner() {
+export function DemoPill({ className }: { className?: string }) {
   const me = useCurrentUser();
+  const [open, setOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const demo = me.data?.user.demo;
+  // Only a demo account has demo details; anything else (signed out, still loading) shows nothing.
+  const demo = me.data?.user?.demo;
   if (!demo) return null;
 
-  const other = APP_BRAND === "beryl" ? { label: "Open BitKorra, the wallet", path: "/wallet" } : { label: "Open Beryl, the chats", path: "/chat" };
+  const other = APP_BRAND === "beryl" ? { label: "Open BitKorra", path: "/wallet" } : { label: "Open Beryl", path: "/chat" };
   const leave = async () => {
     setLeaving(true);
     await api.post("/api/auth/logout").catch(() => undefined);
@@ -35,19 +42,35 @@ export function DemoBanner() {
   };
 
   return (
-    <div role="region" aria-label="Demo account" className="mx-4 mt-3 rounded-md border border-warning/30 bg-warning/8 px-3.5 py-1.5 text-xs leading-relaxed text-[#ffdca6] lg:mx-6">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <p>
-          <span className="font-semibold text-warning">Demo account.</span> It&apos;s deleted in {timeLeftText(demo.expiresAt)}. Test coins only, and nobody outside the
-          demo can see it.
-        </p>
-        <a href={viaHandoff(other.path)} className="inline-flex min-h-tap items-center gap-1 font-semibold text-accent-text hover:text-accent-hover">
-          {other.label} <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-        </a>
-        <button type="button" onClick={() => void leave()} disabled={leaving} className="min-h-tap text-text-2 underline hover:text-text">
-          {leaving ? "Leaving…" : "Leave and make your own account"}
-        </button>
-      </div>
-    </div>
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label="Demo account: details"
+        onClick={() => setOpen(true)}
+        className={cn(
+          "tap-target inline-flex h-7 shrink-0 items-center rounded-full border border-accent/30 bg-accent/12 px-2.5 text-xs font-bold text-accent-text transition-colors duration-fast hover:bg-accent/20",
+          className
+        )}
+      >
+        Demo
+      </button>
+      {open && (
+        <Dialog title="Demo" onClose={() => setOpen(false)}>
+          <div role="region" aria-label="Demo account" className="flex flex-col gap-4">
+            <p className="text-sm leading-relaxed text-text-2">
+              Demo account, deleted in {timeLeftText(demo.expiresAt)}. Test coins only, and nobody outside the demo can see it.
+            </p>
+            <a href={viaHandoff(other.path)} className={cn(buttonVariants({ variant: "primary", size: "lg" }), "w-full")}>
+              {other.label} <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+            </a>
+            <button type="button" onClick={() => void leave()} disabled={leaving} className={cn(buttonVariants({ variant: "secondary", size: "lg" }), "w-full")}>
+              {leaving ? "Leaving…" : "Leave and make your own account"}
+            </button>
+          </div>
+        </Dialog>
+      )}
+    </>
   );
 }
