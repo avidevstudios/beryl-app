@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { cn } from "@/lib/utils";
+import { initialsFor } from "@/lib/initials";
 
 /** 32 for compact rows, then the spec's 40 / 44 / 48 / 96. */
 export type AvatarSize = "sm" | "md" | "nav" | "lg" | "xl";
@@ -22,13 +23,6 @@ const SIZE_PX: Record<AvatarSize, number> = {
   xl: 96,
 };
 
-function initialsFor(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  const first = parts[0]?.[0] ?? "";
-  const last = parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? "") : "";
-  return (first + last).toUpperCase();
-}
 
 /**
  * Phase UI: photo or initials (pale #CCEDF2 on deep teal, 700) in a full

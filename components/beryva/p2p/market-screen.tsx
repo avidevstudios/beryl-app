@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronDown, ShieldCheck, Users } from "lucide-react";
+import { ChevronDown, ShieldCheck, Users, ClipboardList } from "lucide-react";
 import { MainTopBar } from "@/components/nav/main-top-bar";
 import { Avatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -58,7 +58,7 @@ export function MarketScreen() {
     <div className="mx-auto flex w-full max-w-2xl flex-col px-[22px] pb-6 pt-7">
       {/* Phase UI: the P2P design. A main tab: the title, My orders, the escrow line, Buy / Sell, coin chips, offer cards. */}
       <MainTopBar
-        title={<span className="text-title-lg">P2P market</span>}
+        title={<span className="text-title sm:text-title-lg">P2P market</span>}
         account
         bell
         actions={
@@ -66,12 +66,17 @@ export function MarketScreen() {
             type="button"
             aria-pressed={showOrders}
             onClick={() => setTab(showOrders ? side : "orders")}
+            aria-label="My orders"
             className={cn(
-              "h-10 rounded-full px-3.5 text-[13px] font-semibold transition-colors duration-fast",
+              // Phase UI: under 420 px only the icon shows, so "P2P market" never gets cut off.
+              "inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full text-[13px] font-semibold transition-colors duration-fast min-[420px]:px-3.5",
               showOrders ? "bg-light text-on-accent" : "border border-line/[0.16] bg-surface text-text hover:bg-surface-raised"
             )}
           >
-            My orders
+            <ClipboardList className="h-5 w-5 min-[420px]:hidden" aria-hidden="true" />
+            <span className="hidden min-[420px]:inline" aria-hidden="true">
+              My orders
+            </span>
           </button>
         }
       />

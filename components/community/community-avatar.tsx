@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { initialsFor } from "@/lib/initials";
 
 /** Phase C-2: a community's avatar: its image, or its initials on a rounded square (communities are squares, people are circles). */
 export function CommunityAvatar({
@@ -10,12 +11,7 @@ export function CommunityAvatar({
   size?: number;
   className?: string;
 }) {
-  const initials = community.name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join("");
+  const initials = initialsFor(community.name).replace("?", "");
   return community.avatarUrl ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img

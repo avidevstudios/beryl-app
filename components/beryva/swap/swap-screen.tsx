@@ -223,8 +223,9 @@ function SwapForm(props: SwapFormProps) {
       )}
 
       {/* Phase UI: the Swap design. "You pay" and "You get" cards with the round flip button between them. */}
-      <div className="relative flex flex-col gap-2">
-        <div className="rounded-xl border border-border bg-surface px-[18px] py-4">
+      {/* The flip button sits in the gap between the cards, and each card keeps 30 px clear at that edge so no text runs under it. */}
+      <div className="flex flex-col gap-2">
+        <div className="rounded-xl border border-border bg-surface px-[18px] pb-[30px] pt-4">
           <div className="flex justify-between gap-2 text-xs text-text-muted">
             <label htmlFor={`${id}-amount`}>You pay</label>
             {balance?.formatted && (
@@ -266,11 +267,11 @@ function SwapForm(props: SwapFormProps) {
           type="button"
           aria-label={`Swap the other way: ${to} to ${from}`}
           onClick={() => setFrom(to)}
-          className="absolute left-1/2 top-1/2 z-[1] flex h-[46px] w-[46px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-4 border-bg bg-accent text-on-accent hover:bg-accent-hover"
+          className="relative z-[1] -my-[27px] flex h-[46px] w-[46px] items-center justify-center self-center rounded-full border-4 border-bg bg-accent text-on-accent hover:bg-accent-hover"
         >
           <ArrowDownUp className="h-5 w-5" aria-hidden="true" />
         </button>
-        <div className="rounded-xl border border-border bg-surface px-[18px] py-4">
+        <div className="rounded-xl border border-border bg-surface px-[18px] pb-4 pt-[30px]">
           <div className="flex justify-between gap-2 text-xs text-text-muted">
             <span>You get</span>
           </div>
