@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BitKorra unlock</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,sans-serif}
+a{color:#00F0D0;text-decoration:none}a:hover{color:#6ff7e4}
+button{font-family:Inter,sans-serif}
+.tab{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:500;color:#8FA6B0;min-width:56px;padding:8px 6px;border-radius:16px}
+.tab:hover{color:#FFFFFF}
+.chip{height:36px;padding:0 14px;border-radius:18px;font-size:13px;font-weight:600;cursor:pointer}
+.ib{width:44px;height:44px;border-radius:22px;background:#0E2128;border:1px solid rgba(140,220,230,.14);display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;flex:none}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid rgba(140,220,230,.10);color:#FFFFFF}
+.row:last-child{border-bottom:0}
+.av{border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none;color:#CCEDF2;background:#0a2530}
+.lbl{font-size:12px;color:#8FA6B0}
+.sec{margin:22px 0 10px;font-size:12px;font-weight:600;letter-spacing:1.4px;color:#8FA6B0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; color: #FFFFFF; background: #001020; padding: 24px 24px 0; display: flex; flex-direction: column">
+
+<div style="display: flex; justify-content: flex-end"><a href="Landing.dc.html" style="font-size: 13px; color: #8FA6B0">Sign out</a></div>
+<div style="margin-top: 30px; display: flex; flex-direction: column; align-items: center; text-align: center">
+<span style="width: 64px; height: 64px; border-radius: 20px; background: rgba(0,240,208,.12); display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg></span>
+<h1 style="margin: 18px 0 0; font-size: 24px; font-weight: 800">Unlock your wallet</h1>
+<p style="margin: 8px 0 0; font-size: 14px; color: #B5C7CE">Enter your 6-digit PIN</p>
+<div style="margin-top: 22px; display: flex; gap: 14px">
+<sc-for list="{{ dots }}" as="d" hint-placeholder-count="6"><span style="{{ d.style }}"></span></sc-for>
+</div>
+</div>
+<div style="margin-top: 34px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 0 12px"><button onClick="{{ k1 }}" style="height: 64px; border-radius: 32px; background: #0E2128; border: 1px solid rgba(140,220,230,.12); color: #FFFFFF; font-size: 24px; font-weight: 600; cursor: pointer">1</button><button onClick="{{ k2 }}" style="height: 64px; border-radius: 32px; background: #0E2128; border: 1px solid rgba(140,220,230,.12); color: #FFFFFF; font-size: 24px; font-weight: 600; cursor: pointer">2</button><button onClick="{{ k3 }}" style="height: 64px; border-radius: 32px; background: #0E2128; border: 1px solid rgba(140,220,230,.12); color: #FFFFFF; font-size: 24px; font-weight: 600; cursor: pointer">3</button><button onClick="{{ k4 }}" style="height: 64px; border-radius: 32px; background: #0E2128; border: 1px solid rgba(140,220,230,.12); color: #FFFFFF; font-size: 24px; font-weight: 600; cursor: pointer">4</button><button onClick="{{ k5 }}" style="height: 64px; border-radius: 32px; background: #0E2128; border: 1px solid rgba(140,220,230,.12); color: #FFFFFF; font-size: 24px; font-weight: 600; cursor: pointer">5</button><button onClick="{{ k6 }}" style="height: 64px; border-radius: 32px; background: #0E2128; border: 1px solid rgba(140,220,230,.12); color: #FFFFFF; font-size: 24px; font-weight: 600; cursor: pointer">6</button><button onClick="{{ k7 }}" style="height: 64px; border-radius: 32px; background: #0E2128; border: 1px solid rgba(140,220,230,.12); color: #FFFFFF; font-size: 24px; font-weight: 600; cursor: pointer">7</button><button onClick="{{ k8 }}" style="height: 64px; border-radius: 32px; background: #0E2128; border: 1px solid rgba(140,220,230,.12); color: #FFFFFF; font-size: 24px; font-weight: 600; cursor: pointer">8</button><button onClick="{{ k9 }}" style="height: 64px; border-radius: 32px; background: #0E2128; border: 1px solid rgba(140,220,230,.12); color: #FFFFFF; font-size: 24px; font-weight: 600; cursor: pointer">9</button>
+<a href="Main.dc.html" aria-label="Use passkey" style="height: 64px; border-radius: 32px; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l9-9M16 7l3 3"></path></svg></a>
+<button onClick="{{ k0 }}" style="height: 64px; border-radius: 32px; background: #0E2128; border: 1px solid rgba(140,220,230,.12); color: #FFFFFF; font-size: 24px; font-weight: 600; cursor: pointer">0</button>
+<button onClick="{{ del }}" aria-label="Delete" style="height: 64px; border-radius: 32px; background: transparent; border: 0; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#CCEDF2" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+</div>
+<div style="flex: 1"></div>
+<a href="Main.dc.html" style="text-align: center; font-size: 14px; font-weight: 600; padding-bottom: 30px">Use a passkey instead</a>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const n = (this.state && this.state.n) || 0;
+const add = () => { const m = Math.min(6, n + 1); this.setState({ n: m }); };
+const v = { dots: [0,1,2,3,4,5].map((i) => ({ style: 'width: 14px; height: 14px; border-radius: 7px; ' + (i < n ? 'background: #00F0D0' : 'border: 2px solid #3a5560') })), del: () => this.setState({ n: Math.max(0, n - 1) }) };
+for (let i = 0; i < 10; i++) v['k' + i] = add;
+return v;
+}
+}
+</script>
+</body>
+</html>

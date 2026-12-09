@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, AtSign, Fingerprint, KeyRound, Lock, Smartphone } from "lucide-react";
+import { AtSign, Fingerprint, KeyRound, Lock, ShieldCheck, Smartphone } from "lucide-react";
+import { IconTile, SectionLabel, TopBar } from "@/components/ui/top-bar";
+import { NavRow } from "@/components/ui/nav-row";
+import { cn } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
 import { useSendSettings, useUpdateSendSettings } from "@/hooks/beryva/use-send";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Notice } from "@/components/ui/notice";
 import { SkeletonList } from "@/components/ui/skeleton";
@@ -35,12 +37,13 @@ import { getDevice } from "@/lib/beryva/keys/device-store";
  *
  * Phase I-5: "Let people send to me by username", and confirming sends
  * with a passkey that has no PRF on this device (the passkey gate).
+ *
+ * Phase UI: the Security design (docs/design/new-ui/bitkorra/Security.html):
+ * a status card, then Unlock, Recovery and Devices as rows in cards.
  */
 function when(iso: string | null) {
   return iso ? new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Never";
 }
-
-const linkButton = "inline-flex h-11 items-center gap-1.5 self-start rounded border-hairline border-border-control px-4 text-sm font-medium text-text hover:bg-surface-raised";
 
 export function SecurityScreen({ userId }: { userId: string }) {
   const status = useKeyStatus();
@@ -73,7 +76,8 @@ export function SecurityScreen({ userId }: { userId: string }) {
   if (status.isLoading || !s) return <SkeletonList rows={4} label="Loading BitKorra security" />;
   if (!s.hasWallet) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-6">
+      <div className="mx-auto flex max-w-xl flex-col gap-4 px-5 pb-6 pt-6">
+        <TopBar title="Security" backHref="/wallet" backLabel="Back to Wallet" />
         <Notice title="You don't have a BitKorra wallet yet">
           <a href="/wallet" className="font-medium text-accent-text hover:underline">Go to Wallet</a> to create one.
         </Notice>
@@ -81,26 +85,41 @@ export function SecurityScreen({ userId }: { userId: string }) {
     );
   }
 
+  const passkeyList = passkeys.data?.passkeys ?? [];
+  const deviceList = devices.data?.devices ?? [];
+  const demo = Boolean(s.unlock?.demo);
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <a href="/wallet" className="inline-flex min-h-tap items-center gap-1.5 rounded text-sm font-medium text-text hover:underline">
-          <ArrowLeft className="h-5 w-5" aria-hidden="true" /> Wallet
-        </a>
-        <span className="flex-1" />
+    <div className="mx-auto flex w-full max-w-xl flex-col px-5 pb-6 pt-6">
+      <TopBar title="Security" backHref="/wallet" backLabel="Back to Wallet" />
+      <p className="mt-3 flex flex-wrap gap-2">
         <TestnetBadge />
         <LockBadge locked={!unlocked} />
-      </div>
-      <h1 className="font-display text-xl font-semibold text-text">BitKorra security</h1>
-      {s?.unlock?.demo && (
-        <Notice title="This is a demo wallet">
+      </p>
+
+      {/* Phase UI: the Security design's status card. */}
+      <section aria-label="Wallet protection" className="mt-[18px] flex items-center gap-3 rounded-card border border-border bg-surface p-4">
+        <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full", s.startOver ? "bg-warning/14 text-warning" : "bg-accent/14 text-accent")} aria-hidden="true">
+          <ShieldCheck className="h-5 w-5" strokeWidth={2.2} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-bold text-text">{demo ? "A demo wallet" : s.startOver ? "Check your wallet" : "Your wallet is protected"}</span>
+          <span className="block text-xs text-text-muted">
+            {demo
+              ? "BitKorra signs for it. It has no PIN or phrase of yours."
+              : `PIN on${passkeyList.length ? `, ${passkeyList.length} ${passkeyList.length === 1 ? "passkey" : "passkeys"}` : ", no passkey yet"}, ${deviceList.length || 1} ${deviceList.length === 1 ? "device" : "devices"}`}
+          </span>
+        </span>
+      </section>
+
+      {demo && (
+        <Notice className="mt-3" title="This is a demo wallet">
           It has no PIN, passkey or recovery phrase for you to keep: it belongs to the demo, and BitKorra signs for it. A wallet you make with your
           own account is different. Its keys are made in your browser, and only your PIN or passkey opens them.
         </Notice>
       )}
 
       {s.startOver && (
-        <Notice tone="warning" title={s.startOver.ready ? "Start over is ready" : "Someone asked to start your wallet over"}>
+        <Notice className="mt-3" tone="warning" title={s.startOver.ready ? "Start over is ready" : "Someone asked to start your wallet over"}>
           {s.startOver.ready
             ? "A new wallet can now replace this one. If you didn't ask for this, cancel it."
             : `A new wallet can replace this one after ${when(s.startOver.readyAt)}. If this wasn't you, cancel it now.`}
@@ -123,110 +142,102 @@ export function SecurityScreen({ userId }: { userId: string }) {
         </Notice>
       )}
 
-      <Card as="section" aria-labelledby="sec-username" className="flex flex-col gap-2">
-        <h2 id="sec-username" className="flex items-center gap-2 font-medium text-text">
-          <AtSign className="h-5 w-5" aria-hidden="true" /> Sending to you
-        </h2>
-        <div className="flex items-start gap-3">
-          <div className="min-w-0 flex-1">
-            <p id="sec-username-label" className="text-sm font-medium text-text">
-              Let people send to me by username
-            </p>
-            <p id="sec-username-hint" className="text-sm text-text-muted">
-              Anyone on BitKorra or Beryl who types your @username can then see your BitKorra address for the network they pick, and send to it. Turned off, they need your
-              address.
-            </p>
-          </div>
-          <Switch
-            checked={sendSettings.data?.settings?.sendByUsername ?? true}
-            labelledBy="sec-username-label"
-            describedBy="sec-username-hint"
-            disabled={sendSettings.isLoading || updateSendSettings.isPending}
-            onChange={(on) =>
-              updateSendSettings.mutate(on, {
-                onSuccess: () => toast({ title: on ? "People can send to your username" : "Sending by username is off", tone: "success" }),
-                onError: (err) => toast({ title: err instanceof ApiError ? err.message : "Couldn't change it. Try again.", tone: "error" }),
-              })
-            }
-          />
-        </div>
-      </Card>
-
-      <Card as="section" aria-labelledby="sec-phrase" className="flex flex-col gap-2">
-        <h2 id="sec-phrase" className="flex items-center gap-2 font-medium text-text">
-          <KeyRound className="h-5 w-5" aria-hidden="true" /> Recovery phrase
-        </h2>
-        <p className="text-sm text-text">See your 12 words again after a PIN or passkey check. You&apos;ll get a security alert each time.</p>
-        <NoRecoveryNotice />
-        <a href="/wallet/keys/phrase" className={linkButton}>
-          Show recovery phrase
-        </a>
-      </Card>
-
-      <Card as="section" aria-labelledby="sec-pin" className="flex flex-col gap-2">
-        <h2 id="sec-pin" className="flex items-center gap-2 font-medium text-text">
-          <Lock className="h-5 w-5" aria-hidden="true" /> PIN
-        </h2>
-        <p className="text-sm text-text">Each device has its own 6-digit PIN. After 10 wrong tries it stops working on that device for good.</p>
-        <a href="/wallet/keys/pin" className={linkButton}>
-          Change PIN on this device
-        </a>
-      </Card>
-
-      <Card as="section" aria-labelledby="sec-passkeys" className="flex flex-col gap-2">
-        <h2 id="sec-passkeys" className="flex items-center gap-2 font-medium text-text">
-          <Fingerprint className="h-5 w-5" aria-hidden="true" /> Passkeys
-        </h2>
-        {passkeys.isLoading ? (
-          <SkeletonList rows={1} label="Loading passkeys" />
-        ) : (passkeys.data?.passkeys ?? []).length === 0 ? (
-          <p className="text-sm text-text-muted">No passkeys yet.</p>
-        ) : (
-          <ul className="flex flex-col">
-            {passkeys.data!.passkeys.map((p) => (
-              <li key={p.passkeyId} className="flex flex-wrap items-center gap-2 border-b-hairline border-border py-2 last:border-b-0">
+      <section aria-labelledby="sec-pin">
+        <SectionLabel id="sec-pin">Unlock</SectionLabel>
+        <div className="card-list">
+          <NavRow icon={<Lock />} title="PIN" subtitle="6 digits, one per device · change PIN on this device" href="/wallet/keys/pin" />
+          <NavRow icon={<Fingerprint />} title="Add a passkey" subtitle={passkeyList.length ? `${passkeyList.length} saved` : "None saved yet"} href="/wallet/keys/passkey" />
+          {passkeys.isLoading ? (
+            <SkeletonList rows={1} label="Loading passkeys" />
+          ) : (
+            passkeyList.map((p) => (
+              <div key={p.passkeyId} className="flex min-h-[60px] items-center gap-3 py-3">
+                <IconTile tone="deep">
+                  <Fingerprint />
+                </IconTile>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-text">{p.label}</p>
+                  <p className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-text">
+                    {p.label}
+                    <Badge tone={p.canOpenWallet ? "success" : "neutral"}>{p.canOpenWallet ? "Can open wallet" : "Unlock only"}</Badge>
+                  </p>
                   <p className="text-xs text-text-muted">
                     Added {when(p.addedAt)}. Last used {when(p.lastUsedAt)}.
                   </p>
                 </div>
-                <Badge tone={p.canOpenWallet ? "success" : "neutral"}>{p.canOpenWallet ? "Can open wallet" : "Unlock only"}</Badge>
-                <Button size="sm" variant="ghost" onClick={() => setConfirmPasskey({ passkeyId: p.passkeyId, label: p.label })}>
+                <button type="button" onClick={() => setConfirmPasskey({ passkeyId: p.passkeyId, label: p.label })} className="inline-flex min-h-tap items-center px-1 text-[13px] font-semibold text-danger hover:underline">
                   Remove
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <a href="/wallet/keys/passkey" className={linkButton}>
-          Add a passkey
-        </a>
-        {(passkeys.data?.passkeys ?? []).some((p) => !p.canOpenWallet) && (
-          <>
-            <p className="text-sm text-text">
-              A passkey marked &quot;Unlock only&quot; can also confirm sends on this device once you turn it on here, with your PIN first.
-            </p>
-            <a href="/wallet/keys/passkey?mode=gate" className={linkButton}>
-              Confirm sends with a passkey on this device
-            </a>
-          </>
-        )}
-      </Card>
+                </button>
+              </div>
+            ))
+          )}
+          {passkeyList.some((p) => !p.canOpenWallet) && (
+            <NavRow icon={<Fingerprint />} title="Confirm sends with a passkey" subtitle="On this device, after your PIN. For passkeys marked Unlock only." href="/wallet/keys/passkey?mode=gate" />
+          )}
+          <NavRow
+            icon={<Lock />}
+            title="Lock BitKorra now"
+            subtitle={lock.isPending ? "Locking…" : "Your PIN or passkey opens it again"}
+            onClick={() => lock.mutate(undefined, { onSettled: () => window.location.assign(unlockPath("/wallet")) })}
+          />
+        </div>
+        <p className="mt-2 text-xs leading-normal text-text-muted">Each device has its own 6-digit PIN. After 10 wrong tries it stops working on that device for good.</p>
+      </section>
 
-      <Card as="section" aria-labelledby="sec-devices" className="flex flex-col gap-2">
-        <h2 id="sec-devices" className="flex items-center gap-2 font-medium text-text">
-          <Smartphone className="h-5 w-5" aria-hidden="true" /> Devices with a PIN
-        </h2>
-        <p className="text-sm text-text">Remove a device you lost or don&apos;t use. Its PIN stops working at once, even for someone who knows it.</p>
+      <section aria-labelledby="sec-phrase">
+        <SectionLabel id="sec-phrase">Recovery</SectionLabel>
+        <div className="card-list">
+          <NavRow icon={<KeyRound />} title="Show recovery phrase" subtitle="Needs your PIN or passkey. You get a security alert each time." href="/wallet/keys/phrase" />
+        </div>
+        <div className="mt-3">
+          <NoRecoveryNotice />
+        </div>
+      </section>
+
+      <section aria-labelledby="sec-username">
+        <SectionLabel id="sec-username">Sending to you</SectionLabel>
+        <div className="card-list">
+          <div className="flex min-h-[60px] items-center gap-3 py-3">
+            <IconTile>
+              <AtSign />
+            </IconTile>
+            <div className="min-w-0 flex-1">
+              <p id="sec-username-label" className="text-[15px] font-semibold text-text">
+                Let people send to me by username
+              </p>
+              <p id="sec-username-hint" className="text-xs leading-normal text-text-muted">
+                Anyone on BitKorra or Beryl who types your @username can then see your BitKorra address for the network they pick, and send to it. Turned off, they need your
+                address.
+              </p>
+            </div>
+            <Switch
+              checked={sendSettings.data?.settings?.sendByUsername ?? true}
+              labelledBy="sec-username-label"
+              describedBy="sec-username-hint"
+              disabled={sendSettings.isLoading || updateSendSettings.isPending}
+              onChange={(on) =>
+                updateSendSettings.mutate(on, {
+                  onSuccess: () => toast({ title: on ? "People can send to your username" : "Sending by username is off", tone: "success" }),
+                  onError: (err) => toast({ title: err instanceof ApiError ? err.message : "Couldn't change it. Try again.", tone: "error" }),
+                })
+              }
+            />
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="sec-devices">
+        <SectionLabel id="sec-devices">Devices</SectionLabel>
         {devices.isLoading ? (
           <SkeletonList rows={1} label="Loading devices" />
         ) : (
-          <ul className="flex flex-col">
-            {(devices.data?.devices ?? []).map((d) => (
-              <li key={d.deviceId} className="flex flex-wrap items-center gap-2 border-b-hairline border-border py-2 last:border-b-0">
+          <ul className="card-list">
+            {deviceList.map((d) => (
+              <li key={d.deviceId} className="flex min-h-[60px] items-center gap-3 py-3">
+                <IconTile>
+                  <Smartphone />
+                </IconTile>
                 <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-text">
+                  <p className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-text">
                     {d.label}
                     {d.deviceId === thisDevice && <Badge tone="accent">This device</Badge>}
                     {d.pinDisabled && <Badge tone="warning">PIN off</Badge>}
@@ -235,25 +246,17 @@ export function SecurityScreen({ userId }: { userId: string }) {
                     Added {when(d.addedAt)}. Last used {when(d.lastUsedAt)}.
                   </p>
                 </div>
-                <Button size="sm" variant="ghost" onClick={() => setConfirmDevice({ deviceId: d.deviceId, label: d.label })}>
+                <button type="button" onClick={() => setConfirmDevice({ deviceId: d.deviceId, label: d.label })} className="inline-flex min-h-tap items-center px-1 text-[13px] font-semibold text-danger hover:underline">
                   Remove
-                </Button>
+                </button>
               </li>
             ))}
           </ul>
         )}
-        <p className="text-xs text-text-muted">Logging a device out in Settings, Devices also removes it here.</p>
-      </Card>
-
-      <Button
-        variant="secondary"
-        className="self-start"
-        loading={lock.isPending}
-        loadingText="Locking…"
-        onClick={() => lock.mutate(undefined, { onSettled: () => window.location.assign(unlockPath("/wallet")) })}
-      >
-        <Lock className="h-5 w-5" aria-hidden="true" /> Lock BitKorra now
-      </Button>
+        <p className="mt-2 text-xs leading-normal text-text-muted">
+          Remove a device you lost or don&apos;t use. Its PIN stops working at once, even for someone who knows it. Logging a device out in Settings, Devices also removes it here.
+        </p>
+      </section>
 
       {confirmDevice && (
         <ConfirmDialog

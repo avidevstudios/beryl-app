@@ -1,15 +1,14 @@
 "use client";
 
-import { ChevronsUpDown, LogOut, Monitor, Moon, Settings, Sun, UserRound } from "lucide-react";
+import { ChevronsUpDown, LogOut, Settings, UserRound } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Menu, type MenuEntry } from "@/components/ui/menu";
-import { useTheme } from "@/components/theme-provider";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { APP_BRAND } from "@/lib/brand";
 
-async function logOut() {
+export async function logOut() {
   await api.post("/api/auth/logout");
   // A full page load, not clear() + push(): clearing the cache made the still-mounted nav, bell,
   // heartbeat and call manager refetch signed-in endpoints as a signed-out user. A new document
@@ -18,13 +17,13 @@ async function logOut() {
 }
 
 /**
- * Phase D-1: the avatar menu: Your profile, Settings, Theme, Log out
- * (DESIGN_SPEC.md section 7). A bottom sheet on phones, a menu beside the
- * navigation from 640 px. Replaces the old loose theme toggle and log-out icons.
+ * The avatar menu: Your profile, Settings, Log out. A bottom sheet on phones.
+ * Phase UI: "icon" is the avatar at the start of a main page's top bar under
+ * 1024 px; "row" is the account row at the bottom of the side menu. The theme
+ * choice is gone (one dark theme).
  */
 export function AccountMenu({ variant }: { variant: "icon" | "rail" | "row" }) {
   const { data } = useCurrentUser();
-  const { theme, setTheme } = useTheme();
   const user = data?.user;
   const name = user?.name ?? "Your account";
 
@@ -32,11 +31,6 @@ export function AccountMenu({ variant }: { variant: "icon" | "rail" | "row" }) {
     // Phase S-1: BitKorra has no public profiles; "Your profile" is the profile settings there.
     ...(user ? [{ label: "Your profile", href: APP_BRAND === "bitkorra" ? "/settings/profile" : `/u/${user.userId}`, icon: <UserRound className="h-5 w-5" aria-hidden="true" /> }] : []),
     { label: "Settings", href: "/settings", icon: <Settings className="h-5 w-5" aria-hidden="true" /> },
-    { type: "separator" },
-    { type: "label", label: "Theme" },
-    { type: "radio", label: "System", checked: theme === "system", onSelect: () => setTheme("system"), icon: <Monitor className="h-5 w-5" aria-hidden="true" /> },
-    { type: "radio", label: "Light", checked: theme === "light", onSelect: () => setTheme("light"), icon: <Sun className="h-5 w-5" aria-hidden="true" /> },
-    { type: "radio", label: "Dark", checked: theme === "dark", onSelect: () => setTheme("dark"), icon: <Moon className="h-5 w-5" aria-hidden="true" /> },
     { type: "separator" },
     { label: "Log out", onSelect: () => void logOut(), icon: <LogOut className="h-5 w-5" aria-hidden="true" /> },
   ];
@@ -46,8 +40,8 @@ export function AccountMenu({ variant }: { variant: "icon" | "rail" | "row" }) {
       label="Your account"
       entries={entries}
       sheetOnMobile
-      side={variant === "icon" ? "bottom" : variant === "rail" ? "right" : "top"}
-      align={variant === "row" ? "start" : "end"}
+      side={variant === "row" ? "top" : "bottom"}
+      align="start"
       className={cn(variant === "row" && "w-full")}
       trigger={(props) => (
         <button
@@ -56,12 +50,11 @@ export function AccountMenu({ variant }: { variant: "icon" | "rail" | "row" }) {
           aria-label={variant === "row" ? undefined : "Your account"}
           className={cn(
             "flex items-center rounded-full transition-colors duration-fast",
-            variant === "icon" && "h-11 w-11 justify-center hover:bg-surface-raised",
-            variant === "rail" && "h-11 w-11 justify-center hover:bg-surface",
-            variant === "row" && "h-tap w-full gap-3 rounded px-2 text-left text-sm font-medium text-text hover:bg-surface"
+            variant !== "row" && "h-11 w-11 justify-center",
+            variant === "row" && "h-14 w-full gap-3 rounded-[14px] px-2 text-left text-sm font-semibold text-text hover:bg-surface"
           )}
         >
-          <Avatar src={user?.avatarUrl} name={name} size={variant === "row" ? "sm" : "md"} />
+          <Avatar src={user?.avatarUrl} name={name} size={variant === "row" ? "md" : "md"} />
           {variant === "row" && (
             <>
               <span className="min-w-0 flex-1">

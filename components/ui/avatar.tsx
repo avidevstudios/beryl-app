@@ -9,6 +9,8 @@ interface AvatarProps {
   name: string;
   size?: AvatarSize;
   online?: boolean | null;
+  /** Phase UI: the teal status ring (new status, or someone online in a chat header). */
+  ring?: boolean;
   className?: string;
 }
 
@@ -29,22 +31,22 @@ function initialsFor(name: string): string {
 }
 
 /**
- * Phase D-1: photo or initials (on the raised surface, in --text) in a full
- * circle; optional presence dot: 12 px, --success when online, with a 2 px ring
- * in the page colour.
+ * Phase UI: photo or initials (pale #CCEDF2 on deep teal, 700) in a full
+ * circle; an optional teal ring (2 px gap in the page colour, then 2 px teal)
+ * and an optional presence dot: teal when online, with a ring in the page colour.
  */
-export function Avatar({ src, name, size = "md", online, className }: AvatarProps) {
+export function Avatar({ src, name, size = "md", online, ring, className }: AvatarProps) {
   const px = SIZE_PX[size];
   const dot = size === "xl" ? 20 : size === "sm" ? 10 : 12;
 
   return (
-    <span className={cn("relative inline-block shrink-0", className)} style={{ width: px, height: px }}>
+    <span className={cn("relative inline-block shrink-0 rounded-full", ring && "status-ring", className)} style={{ width: px, height: px }}>
       {src ? (
         <Image src={src} alt={name} width={px} height={px} className="h-full w-full rounded-full object-cover" unoptimized />
       ) : (
         <span
-          className="flex h-full w-full items-center justify-center rounded-full bg-surface-raised font-medium text-text"
-          style={{ fontSize: Math.max(12, Math.round(px * 0.36)) }}
+          className="flex h-full w-full items-center justify-center rounded-full bg-avatar font-bold text-light"
+          style={{ fontSize: Math.max(11, Math.round(px * 0.31)) }}
           role="img"
           aria-label={name}
         >
@@ -53,7 +55,7 @@ export function Avatar({ src, name, size = "md", online, className }: AvatarProp
       )}
       {online !== undefined && online !== null && (
         <span
-          className={cn("absolute bottom-0 right-0 rounded-full ring-2 ring-bg", online ? "bg-success" : "bg-border-control")}
+          className={cn("absolute bottom-0 right-0 rounded-full ring-2 ring-bg", online ? "bg-accent" : "bg-text-muted")}
           style={{ width: dot, height: dot }}
           role="img"
           aria-label={online ? "Online" : "Offline"}

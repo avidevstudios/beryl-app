@@ -65,7 +65,7 @@ export function NairaConfirm({ userId, opId }: { userId: string; opId: string })
         <p role="alert" className="text-sm text-text">
           {stage.message}
         </p>
-        <a href={stage.back} className="inline-flex h-11 items-center self-start rounded border-hairline border-border-control px-4 text-sm font-medium text-text hover:bg-surface-raised">
+        <a href={stage.back} className="inline-flex h-11 items-center justify-center gap-2 self-start rounded-full border border-border-control bg-surface px-5 text-sm font-bold text-text hover:bg-surface-raised">
           Start again
         </a>
       </Card>
@@ -204,7 +204,7 @@ export function NairaConfirm({ userId, opId }: { userId: string; opId: string })
             Confirming…
           </p>
         ) : quoteGone ? (
-          <a href={BACK.buy} className="inline-flex h-11 items-center self-start rounded bg-accent px-4 text-sm font-medium text-on-accent hover:bg-accent-hover">
+          <a href={BACK.buy} className="inline-flex h-11 items-center justify-center gap-2 self-start rounded-full bg-accent px-5 text-sm font-bold text-on-accent hover:bg-accent-hover">
             Get a new quote
           </a>
         ) : ctx.pinUsable ? (

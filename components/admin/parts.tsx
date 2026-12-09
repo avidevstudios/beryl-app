@@ -22,7 +22,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
   return (
     <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="flex min-w-0 flex-col gap-1">
-        <h1 className="font-display text-2xl font-medium text-text sm:text-3xl">{title}</h1>
+        <h1 className="text-2xl font-extrabold text-text sm:text-3xl">{title}</h1>
         {description && <p className="max-w-2xl text-sm text-text-muted">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -34,7 +34,7 @@ export function Section({ title, children, actions, className }: { title: string
   return (
     <section className={cn("flex flex-col gap-3", className)}>
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-display text-lg font-medium text-text">{title}</h2>
+        <h2 className="text-lg font-bold text-text">{title}</h2>
         {actions}
       </div>
       {children}
@@ -92,7 +92,7 @@ export function Stat({ label, value, href, tone }: { label: string; value: React
   const body = (
     <>
       <span className="text-sm text-text-muted">{label}</span>
-      <span className={cn("font-display text-2xl font-medium", tone === "danger" ? "text-danger" : tone === "warning" ? "text-warning" : "text-text")}>{value}</span>
+      <span className={cn("text-2xl font-extrabold", tone === "danger" ? "text-danger" : tone === "warning" ? "text-warning" : "text-text")}>{value}</span>
     </>
   );
   return href ? (

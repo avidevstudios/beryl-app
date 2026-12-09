@@ -1,24 +1,17 @@
-import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
+import { Inter } from "next/font/google";
 
 /**
- * Phase D-1: the spec's two fonts (DESIGN_SPEC.md 3.3). next/font downloads
- * them at build time and serves them from this origin (/_next/static/media),
- * so the browser never contacts Google and CSP font-src stays 'self'.
- * Both are under the SIL Open Font License 1.1.
+ * Phase UI: Inter, the one typeface of the new look (docs/design/new-ui/README.md,
+ * "Type"). next/font downloads it at build time and serves it from this origin
+ * (/_next/static/media), so the browser never contacts Google and CSP font-src
+ * stays 'self'. Inter is under the SIL Open Font License 1.1.
  */
-
-/** Headings: Bricolage Grotesque, weight 500 only. */
-export const displayFont = Bricolage_Grotesque({
+export const bodyFont = Inter({
   subsets: ["latin", "latin-ext"],
-  weight: "500",
-  display: "swap",
-  variable: "--font-display",
-});
-
-/** Body and UI: Instrument Sans, weights 400 and 500 only. */
-export const bodyFont = Instrument_Sans({
-  subsets: ["latin", "latin-ext"],
-  weight: ["400", "500"],
+  weight: ["400", "500", "600", "700", "800"],
   display: "swap",
   variable: "--font-body",
 });
+
+/** Headings use the same face; kept as a name so older imports still work. */
+export const displayFont = bodyFont;

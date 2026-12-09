@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowDownLeft, ArrowUpRight, Check, CircleAlert, Clock, Copy, ExternalLink, Send } from "lucide-react";
+import Link from "next/link";
+import { ArrowDownLeft, ArrowUpRight, Check, CircleAlert, Clock, Copy, ExternalLink, Heart, Send } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/toast";
@@ -47,24 +48,82 @@ export function TxStatusBadge({ status, confirmations }: { status: TxStatus; con
   );
 }
 
-export function DirectionIcon({ direction }: { direction: "in" | "out" }) {
+export type ActivityTone = "in" | "out" | "tip";
+
+/** Phase UI: the 40 px circle at the start of an activity row: teal for in, warm for tips, pale for out. */
+export function ActivityIcon({ tone, children }: { tone: ActivityTone; children?: ReactNode }) {
   return (
-    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-surface-raised text-text" aria-hidden="true">
-      {direction === "in" ? <ArrowDownLeft className="h-5 w-5" /> : <ArrowUpRight className="h-5 w-5" />}
+    <span
+      className={cn(
+        "flex h-10 w-10 shrink-0 items-center justify-center rounded-full [&_svg]:h-[18px] [&_svg]:w-[18px]",
+        tone === "in" && "bg-accent/14 text-accent",
+        tone === "tip" && "bg-warning/14 text-warning",
+        tone === "out" && "bg-light/10 text-light"
+      )}
+      aria-hidden="true"
+    >
+      {children ?? (tone === "in" ? <ArrowDownLeft strokeWidth={2.2} /> : tone === "tip" ? <Heart strokeWidth={2.2} /> : <ArrowUpRight strokeWidth={2.2} />)}
     </span>
+  );
+}
+
+export function DirectionIcon({ direction }: { direction: "in" | "out" }) {
+  return <ActivityIcon tone={direction} />;
+}
+
+/**
+ * Phase UI: one row of the Activity design (also the wallet home's latest
+ * activity and a coin's history): icon, a 14 / 600 title over a 12 px muted
+ * line, the amount (teal when it came in) over an 11 px time. A status badge
+ * shows under the time until the transfer is confirmed.
+ */
+export function ActivityRow({
+  href,
+  label,
+  icon,
+  title,
+  sub,
+  amount,
+  amountIn,
+  time,
+  status,
+}: {
+  href: string;
+  label: string;
+  icon: ReactNode;
+  title: ReactNode;
+  sub: ReactNode;
+  amount: ReactNode;
+  amountIn: boolean;
+  time: string;
+  status?: ReactNode;
+}) {
+  return (
+    <Link href={href} aria-label={label} className="flex min-h-[64px] items-center gap-3 py-3 transition-opacity duration-fast hover:opacity-90">
+      {icon}
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-sm font-semibold text-text">{title}</span>
+        <span className="truncate text-xs text-text-muted">{sub}</span>
+      </span>
+      <span className="flex shrink-0 flex-col items-end gap-0.5 text-right">
+        <span className={cn("text-sm font-bold tabular-nums", amountIn ? "text-accent" : "text-text")}>{amount}</span>
+        <span className="text-[11px] text-text-muted">{time}</span>
+        {status}
+      </span>
+    </Link>
   );
 }
 
 /** The review list: a surface card of label and value rows. */
 export function ReviewList({ children, className }: { children: ReactNode; className?: string }) {
-  return <dl className={cn("flex flex-col divide-y divide-border rounded-card border-hairline border-border bg-surface", className)}>{children}</dl>;
+  return <dl className={cn("flex flex-col divide-y divide-border-row rounded-card border border-border bg-surface px-4", className)}>{children}</dl>;
 }
 
 export function ReviewRow({ label, children, large }: { label: string; children: ReactNode; large?: boolean }) {
   return (
-    <div className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-start sm:gap-4">
-      <dt className="w-32 shrink-0 text-sm text-text-muted">{label}</dt>
-      <dd className={cn("min-w-0 flex-1 text-text", large ? "font-display text-2xl font-medium tabular-nums" : "text-sm")}>{children}</dd>
+    <div className="flex items-start justify-between gap-3 py-[13px]">
+      <dt className="shrink-0 text-sm text-text-muted">{label}</dt>
+      <dd className={cn("flex min-w-0 flex-1 justify-end text-right text-text", large ? "text-2xl font-extrabold tabular-nums" : "text-sm")}>{children}</dd>
     </div>
   );
 }
@@ -92,8 +151,8 @@ export function CopyableCode({ value, label }: { value: string; label: string })
     return () => window.clearTimeout(t);
   }, [copied]);
   return (
-    <span className="flex items-start gap-2">
-      <code className="min-w-0 flex-1 break-all font-mono text-sm text-text">{value}</code>
+    <span className="flex items-start justify-end gap-2">
+      <code className="min-w-0 break-all text-left font-mono text-[13px] text-text-2">{value}</code>
       <button
         type="button"
         onClick={() =>
@@ -102,7 +161,7 @@ export function CopyableCode({ value, label }: { value: string; label: string })
             () => toast({ title: `Couldn't copy the ${label.toLowerCase()}`, tone: "error" })
           )
         }
-        className="inline-flex min-h-tap min-w-tap shrink-0 items-center justify-center gap-1 rounded px-2 text-xs font-medium text-accent-text hover:underline"
+        className="-my-2.5 inline-flex min-h-tap min-w-tap shrink-0 items-center justify-center gap-1 rounded-full px-2 text-xs font-semibold text-accent-text hover:text-accent-hover"
         aria-label={copied ? `${label} copied` : `Copy ${label.toLowerCase()}`}
       >
         {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}

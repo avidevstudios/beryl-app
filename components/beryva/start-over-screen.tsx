@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ArrowLeft } from "lucide-react";
+import { TopBar } from "@/components/ui/top-bar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/input";
@@ -45,15 +45,15 @@ export function StartOverScreen() {
         <Card className="flex flex-col gap-3">
           {s.startOver.ready ? (
             <>
-              <h2 className="font-medium text-text">The wait is over</h2>
+              <h2 className="font-bold text-text">The wait is over</h2>
               <p className="text-sm text-text">You can create your new wallet now. It gets new addresses; the old wallet&apos;s funds stay at its old addresses.</p>
-              <a href="/wallet/keys/setup" className="inline-flex h-11 items-center self-start rounded bg-accent px-4 text-sm font-medium text-on-accent hover:bg-accent-hover">
+              <a href="/wallet/keys/setup" className="inline-flex h-11 items-center justify-center gap-2 self-start rounded-full bg-accent px-5 text-sm font-bold text-on-accent hover:bg-accent-hover">
                 Create new wallet
               </a>
             </>
           ) : (
             <>
-              <h2 className="font-medium text-text">Starting over</h2>
+              <h2 className="font-bold text-text">Starting over</h2>
               <p className="text-sm text-text">
                 You can create a new wallet after {new Date(s.startOver.readyAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}. Anyone who can still
                 unlock this wallet can cancel it until then.
@@ -105,15 +105,11 @@ export function StartOverScreen() {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-6">
-      <div className="flex items-center gap-2">
-        <a href="/wallet" className="inline-flex min-h-tap items-center gap-1.5 rounded text-sm font-medium text-text hover:underline">
-          <ArrowLeft className="h-5 w-5" aria-hidden="true" /> Wallet
-        </a>
-        <span className="flex-1" />
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-5 pb-6 pt-6">
+      <TopBar title="Start over with a new wallet" backHref="/wallet" backLabel="Back to Wallet" />
+      <div className="-mt-1 flex flex-wrap gap-2">
         <TestnetBadge />
       </div>
-      <h1 className="font-display text-xl font-semibold text-text">Start over with a new wallet</h1>
       {body()}
     </div>
   );

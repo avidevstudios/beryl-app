@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 
 /** Phase D-1: a placeholder block. Decorative; wrap a group of them in <SkeletonList> for the "Loading" announcement. */
 export function Skeleton({ className }: { className?: string }) {
-  return <span aria-hidden="true" className={cn("block animate-shimmer rounded bg-surface-raised", className)} />;
+  return <span aria-hidden="true" className={cn("block animate-shimmer rounded bg-surface", className)} />;
 }
 
 /** Skeleton for one list row: 48 px avatar, name and preview lines, time. */
@@ -20,9 +20,9 @@ export function SkeletonRow() {
 }
 
 /** Rows of skeletons, announced once to screen readers. */
-export function SkeletonList({ rows = 6, label = "Loading" }: { rows?: number; label?: string }) {
+export function SkeletonList({ rows = 6, label = "Loading", className }: { rows?: number; label?: string; className?: string }) {
   return (
-    <div role="status" aria-live="polite">
+    <div role="status" aria-live="polite" className={className}>
       <span className="sr-only">{label}</span>
       {Array.from({ length: rows }, (_, i) => (
         <SkeletonRow key={i} />

@@ -29,7 +29,7 @@ export function GroupJoinRequests({ groupId, onError }: GroupJoinRequestsProps) 
 
   return (
     <section className="mt-6" aria-label="Join requests">
-      <h2 className="mb-2 px-3 text-sm font-medium text-text-muted">Join requests ({requests.length})</h2>
+      <h2 className="mb-2 px-3 text-sm font-bold text-text-muted">Join requests ({requests.length})</h2>
       {requests.map((r) => (
         <div key={r.userId} className="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-surface-elevated">
           <Avatar src={r.avatarUrl} name={r.name} size="sm" />

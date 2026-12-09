@@ -173,7 +173,7 @@ export function FeedScroller({ posts, startIndex = 0, hasMore, onLoadMore, onRem
                     onViewed={() => markViewed(post)}
                   />
                 ) : (
-                  <div aria-hidden="true" className="h-full w-full bg-black sm:rounded-xl" />
+                  <div aria-hidden="true" className="h-full w-full bg-bg-deep sm:rounded-xl" />
                 )}
               </div>
             </div>

@@ -62,7 +62,7 @@ export function JoinGroupCard({ token }: { token: string }) {
     <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-surface p-6 text-center">
       <p className="text-xs uppercase tracking-wide text-text-muted">Group invite</p>
       <Avatar src={g.avatarUrl} name={g.name} size="xl" />
-      <h1 className="text-xl font-semibold text-text">{g.name}</h1>
+      <h1 className="text-xl font-bold text-text">{g.name}</h1>
       <p className="text-sm text-text-muted">
         {g.memberCount} {g.memberCount === 1 ? "member" : "members"}
       </p>

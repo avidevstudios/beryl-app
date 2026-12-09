@@ -26,14 +26,14 @@ export function OpenBeryva({ again = false }: { again?: boolean }) {
           <Wallet className="h-6 w-6" aria-hidden="true" />
         </span>
         <div>
-          <h1 className="font-display text-xl font-semibold text-text">Open your BitKorra wallet</h1>
+          <h1 className="text-xl font-bold text-text">Open your BitKorra wallet</h1>
           <TestnetBadge />
         </div>
       </div>
       {again && <p className="text-sm text-text">The test network notice changed. Read it and agree again to keep using BitKorra.</p>}
 
       <Card as="section" aria-labelledby={`${checkboxId}-title`} className="flex flex-col gap-3">
-        <h2 id={`${checkboxId}-title`} className="font-medium text-text">
+        <h2 id={`${checkboxId}-title`} className="font-bold text-text">
           Before you start
         </h2>
         <ul className="flex list-disc flex-col gap-2 pl-5 text-sm text-text">

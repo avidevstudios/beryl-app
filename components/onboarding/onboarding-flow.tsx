@@ -17,7 +17,7 @@ function OnboardingCard({ step, title, subtitle, children }: { step?: string; ti
     <div className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-6">
       <div className="rounded-xl border border-border bg-surface p-6 shadow-sm">
         {step && <p className="mb-1 text-xs font-medium uppercase tracking-wide text-primary">{step}</p>}
-        <h1 className="text-xl font-semibold text-text">{title}</h1>
+        <h1 className="text-xl font-bold text-text">{title}</h1>
         {subtitle && <p className="mb-5 mt-1 text-sm text-text-muted">{subtitle}</p>}
         {children}
       </div>

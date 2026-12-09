@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BitKorra transaction</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,sans-serif}
+a{color:#00F0D0;text-decoration:none}a:hover{color:#6ff7e4}
+button{font-family:Inter,sans-serif}
+.tab{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:500;color:#8FA6B0;min-width:56px;padding:8px 6px;border-radius:16px}
+.tab:hover{color:#FFFFFF}
+.chip{height:36px;padding:0 14px;border-radius:18px;font-size:13px;font-weight:600;cursor:pointer}
+.ib{width:44px;height:44px;border-radius:22px;background:#0E2128;border:1px solid rgba(140,220,230,.14);display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;flex:none}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid rgba(140,220,230,.10);color:#FFFFFF}
+.row:last-child{border-bottom:0}
+.av{border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none;color:#CCEDF2;background:#0a2530}
+.lbl{font-size:12px;color:#8FA6B0}
+.sec{margin:22px 0 10px;font-size:12px;font-weight:600;letter-spacing:1.4px;color:#8FA6B0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; color: #FFFFFF; background: #001020; padding: 24px 20px 0; display: flex; flex-direction: column">
+
+<div style="display: flex; align-items: center; gap: 12px"><a class="ib" href="Activity.dc.html" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#CCEDF2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></a><h1 style="margin: 0; font-size: 20px; font-weight: 700; flex: 1">Transaction</h1></div>
+<div style="margin-top: 26px; display: flex; flex-direction: column; align-items: center; text-align: center">
+<span style="width: 64px; height: 64px; border-radius: 32px; background: rgba(204,237,242,.10); display: flex; align-items: center; justify-content: center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#CCEDF2" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"></path></svg></span>
+<div style="margin-top: 14px; font-size: 32px; font-weight: 800">-0.001 SOL</div>
+<div style="font-size: 13px; color: #8FA6B0; margin-top: 2px">≈ ₦120.33</div>
+<span style="margin-top: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 14px; background: rgba(0,240,208,.12); color: #00F0D0; font-size: 13px; font-weight: 600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>Confirmed</span>
+</div>
+<div style="margin-top: 22px; background: #0E2128; border: 1px solid rgba(140,220,230,.12); border-radius: 20px; padding: 2px 16px"><div style="display: flex; justify-content: space-between; gap: 12px; padding: 13px 0; font-size: 14px; border-bottom: 1px solid rgba(140,220,230,.10)"><span style="color: #8FA6B0">To</span><span style="text-align: right">alex.korra<br><span style="font-size: 12px; color: #8FA6B0">3Guj…yBjwpZy</span></span></div><div style="display: flex; justify-content: space-between; gap: 12px; padding: 13px 0; font-size: 14px; border-bottom: 1px solid rgba(140,220,230,.10)"><span style="color: #8FA6B0">Network</span><span style="text-align: right">Solana devnet</span></div><div style="display: flex; justify-content: space-between; gap: 12px; padding: 13px 0; font-size: 14px; border-bottom: 1px solid rgba(140,220,230,.10)"><span style="color: #8FA6B0">Network fee</span><span style="text-align: right">0.000005 SOL</span></div><div style="display: flex; justify-content: space-between; gap: 12px; padding: 13px 0; font-size: 14px; border-bottom: 1px solid rgba(140,220,230,.10)"><span style="color: #8FA6B0">Date</span><span style="text-align: right">Nov 8, 2026, 12:40</span></div><div style="display: flex; justify-content: space-between; gap: 12px; padding: 13px 0; font-size: 14px; "><span style="color: #8FA6B0">Transaction</span><span style="text-align: right"><span style="display: inline-flex; gap: 6px; align-items: center">5pHt…HMPw <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8FA6B0" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h8"></path></svg></span></span></div></div>
+<div style="height: 14px"></div><a href="https://explorer.solana.com/?cluster=devnet" style="height: 52px; border-radius: 26px; background: #0E2128; color: #FFFFFF; border: 1px solid rgba(140,220,230,.2); font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 8px; ">View on explorer <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path></svg></a>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

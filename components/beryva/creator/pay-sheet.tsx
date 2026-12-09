@@ -242,7 +242,7 @@ function DoneView({ payment, onClose }: { payment: PaymentView; onClose: () => v
         {text}
       </p>
       <div className="flex flex-wrap gap-2">
-        <a href={`/wallet/creator/pay/${payment.paymentId}`} className="inline-flex h-11 items-center rounded border-hairline border-border-control px-4 text-sm font-medium text-text hover:bg-surface-raised">
+        <a href={`/wallet/creator/pay/${payment.paymentId}`} className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-border-control bg-surface px-5 text-sm font-bold text-text hover:bg-surface-raised">
           Open receipt
         </a>
         <Button

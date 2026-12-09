@@ -19,7 +19,7 @@ export function timeLeftText(expiresAt: string, now = Date.now()): string {
  * Phase DEMO: on every page of a demo account, in both apps. Says plainly
  * that it's a demo, when it's deleted, and that the coins are test coins;
  * opens the other app as the same demo account; and offers the way out.
- * A plain strip, no glass (it sits over money screens too).
+ * Phase UI: the amber caution note from the designs, flat (it sits over money screens too).
  */
 export function DemoBanner() {
   const me = useCurrentUser();
@@ -35,16 +35,16 @@ export function DemoBanner() {
   };
 
   return (
-    <div role="region" aria-label="Demo account" className="border-b-hairline border-warning bg-surface px-gutter py-2 text-sm text-text">
+    <div role="region" aria-label="Demo account" className="mx-4 mt-3 rounded-md border border-warning/30 bg-warning/8 px-3.5 py-1.5 text-xs leading-relaxed text-[#ffdca6] lg:mx-6">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <p>
-          <span className="font-medium">Demo account.</span> It&apos;s deleted in {timeLeftText(demo.expiresAt)}. Test coins only, and nobody outside the
+          <span className="font-semibold text-warning">Demo account.</span> It&apos;s deleted in {timeLeftText(demo.expiresAt)}. Test coins only, and nobody outside the
           demo can see it.
         </p>
-        <a href={viaHandoff(other.path)} className="inline-flex min-h-tap items-center gap-1 font-medium text-accent-text hover:underline">
+        <a href={viaHandoff(other.path)} className="inline-flex min-h-tap items-center gap-1 font-semibold text-accent-text hover:text-accent-hover">
           {other.label} <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
         </a>
-        <button type="button" onClick={() => void leave()} disabled={leaving} className="min-h-tap text-text-muted underline hover:text-text">
+        <button type="button" onClick={() => void leave()} disabled={leaving} className="min-h-tap text-text-2 underline hover:text-text">
           {leaving ? "Leaving…" : "Leave and make your own account"}
         </button>
       </div>

@@ -60,7 +60,7 @@ export function ChannelProfileCard({
       )}
       <Avatar src={channel.avatarUrl} name={channel.displayName} size="xl" className="z-10 ring-4 ring-background" />
       <div className="z-10">
-        <h1 className="text-xl font-semibold text-text">{channel.displayName}</h1>
+        <h1 className="text-xl font-bold text-text">{channel.displayName}</h1>
         <p className="text-text-muted">@{channel.username}</p>
         {channel.verifiedName && <VerifiedNameBadge name={channel.verifiedName} />}
       </div>

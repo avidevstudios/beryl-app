@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { AtSign, UserPlus } from "lucide-react";
+import { AtSign, Check, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/input";
@@ -112,6 +112,7 @@ export function SendForm({
   const debouncedName = useDebouncedValue(beryName, 400);
   const nameLookup = useNameRecipient(debouncedName, v.asset);
   const addressCheck = !chat && !username && !beryName && v.recipient.trim() ? checkRecipientAddress(v.asset, v.recipient) : null;
+  const found = Boolean((username && lookup.data?.recipient && !lookup.data.noWallet) || (beryName && nameLookup.data));
   const otherNetwork = addressCheck && !addressCheck.ok && (addressCheck.reason === "other_network" || addressCheck.reason === "mainnet") ? addressCheck.message : null;
 
   const amountCheck = v.max || !v.amount.trim() ? null : parseAssetAmount(v.amount, meta.decimals);
@@ -173,7 +174,7 @@ export function SendForm({
     <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-5" noValidate>
       {linkedWallets.length > 0 && (
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1.5 text-sm font-medium text-text">From</legend>
+          <legend className="mb-1.5 text-[13px] text-text-2">From</legend>
           <div className="flex flex-col gap-2">
             {hasWallet && <FromOption id={`${id}-from-beryva`} checked={v.from === "beryva"} onSelect={() => set({ from: "beryva" })} title="BitKorra wallet" detail="Confirm with your BitKorra PIN or passkey" />}
             {linkedWallets.map((w) => (
@@ -191,11 +192,12 @@ export function SendForm({
       )}
 
       <div className="flex flex-col gap-1.5">
-        <span id={`${id}-asset`} className="text-sm font-medium text-text">
+        <span id={`${id}-asset`} className="text-[13px] text-text-2">
           What to send
         </span>
         <Tabs
           label="What to send"
+          tone="accent"
           items={availableAssets.map((k) => ({ value: k, label: k }))}
           value={v.asset}
           onChange={(asset) => set({ asset, amount: v.max ? "" : v.amount })}
@@ -208,7 +210,7 @@ export function SendForm({
 
       {chat ? (
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1.5 text-sm font-medium text-text">{chat.groupId ? "Who to send to" : "To"}</legend>
+          <legend className="mb-1.5 text-[13px] text-text-2">{chat.groupId ? "Who to send to" : "To"}</legend>
           {members.isLoading ? (
             <Skeleton className="h-14 w-full" />
           ) : memberList.length === 0 ? (
@@ -235,25 +237,34 @@ export function SendForm({
         >
           {(p) => (
             <div className="flex flex-col gap-2">
-              <Input
-                {...p}
-                mono={!username && !beryName}
-                value={v.recipient}
-                onChange={(e) => set({ recipient: e.target.value })}
-                placeholder={v.asset === "BTC" ? "tb1q… or @username" : v.asset === "SOL" ? "Address or @username" : "0x… or @username"}
-                autoComplete="off"
-                autoCapitalize="off"
-                spellCheck={false}
-              />
+              {/* Phase UI: the Send design's "Found" pill inside the box once a @username or name resolves. */}
+              <div className="relative">
+                <Input
+                  {...p}
+                  mono={!username && !beryName}
+                  value={v.recipient}
+                  onChange={(e) => set({ recipient: e.target.value })}
+                  placeholder={v.asset === "BTC" ? "tb1q… or @username" : v.asset === "SOL" ? "Address or @username" : "0x… or @username"}
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  className={cn("h-[54px]", found && "pr-24")}
+                />
+                {found && (
+                  <span className="pointer-events-none absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1 rounded-[12px] bg-accent/12 px-2.5 py-1.5 text-xs font-semibold text-accent">
+                    <Check className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" /> Found
+                  </span>
+                )}
+              </div>
               {username && lookup.data?.recipient && (
-                <div className="rounded-card border-hairline border-border bg-surface p-3">
+                <div className="rounded-[18px] border border-border bg-surface p-3">
                   <PersonLine person={lookup.data.recipient} />
                   {lookup.data.noWallet && <p className="mt-2 text-sm text-text">@{lookup.data.recipient.username} hasn&apos;t set up a BitKorra wallet yet.</p>}
                 </div>
               )}
               {username && lookup.isFetching && <p className="text-xs text-text-muted">Looking up @{username}…</p>}
               {beryName && nameLookup.data && (
-                <div className="rounded-card border-hairline border-border bg-surface p-3 text-sm">
+                <div className="rounded-[18px] border border-border bg-surface p-3 text-sm">
                   <p className="font-medium text-text">{fullName(beryName)}</p>
                   <code className="break-all font-mono text-xs text-text">{nameLookup.data.address}</code>
                 </div>
@@ -304,29 +315,39 @@ export function SendForm({
         error={errors.amount}
       >
         {(p) => (
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1">
-              <Input
-                {...p}
-                inputMode="decimal"
-                value={v.max ? "" : v.amount}
-                placeholder={v.max ? "Everything, minus the network fee" : "0.00"}
-                onChange={(e) => set({ amount: e.target.value.replace(/,/g, "."), max: false })}
-                className="pr-16 font-mono tabular-nums"
-                autoComplete="off"
-              />
-              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-text-muted">{meta.symbol}</span>
-            </div>
-            <Button type="button" variant={v.max ? "primary" : "secondary"} aria-pressed={v.max} onClick={() => set({ max: !v.max, amount: "" })}>
+          // Phase UI: the Send design's amount box: big figure, the coin, then Max inside it.
+          <div className="flex h-[72px] items-center gap-2.5 rounded-[18px] border border-line/[0.16] bg-surface pl-[18px] pr-2.5 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/30">
+            <Input
+              {...p}
+              inputMode="decimal"
+              value={v.max ? "" : v.amount}
+              placeholder={v.max ? "Everything, minus the fee" : "0.00"}
+              onChange={(e) => set({ amount: e.target.value.replace(/,/g, "."), max: false })}
+              className={cn(
+                "h-full min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 font-bold tabular-nums focus:ring-0 focus-visible:ring-0",
+                v.max ? "text-[15px]" : "text-[28px]"
+              )}
+              autoComplete="off"
+            />
+            <span className="text-[15px] font-semibold text-text-2">{meta.symbol}</span>
+            <button
+              type="button"
+              aria-pressed={v.max}
+              onClick={() => set({ max: !v.max, amount: "" })}
+              className={cn(
+                "tap-target h-9 rounded-full px-3.5 text-[13px] font-bold",
+                v.max ? "bg-accent text-on-accent" : "bg-accent/14 text-accent hover:bg-accent/20"
+              )}
+            >
               Max
-            </Button>
+            </button>
           </div>
         )}
       </Field>
 
       {v.asset === "BTC" && (
         <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-text">Network fee</span>
+          <span className="text-[13px] text-text-2">Network fee</span>
           <Tabs
             label="Bitcoin network fee"
             items={(Object.keys(BTC_SPEEDS) as BtcSpeed[]).map((s) => ({ value: s, label: BTC_SPEEDS[s].label }))}
@@ -339,6 +360,18 @@ export function SendForm({
         </div>
       )}
 
+      {/* Phase UI: the Send design's network card. The fee is worked out by the server for the review. */}
+      <dl className="rounded-[18px] border border-border-row bg-surface/60 px-4 py-1 text-[13px]">
+        <div className="flex justify-between gap-3 border-b border-border-row py-3">
+          <dt className="text-text-muted">Network</dt>
+          <dd className="text-right text-text">{network.name.replace(" (test network)", "")}</dd>
+        </div>
+        <div className="flex justify-between gap-3 py-3">
+          <dt className="text-text-muted">Network fee</dt>
+          <dd className="text-right text-text">{v.asset === "USDC" ? "Paid in Sepolia ETH, shown on review" : "Shown on review"}</dd>
+        </div>
+      </dl>
+
       {v.asset === "USDC" && <p className="text-sm text-text-muted">Sending USDC costs a small network fee in Sepolia ETH, so keep some test ETH too.</p>}
 
       {errors.form && (
@@ -347,9 +380,12 @@ export function SendForm({
         </p>
       )}
 
-      <Button type="submit" size="lg" loading={create.isPending} loadingText="Checking…" className="self-start">
-        Review
-      </Button>
+      <div className="flex flex-col">
+        <Button type="submit" size="lg" loading={create.isPending} loadingText="Checking…" className="h-[54px] w-full text-base">
+          Review send
+        </Button>
+        <p className="mt-2.5 text-center text-xs text-text-muted">Sends on a public chain can&apos;t be reversed.</p>
+      </div>
     </form>
   );
 }
@@ -359,8 +395,8 @@ function FromOption({ id, checked, onSelect, title, detail }: { id: string; chec
     <label
       htmlFor={id}
       className={cn(
-        "flex min-h-tap cursor-pointer items-center gap-3 rounded-card border-hairline px-3 py-2",
-        checked ? "border-text bg-surface" : "border-border-control bg-transparent hover:bg-surface"
+        "flex min-h-[56px] cursor-pointer items-center gap-3 rounded-[18px] border px-4 py-2",
+        checked ? "border-accent bg-accent/8" : "border-border bg-surface hover:bg-surface-raised"
       )}
     >
       <input id={id} type="radio" name="send-from" checked={checked} onChange={onSelect} className="h-4 w-4 accent-accent" />
@@ -382,8 +418,8 @@ function MemberPicker({ members, value, onChange, single }: { members: ChatPayme
           <li key={m.userId}>
             <label
               className={cn(
-                "flex min-h-[56px] cursor-pointer items-center gap-3 rounded-card border-hairline px-3 py-2",
-                checked ? "border-text bg-surface" : "border-border-control hover:bg-surface"
+                "flex min-h-[56px] cursor-pointer items-center gap-3 rounded-[18px] border px-4 py-2",
+                checked ? "border-accent bg-accent/8" : "border-border bg-surface hover:bg-surface-raised"
               )}
             >
               {!single && <input type="radio" name={name} checked={checked} onChange={() => onChange(m.userId)} className="h-4 w-4 accent-accent" />}

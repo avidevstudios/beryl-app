@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import Image from "next/image";
 import { Check, CheckCheck, Clock, AlertCircle, FileText, Ban, Forward } from "lucide-react";
@@ -154,6 +155,31 @@ function ReactionChips({
   );
 }
 
+/**
+ * Phase UI: a song shared from the composer's Song tile is a link to its page
+ * on this site (/channels/song/<id>). Only those links become tappable; any
+ * other text stays plain.
+ */
+const SONG_LINK = /(https?:\/\/[^\s/]+)?\/channels\/song\/([a-f0-9]{24})\b/g;
+function withSongLinks(text: string): ReactNode {
+  const parts: ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(SONG_LINK)) {
+    const origin = m[1];
+    if (origin && typeof window !== "undefined" && origin !== window.location.origin) continue;
+    parts.push(text.slice(last, m.index));
+    parts.push(
+      <Link key={m.index} href={`/channels/song/${m[2]}`} className="font-semibold text-accent-text underline underline-offset-2">
+        Open the song
+      </Link>
+    );
+    last = (m.index ?? 0) + m[0].length;
+  }
+  if (parts.length === 0) return text;
+  parts.push(text.slice(last));
+  return parts;
+}
+
 export function MessageBubble({
   message,
   isMine,
@@ -191,8 +217,13 @@ export function MessageBubble({
       <div className={cn("flex max-w-[85%] items-center gap-1", isMine && "flex-row-reverse")}>
         <div
           className={cn(
-            "min-w-0 rounded-bubble px-3 py-2 transition-shadow",
-            isMine ? "rounded-br-tail bg-accent text-on-accent" : "rounded-bl-tail bg-surface text-text",
+            // Phase UI: the Chat design. Mine on deep teal, theirs a card with a 1 px line; a payment is its own teal-edged card.
+            "min-w-0 rounded-bubble px-3.5 py-2.5 text-text transition-shadow",
+            message.payment
+              ? "w-[240px] max-w-full border border-accent/35 bg-surface"
+              : isMine
+                ? "rounded-br-tail bg-bubble-sent"
+                : "rounded-bl-tail border border-border bg-surface",
             status === "failed" && "opacity-60",
             highlighted && "ring-2 ring-text ring-offset-2 ring-offset-bg"
           )}
@@ -210,7 +241,7 @@ export function MessageBubble({
               disabled={message.replyTo.isDeleted || !onQuoteClick}
               className={cn(
                 "mb-1 block w-full rounded border-l-4 px-2 py-1 text-left text-xs",
-                isMine ? "border-on-accent/60 bg-on-accent/10" : "border-accent-text bg-bg"
+                isMine ? "border-bubble-sent-meta/60 bg-bg/30" : "border-accent-text bg-bg"
               )}
             >
               {!message.replyTo.isDeleted && replySenderName && <span className="block font-medium">{replySenderName}</span>}
@@ -225,7 +256,7 @@ export function MessageBubble({
               data-testid="status-quote"
               className={cn(
                 "mb-1 rounded border-l-4 px-2 py-1 text-xs",
-                isMine ? "border-on-accent/60 bg-on-accent/10" : "border-accent-text bg-bg"
+                isMine ? "border-bubble-sent-meta/60 bg-bg/30" : "border-accent-text bg-bg"
               )}
             >
               <span className="block font-medium">Status</span>
@@ -247,12 +278,12 @@ export function MessageBubble({
           {message.payment ? (
             <PaymentBubble payment={message.payment} isMine={isMine} />
           ) : (
-            message.text && <p className="whitespace-pre-wrap break-words text-sm">{message.text}</p>
+            message.text && <p className="whitespace-pre-wrap break-words text-sm leading-[1.45]">{withSongLinks(message.text)}</p>
           )}
           <div
             className={cn(
-              "mt-1 flex items-center justify-end gap-1 text-xs",
-              isMine ? "text-bubble-sent-meta" : "text-text-muted"
+              "mt-1 flex items-center justify-end gap-1 text-[10px]",
+              isMine && !message.payment ? "text-bubble-sent-meta" : "text-text-muted"
             )}
           >
             {message.editedAt && <span>(edited)</span>}

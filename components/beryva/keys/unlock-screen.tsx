@@ -75,7 +75,7 @@ export function UnlockScreen({ userId, next }: { userId: string; next: string })
   if (joinStep === "pin") {
     return (
       <Card className="flex flex-col gap-3">
-        <h2 className="font-medium text-text">Choose a PIN for this device</h2>
+        <h2 className="font-bold text-text">Choose a PIN for this device</h2>
         <NewPinForm submitLabel="Set PIN" intro="Your wallet is open on this device. Choose the PIN you'll use here. It can be the same as on your other devices." onSubmit={setDevicePin} />
       </Card>
     );
@@ -85,7 +85,7 @@ export function UnlockScreen({ userId, next }: { userId: string; next: string })
     <div className="flex flex-col gap-4">
       {newDevice ? (
         <Card className="flex flex-col gap-3">
-          <h2 className="font-medium text-text">Your BitKorra wallet isn&apos;t on this device yet</h2>
+          <h2 className="font-bold text-text">Your BitKorra wallet isn&apos;t on this device yet</h2>
           <p className="text-sm text-text">Open it here with a passkey that syncs to this device, or with your recovery phrase. Then choose a PIN for this device.</p>
           {joinError && (
             <p role="alert" className="text-sm text-danger">
@@ -98,7 +98,7 @@ export function UnlockScreen({ userId, next }: { userId: string; next: string })
                 <Fingerprint className="h-5 w-5" aria-hidden="true" /> Use a passkey
               </Button>
             )}
-            <a href="/wallet/keys/restore" className="inline-flex h-11 items-center rounded border-hairline border-border-control px-4 text-sm font-medium text-text hover:bg-surface-raised">
+            <a href="/wallet/keys/restore" className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-border-control bg-surface px-5 text-sm font-bold text-text hover:bg-surface-raised">
               Restore with recovery phrase
             </a>
           </div>
@@ -151,7 +151,7 @@ function PinResetCard({ userId, canPasskey, deviceId, onDone }: { userId: string
   if (step === "pin" && deviceId) {
     return (
       <Card className="flex flex-col gap-3">
-        <h2 className="font-medium text-text">Choose a new PIN</h2>
+        <h2 className="font-bold text-text">Choose a new PIN</h2>
         <NewPinForm
           submitLabel="Set new PIN"
           onSubmit={async (pin) => {
@@ -177,7 +177,7 @@ function PinResetCard({ userId, canPasskey, deviceId, onDone }: { userId: string
             <Fingerprint className="h-5 w-5" aria-hidden="true" /> Use a passkey
           </Button>
         )}
-        <a href="/wallet/keys/restore" className="inline-flex h-11 items-center rounded border-hairline border-border-control px-4 text-sm font-medium text-text hover:bg-surface-raised">
+        <a href="/wallet/keys/restore" className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-border-control bg-surface px-5 text-sm font-bold text-text hover:bg-surface-raised">
           Restore with recovery phrase
         </a>
       </div>

@@ -103,7 +103,7 @@ function MakePaidSheetBody({ postType, postId, onClose }: { postType: PaidPostTy
             <p role="status" className="text-sm text-text">
               {done.status === "active" ? `It's on sale for ${done.priceText}.` : "Sent. It goes on sale once the network confirms it."}
             </p>
-            <a href="/wallet/creator" className="inline-flex h-11 items-center self-start rounded border-hairline border-border-control px-4 text-sm font-medium text-text hover:bg-surface-raised">
+            <a href="/wallet/creator" className="inline-flex h-11 items-center justify-center gap-2 self-start rounded-full border border-border-control bg-surface px-5 text-sm font-bold text-text hover:bg-surface-raised">
               Open your creator page
             </a>
           </div>

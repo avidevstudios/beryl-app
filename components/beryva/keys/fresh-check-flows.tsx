@@ -32,7 +32,7 @@ function NoWallet() {
 }
 
 const backToSecurity = (
-  <a href="/wallet/security" className="inline-flex h-11 items-center self-start rounded border-hairline border-border-control px-4 text-sm font-medium text-text hover:bg-surface-raised">
+  <a href="/wallet/security" className="inline-flex h-11 items-center justify-center gap-2 self-start rounded-full border border-border-control bg-surface px-5 text-sm font-bold text-text hover:bg-surface-raised">
     Back to BitKorra security
   </a>
 );
@@ -106,7 +106,7 @@ export function ChangePinFlow({ userId }: { userId: string }) {
   if (step === "done") {
     return (
       <Card className="flex flex-col gap-3">
-        <h2 className="font-medium text-text">PIN changed on this device</h2>
+        <h2 className="font-bold text-text">PIN changed on this device</h2>
         <p className="text-sm text-text">Your other devices keep their own PINs.</p>
         {backToSecurity}
       </Card>
@@ -177,7 +177,7 @@ export function AddPasskeyFlow({ userId }: { userId: string }) {
   if (step === "done") {
     return (
       <Card className="flex flex-col gap-3">
-        <h2 className="font-medium text-text">Passkey added</h2>
+        <h2 className="font-bold text-text">Passkey added</h2>
         <p className="text-sm text-text">{result}</p>
         {backToSecurity}
       </Card>
@@ -227,7 +227,7 @@ export function PasskeyGateFlow({ userId }: { userId: string }) {
   if (done) {
     return (
       <Card className="flex flex-col gap-3">
-        <h2 className="font-medium text-text">Passkey sends are on for this device</h2>
+        <h2 className="font-bold text-text">Passkey sends are on for this device</h2>
         <p className="text-sm text-text">When you send, choose &quot;Use a passkey&quot; and confirm with Face ID, a fingerprint or your screen lock.</p>
         {backToSecurity}
       </Card>

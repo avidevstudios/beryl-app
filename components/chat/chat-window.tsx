@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useInView } from "react-intersection-observer";
-import { ArrowLeft, Phone, Video, X } from "lucide-react";
+import { Phone, Video, X } from "lucide-react";
+import { BackButton, backButtonClass } from "@/components/ui/top-bar";
+import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui/avatar";
 import { Spinner } from "@/components/ui/spinner";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -176,19 +178,18 @@ export function ChatWindow({ chatId, otherUser, canMessage }: ChatWindowProps) {
 
   return (
     <div className="flex h-dvh flex-col">
-      <header className="flex items-center gap-3 border-b border-border p-3">
-        <Link href="/chat" className="md:hidden" aria-label="Back to chats">
-          <ArrowLeft className="h-5 w-5 text-text" aria-hidden="true" />
-        </Link>
-        <Link href={`/u/${otherUser.userId}`} className="flex flex-1 items-center gap-3">
-          <Avatar src={otherUser.avatarUrl} name={otherUser.name} size="sm" online={otherUser.isOnline} />
-          <div>
-            <h1 className="font-medium text-text">{otherUser.name}</h1>
-            <p className="text-xs text-text-muted">
+      {/* Phase UI: the Chat design header: back, avatar (teal ring while online), name, status, round call buttons. */}
+      <header className="flex items-center gap-2.5 border-b border-line/10 px-4 pb-3 pt-4 lg:px-5">
+        <BackButton href="/chat" label="Back to chats" className="lg:hidden" />
+        <Link href={`/u/${otherUser.userId}`} className="flex min-w-0 flex-1 items-center gap-2.5">
+          <Avatar src={otherUser.avatarUrl} name={otherUser.name} size="nav" ring={otherUser.isOnline === true} />
+          <div className="min-w-0">
+            <h1 className="truncate text-base font-bold text-text">{otherUser.name}</h1>
+            <p className={cn("truncate text-xs", otherIsTyping || otherUser.isOnline ? "text-accent-text" : "text-text-muted")}>
               {otherIsTyping
                 ? "typing…"
                 : otherUser.isOnline
-                  ? "Online"
+                  ? "online"
                   : otherUser.lastSeenAt
                     ? formatLastSeen(otherUser.lastSeenAt)
                     : `@${otherUser.username}`}
@@ -198,21 +199,21 @@ export function ChatWindow({ chatId, otherUser, canMessage }: ChatWindowProps) {
         {/* Phase 12b: the server re-checks canCall; a refusal shows on the call screen. */}
         <button
           type="button"
-          className="rounded p-2 hover:bg-surface-elevated disabled:opacity-40"
+          className={cn(backButtonClass, "disabled:opacity-40")}
           aria-label={`Voice call ${otherUser.name}`}
           disabled={!callActions || inCall}
           onClick={() => void callActions?.startCall(otherUser, "voice")}
         >
-          <Phone className="h-5 w-5 text-primary" aria-hidden="true" />
+          <Phone className="h-5 w-5" aria-hidden="true" />
         </button>
         <button
           type="button"
-          className="rounded p-2 hover:bg-surface-elevated disabled:opacity-40"
+          className={cn(backButtonClass, "disabled:opacity-40")}
           aria-label={`Video call ${otherUser.name}`}
           disabled={!callActions || inCall}
           onClick={() => void callActions?.startCall(otherUser, "video")}
         >
-          <Video className="h-5 w-5 text-primary" aria-hidden="true" />
+          <Video className="h-5 w-5" aria-hidden="true" />
         </button>
       </header>
 

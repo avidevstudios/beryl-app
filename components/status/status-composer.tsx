@@ -20,6 +20,9 @@ import type { SongItem, StatusItem, StatusKind } from "@/types/api";
 interface StatusComposerProps {
   currentUserId: string;
   onDone: () => void;
+  /** Phase UI: the Status page's Photo, Text and Song tiles open the composer on that kind (Song: a photo, with the song picker open). */
+  initialKind?: StatusKind;
+  pickSong?: boolean;
 }
 
 const KINDS: { value: StatusKind; label: string }[] = [
@@ -37,8 +40,8 @@ const KINDS: { value: StatusKind; label: string }[] = [
  * and the volumes), and a full-screen preview shows the status as people
  * will see it before it's posted.
  */
-export function StatusComposer({ currentUserId, onDone }: StatusComposerProps) {
-  const [kind, setKind] = useState<StatusKind>("text");
+export function StatusComposer({ currentUserId, onDone, initialKind = "text", pickSong = false }: StatusComposerProps) {
+  const [kind, setKind] = useState<StatusKind>(initialKind);
   const [text, setText] = useState("");
   const [background, setBackground] = useState<string>(STATUS_BACKGROUNDS[0]);
   const [audience, setAudience] = useState<StatusAudienceChoice>("friends");
@@ -49,7 +52,7 @@ export function StatusComposer({ currentUserId, onDone }: StatusComposerProps) {
   const { data: me } = useCurrentUser();
   const [song, setSong] = useState<SongItem | null>(null);
   const [settings, setSettings] = useState<SongSettings | null>(null);
-  const [picking, setPicking] = useState(false);
+  const [picking, setPicking] = useState(pickSong);
   const [previewing, setPreviewing] = useState(false);
 
   const file = upload.state.status === "idle" ? null : upload.state.file;

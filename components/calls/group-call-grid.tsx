@@ -49,7 +49,7 @@ function Tile({ name, avatarUrl, stream, muted, cameraOff, isSelf, isVideoCall, 
       role="group"
       data-testid={isSelf ? "tile-self" : "tile-peer"}
       aria-label={`${name}${muted ? ", muted" : ""}`}
-      className="relative flex aspect-video items-center justify-center overflow-hidden rounded-xl bg-white/5"
+      className="relative flex aspect-video items-center justify-center overflow-hidden rounded-[18px] border border-border bg-surface"
     >
       {showVideo ? (
         <video
@@ -66,12 +66,12 @@ function Tile({ name, avatarUrl, stream, muted, cameraOff, isSelf, isVideoCall, 
           {!isSelf && <audio ref={audioRef} autoPlay />}
         </>
       )}
-      <div className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded bg-black/50 px-2 py-0.5 text-xs text-white">
+      <div className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded bg-bg-deep/50 px-2 py-0.5 text-xs text-white">
         {muted && <MicOff className="h-3.5 w-3.5" aria-label="Muted" />}
         {isVideoCall && cameraOff && <VideoOff className="h-3.5 w-3.5" aria-label="Camera off" />}
         <span>{isSelf ? "You" : name}</span>
       </div>
-      {status && <p className="absolute right-2 top-2 rounded bg-black/50 px-2 py-0.5 text-xs text-white/80">{status}</p>}
+      {status && <p className="absolute right-2 top-2 rounded bg-bg-deep/50 px-2 py-0.5 text-xs text-white/80">{status}</p>}
     </div>
   );
 }

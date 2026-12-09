@@ -42,7 +42,7 @@ export default function ProfileSettingsPage() {
       </section>
 
       {/* Phase S-1: channels are a Beryl feature. */}
-      {APP_BRAND === "beryl" && <h2 className="mb-2 mt-6 text-sm font-semibold text-text">Channel</h2>}
+      {APP_BRAND === "beryl" && <h2 className="mb-2 mt-6 text-sm font-bold text-text">Channel</h2>}
       {APP_BRAND !== "beryl" ? null : channelProfile ? (
         <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4">
           <PhotoSetting kind="channel" userId={user.userId} name={channelProfile.displayName} avatarUrl={channelProfile.avatarUrl} />

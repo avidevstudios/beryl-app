@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BitKorra swap</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,sans-serif}
+a{color:#00F0D0;text-decoration:none}a:hover{color:#6ff7e4}
+.tab{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:500;color:#8FA6B0;min-width:56px;padding:8px 6px;border-radius:16px}
+.tab:hover{color:#FFFFFF}
+.chip{height:38px;padding:0 15px;border-radius:19px;font-size:13px;font-weight:600;font-family:Inter,sans-serif;cursor:pointer}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid rgba(140,220,230,.10)}
+.row:last-child{border-bottom:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; color: #FFFFFF; background: #001020; padding: 28px 22px 0; display: flex; flex-direction: column">
+
+<h1 style="margin: 8px 0 0; font-size: 26px; font-weight: 800; letter-spacing: -.6px">Swap</h1>
+<p style="margin: 6px 0 0; font-size: 13px; color: #8FA6B0">Trade one coin for another in a few taps.</p>
+
+<div style="margin-top: 22px; position: relative; display: flex; flex-direction: column; gap: 8px">
+<div style="border-radius: 22px; background: #0E2128; border: 1px solid rgba(140,220,230,.12); padding: 16px 18px">
+<div style="display: flex; justify-content: space-between; font-size: 12px; color: #8FA6B0"><span>You pay</span><span>Balance {{ fromBal }}</span></div>
+<div style="display: flex; align-items: center; justify-content: space-between; margin-top: 10px">
+<span style="font-size: 30px; font-weight: 800">{{ fromAmt }}</span>
+<span style="display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 20px; background: #001020; border: 1px solid rgba(140,220,230,.16); font-weight: 700; font-size: 14px"><span style="width: 22px; height: 22px; border-radius: 11px; background: {{ fromBg }}; color: {{ fromFg }}; display: flex; align-items: center; justify-content: center; font-size: 12px">{{ fromSym }}</span>{{ from }}</span>
+</div>
+<div style="font-size: 12px; color: #8FA6B0; margin-top: 4px">{{ fromNgn }}</div>
+</div>
+<button aria-label="Flip coins" onClick="{{ flip }}" style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 46px; height: 46px; border-radius: 23px; background: #00F0D0; border: 4px solid #001020; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00222a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"></path></svg></button>
+<div style="border-radius: 22px; background: #0E2128; border: 1px solid rgba(140,220,230,.12); padding: 16px 18px">
+<div style="display: flex; justify-content: space-between; font-size: 12px; color: #8FA6B0"><span>You get</span><span>Balance {{ toBal }}</span></div>
+<div style="display: flex; align-items: center; justify-content: space-between; margin-top: 10px">
+<span style="font-size: 30px; font-weight: 800; color: #00F0D0">{{ toAmt }}</span>
+<span style="display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 20px; background: #001020; border: 1px solid rgba(140,220,230,.16); font-weight: 700; font-size: 14px"><span style="width: 22px; height: 22px; border-radius: 11px; background: {{ toBg }}; color: {{ toFg }}; display: flex; align-items: center; justify-content: center; font-size: 12px">{{ toSym }}</span>{{ to }}</span>
+</div>
+<div style="font-size: 12px; color: #8FA6B0; margin-top: 4px">{{ toNgn }}</div>
+</div>
+</div>
+
+<div style="margin-top: 14px; border-radius: 18px; background: rgba(14,33,40,.6); border: 1px solid rgba(140,220,230,.10); padding: 4px 16px">
+<div style="display: flex; justify-content: space-between; padding: 11px 0; font-size: 13px; border-bottom: 1px solid rgba(140,220,230,.10)"><span style="color: #8FA6B0">Rate</span><span>{{ rate }}</span></div>
+<div style="display: flex; justify-content: space-between; padding: 11px 0; font-size: 13px; border-bottom: 1px solid rgba(140,220,230,.10)"><span style="color: #8FA6B0">Price impact</span><span>Under 0.1%</span></div>
+<div style="display: flex; justify-content: space-between; padding: 11px 0; font-size: 13px"><span style="color: #8FA6B0">Network</span><span>{{ net }}</span></div>
+</div>
+
+<a href="Activity.dc.html" style="margin-top: 18px; height: 54px; border-radius: 27px; background: #00F0D0; color: #00222a; font-weight: 700; font-size: 16px; display: flex; align-items: center; justify-content: center">Review swap</a>
+<nav aria-label="Main" style="position: absolute; left: 14px; right: 14px; bottom: 16px; height: 68px; border-radius: 26px; background: rgba(14,33,40,.95); border: 1px solid rgba(140,220,230,.12); display: flex; justify-content: space-around; align-items: center">
+<a class="tab" href="Main.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"></rect><path d="M16 12.5h2M3 9h15"></path></svg>Wallet</a>
+<a class="tab" href="Swap.dc.html" style="color: #FFFFFF; background: rgba(0,240,208,.16)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3"></path></svg>Swap</a>
+<a class="tab" href="P2P.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="9" r="3"></circle><circle cx="17" cy="9" r="3"></circle><path d="M3 19c0-3 2.5-5 5-5s5 2 5 5M12 19c0-3 2.5-5 5-5s4 2 4 5"></path></svg>P2P</a>
+<a class="tab" href="Names.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M16 12v1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.5 7.1"></path></svg>Names</a>
+<a class="tab" href="Activity.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Activity</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const flipped = !!(this.state && this.state.flipped);
+const sol = { c: 'ETH', sym: 'Ξ', bg: '#1d2a4a', fg: '#a9bcff', bal: '0.002', amt: '0.001', ngn: '≈ ₦3,008' };
+const usdc = { c: 'USDC', sym: '$', bg: '#0f2f4d', fg: '#7fc0ff', bal: '1.00', amt: '2.23', ngn: '≈ ₦3,003' };
+const a = flipped ? usdc : sol; const b = flipped ? sol : usdc;
+return {
+from: a.c, fromSym: a.sym, fromBg: a.bg, fromFg: a.fg, fromBal: a.bal + ' ' + a.c, fromAmt: a.amt, fromNgn: a.ngn,
+to: b.c, toSym: b.sym, toBg: b.bg, toFg: b.fg, toBal: b.bal + ' ' + b.c, toAmt: b.amt, toNgn: b.ngn,
+rate: flipped ? '1 USDC ≈ 0.00045 ETH' : '1 ETH ≈ 2,233 USDC',
+net: 'Ethereum Sepolia',
+flip: () => this.setState({ flipped: !flipped })
+};
+}
+}
+</script>
+</body>
+</html>

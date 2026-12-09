@@ -16,13 +16,19 @@ interface TabsProps<T extends string> {
   value: T;
   onChange: (value: T) => void;
   /**
-   * "chips": 44 px filter pills (selected = filled neutral, others outlined).
-   * "segmented": one bar split in equal parts, like Beryva's Home / Wallet / Payments.
-   * "underline": plain tabs with an accent-text underline.
+   * Phase UI (docs/design/new-ui):
+   * "chips": round filter pills (selected = pale #CCEDF2 with dark ink, others card-coloured).
+   * "segmented": one card bar split in equal parts, the selected part teal (P2P Buy / Sell).
+   * "underline": plain tabs, the selected one white with a 2 px teal underline (Explore, Profile).
+   * "pills": small text pills, the selected one teal on the page colour (Community Top / Latest).
    */
-  variant?: "chips" | "segmented" | "underline";
+  variant?: "chips" | "segmented" | "underline" | "pills";
   /** When the tabs switch real panels, ids for aria-controls / <TabPanel>. */
   idBase?: string;
+  /** "sm": the small segmented switch (NGN / USD, chart ranges), 30 px drawn with a 44 px tap area. */
+  size?: "md" | "sm";
+  /** Chips only: "light" (filters, the default) or "accent" (picking a coin in Send, Receive and P2P). */
+  tone?: "light" | "accent";
   className?: string;
 }
 
@@ -39,7 +45,7 @@ export function panelId(idBase: string, value: string) {
  * select, Home and End jump to the ends. Also used for filter rows (All /
  * Unread / Groups), where it switches the list below.
  */
-export function Tabs<T extends string>({ label, items, value, onChange, variant = "chips", idBase, className }: TabsProps<T>) {
+export function Tabs<T extends string>({ label, items, value, onChange, variant = "chips", idBase, size = "md", tone = "light", className }: TabsProps<T>) {
   const listRef = useRef<HTMLDivElement | null>(null);
   const enabled = items.filter((i) => !i.disabled);
 
@@ -67,8 +73,12 @@ export function Tabs<T extends string>({ label, items, value, onChange, variant 
       onKeyDown={onKeyDown}
       className={cn(
         variant === "chips" && "flex flex-wrap gap-2",
-        variant === "segmented" && "grid auto-cols-fr grid-flow-col gap-1 rounded-lg border-hairline border-border-control bg-surface p-1",
-        variant === "underline" && "flex gap-4 border-b-hairline border-border",
+        variant === "segmented" &&
+          (size === "sm"
+            ? "inline-grid auto-cols-fr grid-flow-col rounded-2xl border border-line/[0.14] bg-surface p-[3px]"
+            : "grid auto-cols-fr grid-flow-col gap-1 rounded-xl border border-border bg-surface p-1"),
+        variant === "underline" && "flex gap-5 border-b border-border",
+        variant === "pills" && "flex flex-wrap gap-2",
         className
       )}
     >
@@ -87,18 +97,26 @@ export function Tabs<T extends string>({ label, items, value, onChange, variant 
             data-value={item.value}
             onClick={() => onChange(item.value)}
             className={cn(
-              "inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-sm font-medium transition-colors duration-fast disabled:cursor-not-allowed disabled:opacity-50",
+              "inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors duration-fast disabled:cursor-not-allowed disabled:opacity-50",
               variant === "chips" &&
                 cn(
-                  "h-tap rounded-chip border-hairline px-4",
-                  selected ? "border-text bg-text text-bg" : "border-border-control text-text hover:bg-surface-raised"
+                  "tap-target h-9 rounded-full px-3.5 text-[13px] font-semibold",
+                  selected ? (tone === "accent" ? "bg-accent text-on-accent" : "bg-light text-on-accent") : "border border-line/[0.16] bg-surface text-text hover:bg-surface-raised"
                 ),
               variant === "segmented" &&
-                cn("h-10 rounded px-3", selected ? "bg-text text-bg" : "text-text hover:bg-surface-raised"),
+                cn(
+                  size === "sm" ? "tap-target h-[30px] rounded-[13px] px-3 text-xs font-bold" : "h-10 rounded-[18px] px-3 text-sm font-bold",
+                  selected ? "bg-accent text-on-accent" : "text-text-muted hover:text-text"
+                ),
               variant === "underline" &&
                 cn(
-                  "-mb-px h-tap border-b-2 px-1",
-                  selected ? "border-accent-text text-accent-text" : "border-transparent text-text-muted hover:text-text"
+                  "-mb-px h-tap border-b-2 px-0.5 text-sm font-semibold",
+                  selected ? "border-accent text-text" : "border-transparent text-text-muted hover:text-text"
+                ),
+              variant === "pills" &&
+                cn(
+                  "tap-target h-8 rounded-[14px] px-3 text-xs font-semibold",
+                  selected ? "bg-bg text-accent-text" : "text-text-muted hover:text-text"
                 )
             )}
           >

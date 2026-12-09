@@ -31,7 +31,7 @@ export default function SearchPage() {
 
   return (
     <div className="mx-auto max-w-lg px-4 py-6">
-      <h1 className="mb-4 text-lg font-semibold text-text">Search</h1>
+      <h1 className="mb-4 text-lg font-bold text-text">Search</h1>
       <SearchBar onQueryChange={handleQueryChange} />
 
       <div className="mt-4">

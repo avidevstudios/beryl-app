@@ -13,7 +13,7 @@ interface VoiceNotePlayerProps {
   url: string;
   durationSeconds: number | null;
   waveform: number[] | null;
-  /** On my own (orange) bubble. */
+  /** On my own (deep teal) bubble. */
   isMine?: boolean;
   label?: string;
 }
@@ -67,8 +67,9 @@ export function VoiceNotePlayer({ url, durationSeconds, waveform, isMine = false
     seekTo((time + step) / duration);
   };
 
-  const fg = isMine ? "bg-on-accent" : "bg-accent-text";
-  const bg = isMine ? "bg-on-accent/35" : "bg-border-control";
+  // Phase UI: a teal play button and waveform on both sides (Chat design).
+  const fg = isMine ? "bg-light" : "bg-accent";
+  const bg = isMine ? "bg-light/30" : "bg-line/25";
 
   return (
     <div className="flex w-64 max-w-full items-center gap-2 py-0.5" data-testid="voice-note">
@@ -91,7 +92,7 @@ export function VoiceNotePlayer({ url, durationSeconds, waveform, isMine = false
         aria-label={playing ? `Pause ${label.toLowerCase()}` : `Play ${label.toLowerCase()}`}
         className={cn(
           "flex h-11 w-11 shrink-0 items-center justify-center rounded-full",
-          isMine ? "bg-on-accent text-accent" : "bg-accent text-on-accent"
+          "bg-accent text-on-accent"
         )}
       >
         {playing ? <Pause className="h-5 w-5 fill-current" aria-hidden="true" /> : <Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden="true" />}
@@ -129,7 +130,7 @@ export function VoiceNotePlayer({ url, durationSeconds, waveform, isMine = false
             aria-label={`Playback speed ${speed}x. Change speed`}
             className={cn(
               "tap-target rounded-full px-2 py-0.5 font-medium",
-              isMine ? "bg-on-accent/15 text-bubble-sent-meta" : "bg-surface-raised text-text"
+              isMine ? "bg-bg/30 text-bubble-sent-meta" : "bg-surface-raised text-text"
             )}
           >
             {speed}x

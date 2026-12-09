@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, ImagePlus, Music, Video, X } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ArrowRight, ImagePlus, Music, Video, X } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -229,7 +229,7 @@ function ComposerSteps({ me, initialSong, onDone }: { me: Me; initialSong: SongI
     <div className="flex w-full items-center gap-2">
       {stepIndex > 0 ? (
         <Button variant="ghost" onClick={() => go(stepIndex - 1)}>
-          <ArrowLeft className="h-5 w-5" aria-hidden="true" /> Back
+          <ChevronLeft className="h-5 w-5" aria-hidden="true" /> Back
         </Button>
       ) : (
         <Button variant="ghost" onClick={onDone}>
@@ -563,7 +563,7 @@ export function ComposerPreview({
       <div className="relative h-full w-full sm:aspect-[9/16] sm:h-[calc(100dvh-112px)] sm:w-auto">{children}</div>
       <div className="absolute inset-x-0 top-0 flex items-center gap-2 bg-gradient-to-b from-black/60 to-transparent px-2 pb-6 pt-[max(8px,env(safe-area-inset-top))]">
         <Button variant="secondary" size="sm" onClick={onBack}>
-          <ArrowLeft className="h-5 w-5" aria-hidden="true" /> Back to edit
+          <ChevronLeft className="h-5 w-5" aria-hidden="true" /> Back to edit
         </Button>
         <span className="flex-1 truncate text-center text-sm font-medium text-white">Preview</span>
         <Button size="sm" onClick={onPost} disabled={!ready} loading={posting} loadingText="Posting…">

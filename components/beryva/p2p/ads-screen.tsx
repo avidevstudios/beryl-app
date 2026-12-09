@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowLeft } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { TopBar } from "@/components/ui/top-bar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
@@ -38,19 +38,19 @@ export function AdsScreen() {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-6">
-      <div className="flex items-center gap-2">
-        <a href="/wallet/p2p" className="inline-flex min-h-tap items-center gap-1.5 rounded text-sm font-medium text-text hover:underline">
-          <ArrowLeft className="h-5 w-5" aria-hidden="true" /> P2P
-        </a>
-        <span className="flex-1" />
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-5 pb-6 pt-6">
+      <TopBar
+        title="My ads"
+        backHref="/wallet/p2p"
+        backLabel="Back to P2P"
+        actions={
+          <Button size="sm" onClick={() => setEditing("new")}>
+            Post an ad
+          </Button>
+        }
+      />
+      <div className="-mt-1 flex flex-wrap gap-2">
         <TestnetBadge />
-      </div>
-      <div className="flex items-center gap-2">
-        <h1 className="flex-1 font-display text-xl font-semibold text-text">My ads</h1>
-        <Button size="sm" onClick={() => setEditing("new")}>
-          Post an ad
-        </Button>
       </div>
       {error && <Notice tone="warning">{error}</Notice>}
       {ads.isLoading ? (

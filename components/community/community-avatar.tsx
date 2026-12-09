@@ -23,14 +23,14 @@ export function CommunityAvatar({
       alt=""
       width={size}
       height={size}
-      className={cn("shrink-0 rounded-lg object-cover", className)}
+      className={cn("shrink-0 rounded-[16px] object-cover", className)}
       style={{ width: size, height: size }}
     />
   ) : (
     <span
       aria-hidden="true"
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-lg bg-surface-raised font-medium text-text",
+        "inline-flex shrink-0 items-center justify-center rounded-[16px] bg-avatar font-extrabold text-light",
         className,
       )}
       style={{

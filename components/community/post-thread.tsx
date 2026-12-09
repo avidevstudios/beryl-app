@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, MessageCircle } from "lucide-react";
+import { backButtonClass } from "@/components/ui/top-bar";
+import { ChevronLeft, MessageCircle } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { buttonVariants } from "@/components/ui/button";
@@ -28,9 +29,9 @@ export function PostThread({ postId, slug }: { postId: string; slug: string }) {
         <Link
           href={`/channels/c/${slug}`}
           aria-label="Back to the community"
-          className="flex h-11 w-11 items-center justify-center rounded-full text-text hover:bg-surface-raised"
+          className={backButtonClass}
         >
-          <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+          <ChevronLeft className="h-5 w-5" strokeWidth={2.2} aria-hidden="true" />
         </Link>
         <h1 className="text-section text-text">Post</h1>
       </div>

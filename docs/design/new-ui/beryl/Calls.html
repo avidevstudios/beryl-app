@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beryl calls</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,sans-serif}
+a{color:#00F0D0;text-decoration:none}a:hover{color:#6ff7e4}
+button{font-family:Inter,sans-serif}
+.tab{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:500;color:#8FA6B0;min-width:56px;padding:8px 6px;border-radius:16px}
+.tab:hover{color:#FFFFFF}
+.chip{height:36px;padding:0 14px;border-radius:18px;font-size:13px;font-weight:600;cursor:pointer}
+.ib{width:44px;height:44px;border-radius:22px;background:#0E2128;border:1px solid rgba(140,220,230,.14);display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;flex:none}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid rgba(140,220,230,.10);color:#FFFFFF}
+.row:last-child{border-bottom:0}
+.av{border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none;color:#CCEDF2;background:#0a2530}
+.lbl{font-size:12px;color:#8FA6B0}
+.sec{margin:22px 0 10px;font-size:12px;font-weight:600;letter-spacing:1.4px;color:#8FA6B0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; color: #FFFFFF; background: #001020; padding: 24px 20px 0; display: flex; flex-direction: column">
+
+<div style="display: flex; align-items: center; justify-content: space-between"><h1 style="margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.5px">Calls</h1><a class="ib" href="Main.dc.html" aria-label="New call"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 18px">
+<a href="InCall.dc.html" style="background: #0E2128; border: 1px solid rgba(140,220,230,.12); border-radius: 20px; border-radius: 18px; padding: 14px; display: flex; align-items: center; gap: 10px; color: #FFFFFF; font-size: 14px; font-weight: 600"><span style="width: 38px; height: 38px; border-radius: 19px; background: rgba(0,240,208,.12); display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"></path></svg></span>Voice call</a>
+<a href="InCall.dc.html" style="background: #0E2128; border: 1px solid rgba(140,220,230,.12); border-radius: 20px; border-radius: 18px; padding: 14px; display: flex; align-items: center; gap: 10px; color: #FFFFFF; font-size: 14px; font-weight: 600"><span style="width: 38px; height: 38px; border-radius: 19px; background: rgba(0,240,208,.12); display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="3"></rect><path d="M16 10l5-3v10l-5-3"></path></svg></span>Video call</a>
+</div>
+<div class="sec">RECENT</div>
+<div style="background: #0E2128; border: 1px solid rgba(140,220,230,.12); border-radius: 20px; padding: 2px 16px"><div class="row"><span class="av" style="width: 46px; height: 46px; font-size: 14px; background: #0a2530; ">KO</span><span style="flex: 1"><span style="display: block; font-size: 15px; font-weight: 600; color: #FFFFFF">Kemi Okafor</span><span style="display: flex; align-items: center; gap: 5px; font-size: 12px; color: #8FA6B0"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8FA6B0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 7 7 17M15 17H7V9"></path></svg>Incoming · 12:20</span></span><a class="ib" href="InCall.dc.html" aria-label="Call Kemi Okafor"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="3"></rect><path d="M16 10l5-3v10l-5-3"></path></svg></a></div><div class="row"><span class="av" style="width: 46px; height: 46px; font-size: 14px; background: #0a2530; ">DB</span><span style="flex: 1"><span style="display: block; font-size: 15px; font-weight: 600; color: #FF8A98">Dayo Bello</span><span style="display: flex; align-items: center; gap: 5px; font-size: 12px; color: #FF8A98"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FF8A98" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 7 7 17M15 17H7V9"></path></svg>Missed · Yesterday</span></span><a class="ib" href="InCall.dc.html" aria-label="Call Dayo Bello"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"></path></svg></a></div><div class="row"><span class="av" style="width: 46px; height: 46px; font-size: 14px; background: #0a2530; ">AN</span><span style="flex: 1"><span style="display: block; font-size: 15px; font-weight: 600; color: #FFFFFF">Ada Nwosu</span><span style="display: flex; align-items: center; gap: 5px; font-size: 12px; color: #8FA6B0"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8FA6B0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"></path></svg>Outgoing · Yesterday</span></span><a class="ib" href="InCall.dc.html" aria-label="Call Ada Nwosu"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"></path></svg></a></div><div class="row"><span class="av" style="width: 46px; height: 46px; font-size: 14px; background: #0a2530; ">SF</span><span style="flex: 1"><span style="display: block; font-size: 15px; font-weight: 600; color: #FFFFFF">Saturday football</span><span style="display: flex; align-items: center; gap: 5px; font-size: 12px; color: #8FA6B0"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8FA6B0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"></path></svg>Outgoing · Mon</span></span><a class="ib" href="InCall.dc.html" aria-label="Call Saturday football"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="3"></rect><path d="M16 10l5-3v10l-5-3"></path></svg></a></div><div class="row"><span class="av" style="width: 46px; height: 46px; font-size: 14px; background: #0a2530; ">TA</span><span style="flex: 1"><span style="display: block; font-size: 15px; font-weight: 600; color: #FFFFFF">Tolu Adeyemi</span><span style="display: flex; align-items: center; gap: 5px; font-size: 12px; color: #8FA6B0"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8FA6B0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 7 7 17M15 17H7V9"></path></svg>Incoming · Sun</span></span><a class="ib" href="InCall.dc.html" aria-label="Call Tolu Adeyemi"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"></path></svg></a></div></div>
+<nav aria-label="Main" style="position: absolute; left: 14px; right: 14px; bottom: 16px; height: 68px; border-radius: 26px; background: #0E2128; border: 1px solid rgba(140,220,230,.14); display: flex; justify-content: space-around; align-items: center">
+<a class="tab" href="Status.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="4 3"></circle><circle cx="12" cy="12" r="4"></circle></svg>Status</a>
+<a class="tab" href="Main.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"></path></svg>Chats</a>
+<a class="tab" href="Explore.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"></rect><path d="M10 9l5 3-5 3z"></path></svg>Explore</a>
+<a class="tab" href="Calls.dc.html" style="color: #FFFFFF; background: rgba(0,240,208,.14)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"></path></svg>Calls</a>
+<a class="tab" href="Wallet.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"></rect><path d="M16 12.5h2M3 9h15"></path></svg>Wallet</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

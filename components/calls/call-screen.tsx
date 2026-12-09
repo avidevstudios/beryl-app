@@ -87,16 +87,16 @@ function RoundButton({
         onClick={onClick}
         aria-label={label}
         className={cn(
-          "flex h-14 w-14 items-center justify-center rounded-full transition focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70",
-          tone === "danger" && "bg-red-600 text-white hover:bg-red-500",
-          tone === "accept" && "bg-green-600 text-white hover:bg-green-500",
-          tone === "neutral" && "bg-white/15 text-white hover:bg-white/25",
-          tone === "active" && "bg-white text-slate-900 hover:bg-white/90"
+          "flex h-[58px] w-[58px] items-center justify-center rounded-full transition focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70",
+          tone === "danger" && "bg-[#e5485d] text-white hover:bg-[#d23b50]",
+          tone === "accept" && "bg-accent text-on-accent hover:bg-accent-hover",
+          tone === "neutral" && "border border-line/20 bg-surface/90 text-white hover:bg-surface-raised",
+          tone === "active" && "bg-light text-on-accent hover:bg-white"
         )}
       >
         {children}
       </button>
-      <span className="text-xs text-white/70" aria-hidden="true">
+      <span className="text-xs text-light" aria-hidden="true">
         {label}
       </span>
     </div>
@@ -148,7 +148,7 @@ export function CallScreen({ call, actions }: CallScreenProps) {
           ? `Group ${call.type === "video" ? "video" : "voice"} call in ${call.group.name}`
           : `${call.type === "video" ? "Video" : "Voice"} call with ${call.peer.name}`
       }
-      className="overlay-dark fixed inset-0 z-50 flex flex-col items-center justify-between bg-slate-950 px-6 py-10 text-white focus:outline-none"
+      className="overlay-dark fixed inset-0 z-50 flex flex-col items-center justify-between bg-bg px-6 py-10 text-white focus:outline-none"
     >
       {showVideo && (
         <video
@@ -156,27 +156,27 @@ export function CallScreen({ call, actions }: CallScreenProps) {
           autoPlay
           playsInline
           data-testid="remote-video"
-          className="absolute inset-0 h-full w-full bg-black object-cover"
+          className="absolute inset-0 h-full w-full bg-bg-deep object-cover"
         />
       )}
       {/* Voice calls play the other side through an audio element (video calls through the video). */}
       {!showVideo && inCall && !call.group && <audio ref={remoteAudio} autoPlay data-testid="remote-audio" />}
 
       <div className={cn("relative z-10 flex flex-col items-center gap-3 text-center", showVideo && "self-start items-start text-left")}>
-        <p className="text-xs uppercase tracking-wider text-white/60">
+        <p className="text-xs uppercase tracking-wider text-text-2">
           {call.group ? "Group " : ""}
           {call.type === "video" ? "video call" : "voice call"}
         </p>
         {!showVideo && !groupGrid && (
           <Avatar src={call.group ? call.group.avatarUrl : call.peer.avatarUrl} name={call.group?.name ?? call.peer.name} size="xl" />
         )}
-        <h2 className="text-2xl font-semibold">{call.group?.name ?? call.peer.name}</h2>
-        <p className="text-sm text-white/70" aria-live="polite">
+        <h2 className="text-2xl font-extrabold">{call.group?.name ?? call.peer.name}</h2>
+        <p className="text-sm text-light" aria-live="polite">
           {statusLine(call, elapsed)}
         </p>
-        {call.notice && <p className="max-w-xs rounded bg-white/10 px-3 py-1.5 text-xs text-white/80">{call.notice}</p>}
+        {call.notice && <p className="max-w-xs rounded-chip bg-surface/85 px-3 py-1.5 text-xs text-white/80">{call.notice}</p>}
         {call.error && (
-          <p role="alert" className="max-w-xs rounded bg-red-600/20 px-3 py-1.5 text-sm text-red-200">
+          <p role="alert" className="max-w-xs rounded bg-danger/15 px-3 py-1.5 text-sm text-danger">
             {call.error}
           </p>
         )}
@@ -196,7 +196,7 @@ export function CallScreen({ call, actions }: CallScreenProps) {
           muted // never play your own microphone back (echo)
           data-testid="local-video"
           className={cn(
-            "absolute right-4 top-4 z-10 h-40 w-28 rounded-xl border border-white/20 bg-black object-cover sm:h-48 sm:w-36",
+            "absolute right-4 top-4 z-10 h-40 w-28 rounded-[18px] border-2 border-light/35 bg-surface object-cover sm:h-48 sm:w-36",
             call.cameraOff && "opacity-0"
           )}
         />

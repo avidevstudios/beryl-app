@@ -33,18 +33,19 @@ export function PaymentBubble({ payment, isMine }: { payment: PaymentRef; isMine
   const amount = meta ? formatAmount(BigInt(payment.amount), meta.decimals, 8) : payment.amount;
   const view = q.data?.payment;
   const status = view?.status ?? "pending";
-  const muted = isMine ? "text-bubble-sent-meta" : "text-text-muted";
+  const muted = "text-text-muted";
   const title = view?.isRecipient ? `Sent you ${amount} ${payment.asset}` : isMine ? `Sent ${amount} ${payment.asset}` : `Payment of ${amount} ${payment.asset}`;
 
   const body = (
-    <span className="flex items-start gap-3">
-      <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full", isMine ? "bg-on-accent/10" : "bg-bg")} aria-hidden="true">
-        <Coins className="h-5 w-5" />
+    // Phase UI: the Chat design's payment card: a teal coin circle, the amount, the network, the status in teal.
+    <span className="flex items-start gap-2.5">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent/14 text-accent" aria-hidden="true">
+        <Coins className="h-[18px] w-[18px]" />
       </span>
       <span className="flex min-w-0 flex-col">
-        <span className="text-sm font-medium">{title}</span>
-        <span className={cn("text-xs", muted)}>{meta ? `${meta.name}, test network` : "Test network"}</span>
-        <span className="mt-1 flex items-center gap-1 text-xs font-medium" aria-live="polite">
+        <span className="text-[15px] font-bold">{title}</span>
+        <span className={cn("text-xs", muted)}>{meta ? `${meta.name}, test network · via BitKorra` : "Test network · via BitKorra"}</span>
+        <span className={cn("mt-1.5 flex items-center gap-1 text-[11px] font-semibold", status === "failed" ? "text-danger" : status === "confirmed" ? "text-accent" : "text-text-2")} aria-live="polite">
           {status === "confirmed" ? (
             <Check className="h-3.5 w-3.5" aria-hidden="true" />
           ) : status === "failed" ? (

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beryl notifications</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,sans-serif}
+a{color:#00F0D0;text-decoration:none}a:hover{color:#6ff7e4}
+button{font-family:Inter,sans-serif}
+.tab{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:500;color:#8FA6B0;min-width:56px;padding:8px 6px;border-radius:16px}
+.tab:hover{color:#FFFFFF}
+.chip{height:36px;padding:0 14px;border-radius:18px;font-size:13px;font-weight:600;cursor:pointer}
+.ib{width:44px;height:44px;border-radius:22px;background:#0E2128;border:1px solid rgba(140,220,230,.14);display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;flex:none}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid rgba(140,220,230,.10);color:#FFFFFF}
+.row:last-child{border-bottom:0}
+.av{border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none;color:#CCEDF2;background:#0a2530}
+.lbl{font-size:12px;color:#8FA6B0}
+.sec{margin:22px 0 10px;font-size:12px;font-weight:600;letter-spacing:1.4px;color:#8FA6B0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; color: #FFFFFF; background: #001020; padding: 24px 20px 0; display: flex; flex-direction: column">
+
+<div style="display: flex; align-items: center; gap: 12px"><a class="ib" href="Main.dc.html" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#CCEDF2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></a><h1 style="margin: 0; font-size: 20px; font-weight: 700; flex: 1">Notifications</h1><button style="background: transparent; border: 0; color: #00F0D0; font-size: 13px; font-weight: 600; cursor: pointer">Mark all read</button></div>
+<div class="sec">NEW</div>
+<div style="background: #0E2128; border: 1px solid rgba(140,220,230,.12); border-radius: 20px; padding: 2px 16px"><div class="row"><span style="position: relative"><span class="av" style="width: 44px; height: 44px; font-size: 14px; background: #0a2530; ">KO</span><span style="position: absolute; right: -4px; bottom: -4px; width: 22px; height: 22px; border-radius: 11px; background: #0E2128; border: 2px solid #001020; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.6 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1 0-2-.5-2.5-1.5M12 6.5V8M12 16v1.5"></path></svg></span></span><span style="flex: 1; font-size: 14px; line-height: 1.4"><b>Kemi Okafor</b> tipped you 0.001 SOL<span style="display: block; font-size: 12px; color: #8FA6B0; margin-top: 2px">2 min ago</span></span><span style="width: 8px; height: 8px; border-radius: 4px; background: #00F0D0; flex: none"></span></div><div class="row"><span style="position: relative"><span class="av" style="width: 44px; height: 44px; font-size: 14px; background: #0a2530; ">AN</span><span style="position: absolute; right: -4px; bottom: -4px; width: 22px; height: 22px; border-radius: 11px; background: #0E2128; border: 2px solid #001020; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FF8A98" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"></path></svg></span></span><span style="flex: 1; font-size: 14px; line-height: 1.4"><b>Ada Nwosu</b> liked your post<span style="display: block; font-size: 12px; color: #8FA6B0; margin-top: 2px">15 min ago</span></span><span style="width: 8px; height: 8px; border-radius: 4px; background: #00F0D0; flex: none"></span></div></div>
+<div class="sec">EARLIER</div>
+<div style="background: #0E2128; border: 1px solid rgba(140,220,230,.12); border-radius: 20px; padding: 2px 16px"><div class="row"><span style="position: relative"><span class="av" style="width: 44px; height: 44px; font-size: 14px; background: #0a2530; ">TA</span><span style="position: absolute; right: -4px; bottom: -4px; width: 22px; height: 22px; border-radius: 11px; background: #0E2128; border: 2px solid #001020; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"></path></svg></span></span><span style="flex: 1; font-size: 14px; line-height: 1.4"><b>Tolu Adeyemi</b> replied in Lagos devs<span style="display: block; font-size: 12px; color: #8FA6B0; margin-top: 2px">1 h ago</span></span></div><div class="row"><span style="position: relative"><span class="av" style="width: 44px; height: 44px; font-size: 14px; background: #0a2530; ">DB</span><span style="position: absolute; right: -4px; bottom: -4px; width: 22px; height: 22px; border-radius: 11px; background: #0E2128; border: 2px solid #001020; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2 20c0-3.5 3-5.5 7-5.5s7 2 7 5.5M16 4a3.5 3.5 0 0 1 0 7M22 20c0-3-2-5-5-5.5"></path></svg></span></span><span style="flex: 1; font-size: 14px; line-height: 1.4"><b>Dayo Bello</b> added you to Saturday football<span style="display: block; font-size: 12px; color: #8FA6B0; margin-top: 2px">Yesterday</span></span></div><div class="row"><span style="position: relative"><span class="av" style="width: 44px; height: 44px; font-size: 14px; background: #0a2530; ">CE</span><span style="position: absolute; right: -4px; bottom: -4px; width: 22px; height: 22px; border-radius: 11px; background: #0E2128; border: 2px solid #001020; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 7.5-2"></path></svg></span></span><span style="flex: 1; font-size: 14px; line-height: 1.4"><b>Chidi Eze</b> unlocked your paid post<span style="display: block; font-size: 12px; color: #8FA6B0; margin-top: 2px">Yesterday</span></span></div><div class="row"><span style="position: relative"><span class="av" style="width: 44px; height: 44px; font-size: 14px; background: #0a2530; ">KO</span><span style="position: absolute; right: -4px; bottom: -4px; width: 22px; height: 22px; border-radius: 11px; background: #0E2128; border: 2px solid #001020; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"></path></svg></span></span><span style="flex: 1; font-size: 14px; line-height: 1.4">Missed call from <b>Kemi Okafor</b><span style="display: block; font-size: 12px; color: #8FA6B0; margin-top: 2px">Mon</span></span></div></div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

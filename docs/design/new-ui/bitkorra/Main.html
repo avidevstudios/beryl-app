@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BitKorra wallet home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,sans-serif}
+a{color:#00F0D0;text-decoration:none}a:hover{color:#6ff7e4}
+.tab{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:500;color:#8FA6B0;min-width:56px;padding:8px 6px;border-radius:16px}
+.tab:hover{color:#FFFFFF}
+.chip{height:38px;padding:0 15px;border-radius:19px;font-size:13px;font-weight:600;font-family:Inter,sans-serif;cursor:pointer}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid rgba(140,220,230,.10)}
+.row:last-child{border-bottom:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 1800px; box-sizing: border-box; position: relative; overflow: hidden; color: #FFFFFF; background: #001020; padding: 28px 22px 0; display: flex; flex-direction: column">
+
+<div style="display: flex; align-items: center; justify-content: space-between">
+<div style="display: flex; align-items: center; gap: 10px">
+<div style="width: 38px; height: 38px; border-radius: 12px; background: #00F0D0; color: #00222a; font-weight: 800; font-size: 22px; display: flex; align-items: center; justify-content: center">K</div>
+<div style="font-size: 20px; font-weight: 700; letter-spacing: -0.3px">bitkorra<span style="color: #00F0D0">.</span></div>
+</div>
+<div style="display: flex; gap: 10px">
+<a href="Notifications.dc.html" aria-label="Notifications, 2 new" style="width: 44px; height: 44px; border-radius: 22px; background: #0E2128; border: 1px solid rgba(140,220,230,.14); display: flex; align-items: center; justify-content: center; position: relative; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#CCEDF2" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10 21a2 2 0 0 0 4 0"></path></svg><span style="position: absolute; top: 9px; right: 10px; min-width: 16px; height: 16px; border-radius: 8px; background: #00F0D0; color: #00222a; font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center">2</span></a>
+<a href="Settings.dc.html" aria-label="Your account" style="width: 44px; height: 44px; box-sizing: border-box; border-radius: 22px; background: #0a2530; border: 1px solid rgba(0,240,208,.4); color: #CCEDF2; font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: center">A</a>
+</div>
+</div>
+
+<div style="margin-top: 16px; display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; border-radius: 14px; background: rgba(0,240,208,.08); border: 1px solid rgba(0,240,208,.25); font-size: 12px; line-height: 1.45; color: #CCEDF2"><span style="width: 7px; height: 7px; border-radius: 4px; background: #00F0D0; margin-top: 5px; flex: none"></span><span>Test networks only: Ethereum Sepolia, Solana devnet and Bitcoin signet. Test coins have no real value.</span></div>
+
+<div style="margin-top: 20px; display: flex; align-items: center; justify-content: space-between">
+<div style="font-size: 13px; color: #8FA6B0">Portfolio value</div>
+<div style="display: flex; padding: 3px; border-radius: 16px; background: #0E2128; border: 1px solid rgba(140,220,230,.14)">
+<button onClick="{{ ngn }}" style="{{ ngnStyle }}">NGN</button>
+<button onClick="{{ usd }}" style="{{ usdStyle }}">USD</button>
+</div>
+</div>
+<h1 style="margin: 6px 0 0; font-size: 40px; font-weight: 800; letter-spacing: -1.2px">{{ total }}</h1>
+<div style="font-size: 13px; color: #8FA6B0; margin-top: 2px"><span style="color: #FF8A98">{{ change }}</span> in 24 hours</div>
+<div style="font-size: 11px; color: #8FA6B0; margin-top: 6px">Rate from CoinGecko: 1 USD ≈ ₦1,347.21 · Updated 1:56 AM</div>
+
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 20px">
+<a href="Send.dc.html" style="background: #CCEDF2; color: #00222a; border-radius: 18px; padding: 14px 0 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 12px; font-weight: 600"><span style="width: 36px; height: 36px; border-radius: 18px; background: rgba(0,34,42,.12); display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00222a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"></path></svg></span>Send</a>
+<a href="Receive.dc.html" style="background: #0E2128; border: 1px solid rgba(140,220,230,.12); border-radius: 22px; border-radius: 18px; color: #FFFFFF; padding: 14px 0 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 12px; font-weight: 600"><span style="width: 36px; height: 36px; border-radius: 18px; background: rgba(0,240,208,.12); display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 7 7 17M15 17H7V9"></path></svg></span>Receive</a>
+<a href="Swap.dc.html" style="background: #0E2128; border: 1px solid rgba(140,220,230,.12); border-radius: 22px; border-radius: 18px; color: #FFFFFF; padding: 14px 0 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 12px; font-weight: 600"><span style="width: 36px; height: 36px; border-radius: 18px; background: rgba(0,240,208,.12); display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3"></path></svg></span>Swap</a>
+<a href="Names.dc.html" style="background: #0E2128; border: 1px solid rgba(140,220,230,.12); border-radius: 22px; border-radius: 18px; color: #FFFFFF; padding: 14px 0 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 12px; font-weight: 600"><span style="width: 36px; height: 36px; border-radius: 18px; background: rgba(0,240,208,.12); display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M16 12v1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.5 7.1"></path></svg></span>Names</a>
+<a href="P2P.dc.html" style="background: #0E2128; border: 1px solid rgba(140,220,230,.12); border-radius: 22px; border-radius: 18px; color: #FFFFFF; padding: 14px 0 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 12px; font-weight: 600"><span style="width: 36px; height: 36px; border-radius: 18px; background: rgba(0,240,208,.12); display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="9" r="3"></circle><circle cx="17" cy="9" r="3"></circle><path d="M3 19c0-3 2.5-5 5-5s5 2 5 5M12 19c0-3 2.5-5 5-5s4 2 4 5"></path></svg></span>P2P</a>
+<a href="Creator.dc.html" style="background: #0E2128; border: 1px solid rgba(140,220,230,.12); border-radius: 22px; border-radius: 18px; color: #FFFFFF; padding: 14px 0 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 12px; font-weight: 600"><span style="width: 36px; height: 36px; border-radius: 18px; background: rgba(0,240,208,.12); display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"></path></svg></span>Creator</a>
+<a href="Activity.dc.html" style="background: #0E2128; border: 1px solid rgba(140,220,230,.12); border-radius: 22px; border-radius: 18px; color: #FFFFFF; padding: 14px 0 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 12px; font-weight: 600"><span style="width: 36px; height: 36px; border-radius: 18px; background: rgba(0,240,208,.12); display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span>History</a>
+<a href="Security.dc.html" style="background: #0E2128; border: 1px solid rgba(140,220,230,.12); border-radius: 22px; border-radius: 18px; color: #FFFFFF; padding: 14px 0 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 12px; font-weight: 600"><span style="width: 36px; height: 36px; border-radius: 18px; background: rgba(0,240,208,.12); display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"></path></svg></span>Security</a>
+</div>
+
+<div style="margin-top: 18px; background: #0E2128; border: 1px solid rgba(140,220,230,.12); border-radius: 22px; padding: 16px">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<div><div style="font-size: 13px; color: #8FA6B0">Naira balance <span style="margin-left: 6px; padding: 2px 8px; border-radius: 8px; background: rgba(255,189,92,.14); color: #ffcf85; font-size: 11px; font-weight: 600">Sandbox</span></div><div style="margin-top: 4px; font-size: 24px; font-weight: 800">₦0.00</div></div>
+<a href="Naira.dc.html" style="height: 40px; padding: 0 16px; border-radius: 20px; background: #CCEDF2; color: #00222a; font-weight: 700; font-size: 13px; display: flex; align-items: center">Open naira</a>
+</div>
+<div style="margin-top: 8px; font-size: 12px; color: #B5C7CE">Verify your phone to get a naira account.</div>
+</div>
+
+<div style="display: flex; justify-content: space-between; align-items: baseline; margin: 24px 0 10px"><h2 style="margin: 0; font-size: 17px; font-weight: 700">Your coins</h2></div>
+<div style="background: #0E2128; border: 1px solid rgba(140,220,230,.12); border-radius: 22px; padding: 2px 16px">
+<a href="Coin.dc.html" class="row" style="color: #FFFFFF"><div style="width: 40px; height: 40px; border-radius: 20px; background: #1d2a4a; color: #a9bcff; font-weight: 800; display: flex; align-items: center; justify-content: center">Ξ</div><div style="flex: 1"><div style="font-size: 15px; font-weight: 600">Ethereum</div><div style="font-size: 12px; color: #8FA6B0">Sepolia · ETH</div></div><div style="text-align: right"><div style="font-size: 15px; font-weight: 600">0.002</div><div style="font-size: 12px; color: #8FA6B0">{{ v.ethereum }}</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8FA6B0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></a>
+<a href="Coin.dc.html" class="row" style="color: #FFFFFF"><div style="width: 40px; height: 40px; border-radius: 20px; background: #0f2f4d; color: #7fc0ff; font-weight: 800; display: flex; align-items: center; justify-content: center">$</div><div style="flex: 1"><div style="font-size: 15px; font-weight: 600">USD Coin</div><div style="font-size: 12px; color: #8FA6B0">Sepolia · USDC</div></div><div style="text-align: right"><div style="font-size: 15px; font-weight: 600">1.00</div><div style="font-size: 12px; color: #8FA6B0">{{ v.usd }}</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8FA6B0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></a>
+<a href="Coin.dc.html" class="row" style="color: #FFFFFF"><div style="width: 40px; height: 40px; border-radius: 20px; background: #2a1f45; color: #cfa6ff; font-weight: 800; display: flex; align-items: center; justify-content: center">◎</div><div style="flex: 1"><div style="font-size: 15px; font-weight: 600">Solana</div><div style="font-size: 12px; color: #8FA6B0">Devnet · SOL</div></div><div style="text-align: right"><div style="font-size: 15px; font-weight: 600">0.051</div><div style="font-size: 12px; color: #8FA6B0">{{ v.solana }}</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8FA6B0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></a>
+<a href="Coin.dc.html" class="row" style="color: #FFFFFF"><div style="width: 40px; height: 40px; border-radius: 20px; background: #3a2a10; color: #ffbd5c; font-weight: 800; display: flex; align-items: center; justify-content: center">₿</div><div style="flex: 1"><div style="font-size: 15px; font-weight: 600">Bitcoin</div><div style="font-size: 12px; color: #8FA6B0">Signet · BTC</div></div><div style="text-align: right"><div style="font-size: 15px; font-weight: 600">0.00</div><div style="font-size: 12px; color: #8FA6B0">{{ v.bitcoin }}</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8FA6B0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></a>
+</div>
+
+<div style="display: flex; justify-content: space-between; align-items: baseline; margin: 24px 0 10px"><h2 style="margin: 0; font-size: 17px; font-weight: 700">Latest activity</h2><a href="Activity.dc.html" style="font-size: 13px; font-weight: 600">See all</a></div>
+<div style="background: #0E2128; border: 1px solid rgba(140,220,230,.12); border-radius: 22px; padding: 2px 16px">
+<div class="row"><div style="width: 38px; height: 38px; border-radius: 19px; background: rgba(0,240,208,.14); display: flex; align-items: center; justify-content: center; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 7 7 17M15 17H7V9"></path></svg></div><div style="flex: 1; min-width: 0"><div style="font-size: 14px; font-weight: 600">Received SOL</div><div style="font-size: 12px; color: #8FA6B0">From A7NQ…Mi9z</div></div><div style="text-align: right"><div style="font-size: 14px; font-weight: 700; color: #00F0D0">+0.0039724 SOL</div><div style="font-size: 11px; color: #8FA6B0">Nov 8, 12:52</div></div></div>
+<div class="row"><div style="width: 38px; height: 38px; border-radius: 19px; background: rgba(0,240,208,.14); display: flex; align-items: center; justify-content: center; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 7 7 17M15 17H7V9"></path></svg></div><div style="flex: 1; min-width: 0"><div style="font-size: 14px; font-weight: 600">Received USDC</div><div style="font-size: 12px; color: #8FA6B0">From 0xef81…125D</div></div><div style="text-align: right"><div style="font-size: 14px; font-weight: 700; color: #00F0D0">+1 USDC</div><div style="font-size: 11px; color: #8FA6B0">Nov 7, 11:33</div></div></div>
+<div class="row"><div style="width: 38px; height: 38px; border-radius: 19px; background: rgba(0,240,208,.14); display: flex; align-items: center; justify-content: center; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 7 7 17M15 17H7V9"></path></svg></div><div style="flex: 1; min-width: 0"><div style="font-size: 14px; font-weight: 600">Received ETH</div><div style="font-size: 12px; color: #8FA6B0">From 0xef81…125D</div></div><div style="text-align: right"><div style="font-size: 14px; font-weight: 700; color: #00F0D0">+0.002 ETH</div><div style="font-size: 11px; color: #8FA6B0">Nov 7, 11:32</div></div></div>
+</div>
+
+<div style="display: flex; justify-content: space-between; align-items: baseline; margin: 24px 0 10px"><h2 style="margin: 0; font-size: 17px; font-weight: 700">Linked wallets</h2><span style="font-size: 13px; color: #8FA6B0">0 of 5</span></div>
+<div style="background: #0E2128; border: 1px solid rgba(140,220,230,.12); border-radius: 22px; padding: 16px; display: flex; gap: 12px; align-items: center">
+<div style="width: 40px; height: 40px; border-radius: 20px; background: rgba(0,240,208,.12); display: flex; align-items: center; justify-content: center; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg></div>
+<div style="flex: 1; font-size: 12px; line-height: 1.45; color: #B5C7CE">Link an Ethereum wallet you already use, like MetaMask. You sign a message to prove it's yours. Nothing is sent.</div>
+<button style="height: 40px; padding: 0 14px; border-radius: 20px; background: #0E2128; border: 1px solid rgba(0,240,208,.4); color: #00F0D0; font-weight: 700; font-size: 13px; font-family: Inter, sans-serif; cursor: pointer; flex: none">Link</button>
+</div>
+
+<div style="display: flex; justify-content: space-between; align-items: baseline; margin: 24px 0 10px"><h2 style="margin: 0; font-size: 17px; font-weight: 700">Get free test coins</h2></div>
+<div style="background: #0E2128; border: 1px solid rgba(140,220,230,.12); border-radius: 22px; padding: 2px 16px">
+<a href="https://faucet.solana.com" class="row" style="color: #FFFFFF"><div style="width: 34px; height: 34px; border-radius: 17px; background: rgba(0,240,208,.10); display: flex; align-items: center; justify-content: center; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"></path></svg></div><div style="flex: 1"><div style="font-size: 14px; font-weight: 600">Google Cloud faucet</div><div style="font-size: 12px; color: #8FA6B0">Sepolia ETH</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8FA6B0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path></svg></a>
+<a href="https://faucet.solana.com" class="row" style="color: #FFFFFF"><div style="width: 34px; height: 34px; border-radius: 17px; background: rgba(0,240,208,.10); display: flex; align-items: center; justify-content: center; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"></path></svg></div><div style="flex: 1"><div style="font-size: 14px; font-weight: 600">Circle faucet</div><div style="font-size: 12px; color: #8FA6B0">Test USDC on Ethereum Sepolia</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8FA6B0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path></svg></a>
+<a href="https://faucet.solana.com" class="row" style="color: #FFFFFF"><div style="width: 34px; height: 34px; border-radius: 17px; background: rgba(0,240,208,.10); display: flex; align-items: center; justify-content: center; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"></path></svg></div><div style="flex: 1"><div style="font-size: 14px; font-weight: 600">Solana faucet</div><div style="font-size: 12px; color: #8FA6B0">Devnet SOL</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8FA6B0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path></svg></a>
+<a href="https://faucet.solana.com" class="row" style="color: #FFFFFF"><div style="width: 34px; height: 34px; border-radius: 17px; background: rgba(0,240,208,.10); display: flex; align-items: center; justify-content: center; flex: none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"></path></svg></div><div style="flex: 1"><div style="font-size: 14px; font-weight: 600">Signet faucet</div><div style="font-size: 12px; color: #8FA6B0">Signet BTC</div></div><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8FA6B0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path></svg></a>
+</div>
+
+<p style="margin: 18px 4px 0; font-size: 12px; line-height: 1.5; color: #8FA6B0">BitKorra will never ask for your recovery phrase or private key. Your keys are made and kept on your devices, and BitKorra can never recover a lost phrase.</p>
+<nav aria-label="Main" style="position: absolute; left: 14px; right: 14px; bottom: 16px; height: 68px; border-radius: 26px; background: rgba(14,33,40,.95); border: 1px solid rgba(140,220,230,.12); display: flex; justify-content: space-around; align-items: center">
+<a class="tab" href="Main.dc.html" style="color: #FFFFFF; background: rgba(0,240,208,.16)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"></rect><path d="M16 12.5h2M3 9h15"></path></svg>Wallet</a>
+<a class="tab" href="Swap.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3"></path></svg>Swap</a>
+<a class="tab" href="P2P.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="9" r="3"></circle><circle cx="17" cy="9" r="3"></circle><path d="M3 19c0-3 2.5-5 5-5s5 2 5 5M12 19c0-3 2.5-5 5-5s4 2 4 5"></path></svg>P2P</a>
+<a class="tab" href="Names.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M16 12v1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.5 7.1"></path></svg>Names</a>
+<a class="tab" href="Activity.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Activity</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1800}}'>
+class Component extends DCLogic {
+renderVals() {
+const cur = (this.state && this.state.cur) || 'NGN';
+const b = 'height: 30px; padding: 0 12px; border-radius: 13px; border: 0; font-size: 12px; font-weight: 700; font-family: Inter, sans-serif; cursor: pointer; ';
+const on = b + 'background: #00F0D0; color: #00222a';
+const off = b + 'background: transparent; color: #8FA6B0';
+const ngnV = { ethereum: '₦6,016.57', usd: '₦1,346.53', solana: '₦6,136.73', bitcoin: '₦0.00' };
+const usdV = { ethereum: '$4.47', usd: '$1.00', solana: '$4.55', bitcoin: '$0.00' };
+return {
+ngn: () => this.setState({ cur: 'NGN' }), usd: () => this.setState({ cur: 'USD' }),
+ngnStyle: cur === 'NGN' ? on : off, usdStyle: cur === 'USD' ? on : off,
+total: cur === 'NGN' ? '₦13,499.83' : '$10.02',
+change: cur === 'NGN' ? '-₦72.00 (-0.53%)' : '-$0.05 (-0.53%)',
+v: cur === 'NGN' ? ngnV : usdV
+};
+}
+}
+</script>
+</body>
+</html>

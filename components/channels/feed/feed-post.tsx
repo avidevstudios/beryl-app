@@ -213,7 +213,7 @@ export function FeedPost({ post, state, active, preload, onLike, onFollow, onCom
     <article aria-label={`Post by ${name}`} aria-roledescription="post" className="relative h-full w-full" data-testid={`post-${post.videoId}`}>
       {/* The media frame. touch-action: pan-y leaves vertical swipes to the feed's snap scrolling. */}
       <div
-        className="absolute inset-0 select-none overflow-hidden bg-black [touch-action:pan-y] sm:rounded-xl"
+        className="absolute inset-0 select-none overflow-hidden bg-bg-deep [touch-action:pan-y] sm:rounded-xl"
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
         onPointerCancel={() => (pointer.current = null)}
@@ -255,7 +255,7 @@ export function FeedPost({ post, state, active, preload, onLike, onFollow, onCom
         {/* Paused: a play mark in the middle (decorative; the media itself is the control). */}
         {hasSound && paused && (
           <span className="pointer-events-none absolute inset-0 flex items-center justify-center" aria-hidden="true">
-            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-black/40">
+            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-surface/80">
               <Play className="h-8 w-8 fill-white text-white" />
             </span>
           </span>
@@ -297,7 +297,7 @@ export function FeedPost({ post, state, active, preload, onLike, onFollow, onCom
               type="button"
               onClick={previousPhoto}
               aria-label="Previous photo"
-              className="absolute left-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60"
+              className="absolute left-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-surface/80 text-white hover:bg-surface"
             >
               <ChevronLeft className="h-6 w-6" aria-hidden="true" />
             </button>
@@ -306,7 +306,7 @@ export function FeedPost({ post, state, active, preload, onLike, onFollow, onCom
             type="button"
             onClick={nextPhoto}
             aria-label={photoIndex < photos.length - 1 ? "Next photo" : `Open ${name}'s channel`}
-            className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60 max-sm:right-16"
+            className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-surface/80 text-white hover:bg-surface max-sm:right-16"
           >
             <ChevronRight className="h-6 w-6" aria-hidden="true" />
           </button>
@@ -331,7 +331,7 @@ export function FeedPost({ post, state, active, preload, onLike, onFollow, onCom
             type="button"
             onClick={() => feedSound.setMuted(!sound.muted)}
             aria-label={sound.muted ? "Turn sound on" : "Turn sound off"}
-            className="absolute right-2 top-16 flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60 sm:top-3"
+            className="absolute right-2 top-16 flex h-11 w-11 items-center justify-center rounded-full bg-surface/80 text-white hover:bg-surface sm:top-3"
           >
             {sound.muted ? <VolumeX className="h-5 w-5" aria-hidden="true" /> : <Volume2 className="h-5 w-5" aria-hidden="true" />}
           </button>
@@ -339,7 +339,7 @@ export function FeedPost({ post, state, active, preload, onLike, onFollow, onCom
       )}
 
       {/* Bottom left: @username and caption. Sits above the phone tab bar. */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent pb-[calc(100px+env(safe-area-inset-bottom))] pl-4 pr-20 pt-16 text-white sm:rounded-b-xl sm:pb-6 sm:pr-4">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-bg/90 via-bg/40 to-transparent pb-[calc(100px+env(safe-area-inset-bottom))] pl-4 pr-20 pt-16 text-white sm:rounded-b-xl sm:pb-6 sm:pr-4">
         <Link
           href={`/channel/${post.channel.username}`}
           tabIndex={preview ? -1 : undefined}

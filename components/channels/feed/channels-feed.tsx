@@ -16,9 +16,10 @@ export type FeedTab = "following" | "explore";
 
 // Phase C-2: Community is a third tab; it opens the Community screens (/channels/community).
 const TABS: { value: FeedTab | "community"; label: string }[] = [
-  { value: "following", label: "Following" },
-  { value: "explore", label: "Explore" },
+  // Phase UI: the Explore design's order.
   { value: "community", label: "Community" },
+  { value: "explore", label: "Explore" },
+  { value: "following", label: "Following" },
 ];
 
 interface ChannelsFeedProps {
@@ -58,7 +59,7 @@ export function ChannelsFeed({
   }, [feed.data, firstPost, tab, removed]);
 
   return (
-    <div className="dark overlay-dark relative h-dvh bg-black text-text">
+    <div className="dark overlay-dark relative h-dvh bg-bg-deep text-text">
       <h1 className="sr-only">Channels</h1>
 
       {feed.isLoading && !firstPost ? (
@@ -120,7 +121,7 @@ export function ChannelsFeed({
       )}
 
       {/* Over the feed: the tabs, and Post. */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-center bg-gradient-to-b from-black/60 to-transparent px-2 pb-6 pt-[max(8px,env(safe-area-inset-top))]">
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-center bg-gradient-to-b from-bg/70 to-transparent px-2 pb-6 pt-[max(8px,env(safe-area-inset-top))]">
         <Tabs
           label="Channels feed"
           items={TABS}

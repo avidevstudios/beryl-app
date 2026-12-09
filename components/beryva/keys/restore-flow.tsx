@@ -131,13 +131,13 @@ export function RestoreFlow({ userId }: { userId: string }) {
       )}
       {step === "pin" && (
         <Card className="flex flex-col gap-3">
-          <h2 className="font-medium text-text">Choose a PIN for this device</h2>
+          <h2 className="font-bold text-text">Choose a PIN for this device</h2>
           <NewPinForm submitLabel="Set PIN" intro="Your wallet is restored on this device. Choose the PIN you'll use here." onSubmit={setPin} />
         </Card>
       )}
       {step === "passkey" && (
         <Card className="flex flex-col gap-3">
-          <h2 className="font-medium text-text">Add a passkey on this device?</h2>
+          <h2 className="font-bold text-text">Add a passkey on this device?</h2>
           <p className="text-sm text-text">Unlock BitKorra with Face ID, a fingerprint or your screen lock instead of the PIN.</p>
           {error && (
             <p role="alert" className="text-sm text-danger">
@@ -162,9 +162,9 @@ export function RestoreFlow({ userId }: { userId: string }) {
       )}
       {step === "done" && (
         <Card className="flex flex-col gap-3">
-          <h2 className="font-medium text-text">Your wallet is restored on this device</h2>
+          <h2 className="font-bold text-text">Your wallet is restored on this device</h2>
           <p className="text-sm text-text">If you didn&apos;t expect to need your phrase, check BitKorra security for devices you don&apos;t know.</p>
-          <a href="/wallet" className="inline-flex h-11 items-center self-start rounded bg-accent px-4 text-sm font-medium text-on-accent hover:bg-accent-hover">
+          <a href="/wallet" className="inline-flex h-11 items-center justify-center gap-2 self-start rounded-full bg-accent px-5 text-sm font-bold text-on-accent hover:bg-accent-hover">
             Open my wallet
           </a>
         </Card>

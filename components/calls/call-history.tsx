@@ -1,7 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, Phone, Users, Video } from "lucide-react";
+import Link from "next/link";
+import { ArrowDownLeft, ArrowUpRight, Phone, PhoneCall, Users, Video } from "lucide-react";
+import { MainTopBar } from "@/components/nav/main-top-bar";
+import { SectionLabel, backButtonClass } from "@/components/ui/top-bar";
 import { Avatar } from "@/components/ui/avatar";
 import { Tabs } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -61,69 +64,81 @@ export function CallHistory() {
   const inCall = useCallStore((s) => Boolean(s.call && s.call.phase !== "ended"));
   const items = history.data?.pages.flatMap((p) => p.items) ?? [];
 
+  // Phase UI: the Calls design: Recent in a card, red name and line for a missed call, a round call-back button.
   return (
-    <div className="mx-auto max-w-lg px-4 py-6">
-      <h1 className="mb-3 text-xl font-semibold text-text">Calls</h1>
-      <Tabs label="Filter calls" items={TABS} value={filter} onChange={setFilter} className="mb-3" />
+    <div className="mx-auto max-w-lg px-gutter pb-6 pt-6">
+      <MainTopBar
+        title="Calls"
+        actions={
+          <Link href="/search" aria-label="New call" className={backButtonClass}>
+            <PhoneCall className="h-5 w-5" aria-hidden="true" />
+          </Link>
+        }
+      />
+      <Tabs label="Filter calls" items={TABS} value={filter} onChange={setFilter} className="mt-[18px]" />
 
       {history.isLoading ? (
         <div className="flex justify-center py-10">
           <Spinner className="h-6 w-6" />
         </div>
       ) : items.length === 0 ? (
-        <EmptyState title="No calls yet" description="Calls you make and receive show up here." />
+        <EmptyState icon={<Phone aria-hidden="true" />} title="No calls yet" description="Calls you make and receive show up here. Start one from a chat." />
       ) : (
-        <ul>
-          {items.map((call) => {
-            const missed = isMissedFor(call);
-            const Icon = call.type === "video" ? Video : Phone;
-            // Phase 12c: group calls show the group, who started it and how many joined.
-            const group = call.group ?? null;
-            const title = group ? group.name : call.peer.name;
-            return (
-              <li key={call.callId} className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-surface-elevated">
-                <Avatar src={group ? group.avatarUrl : call.peer.avatarUrl} name={title} size="md" />
-                <div className="min-w-0 flex-1">
-                  <p className={cn("flex items-center gap-1 truncate font-medium", missed ? "text-error" : "text-text")}>
-                    {group && <Users className="h-3.5 w-3.5 shrink-0" aria-label="Group call" />}
-                    <span className="truncate">{title}</span>
-                  </p>
-                  <p className="flex items-center gap-1 text-xs text-text-muted">
-                    {call.direction === "outgoing" ? (
-                      <ArrowUpRight className="h-3.5 w-3.5" aria-label="Outgoing" />
-                    ) : (
-                      <ArrowDownLeft className={cn("h-3.5 w-3.5", missed && "text-error")} aria-label="Incoming" />
-                    )}
-                    <span>{formatWhen(call.startedAt)}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{call.type === "video" ? "Video" : "Voice"}</span>
-                    {group && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span>
-                          {call.direction === "incoming" ? `${call.peer.name}, ` : ""}
-                          {call.participantCount ?? 0} {call.participantCount === 1 ? "person" : "people"}
-                        </span>
-                      </>
-                    )}
-                  </p>
-                </div>
-                <span className={cn("text-xs", missed ? "text-error" : "text-text-muted")}>{describeCallOutcome(call)}</span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={group ? `Call ${group.name} again (${call.type})` : `Call ${call.peer.name} back (${call.type})`}
-                  disabled={!actions || inCall}
-                  onClick={() =>
-                    void (group ? actions?.startGroupCall(group, call.type) : actions?.startCall(call.peer, call.type))
-                  }
-                >
-                  <Icon className={cn("h-5 w-5", missed ? "text-error" : "text-primary")} aria-hidden="true" />
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          <SectionLabel as="h2">Recent</SectionLabel>
+          <ul className="card-list">
+            {items.map((call) => {
+              const missed = isMissedFor(call);
+              const Icon = call.type === "video" ? Video : Phone;
+              // Phase 12c: group calls show the group, who started it and how many joined.
+              const group = call.group ?? null;
+              const title = group ? group.name : call.peer.name;
+              return (
+                <li key={call.callId} className="flex min-h-[70px] items-center gap-3 py-3">
+                  <Avatar src={group ? group.avatarUrl : call.peer.avatarUrl} name={title} size="lg" className="h-[46px] w-[46px]" />
+                  <div className="min-w-0 flex-1">
+                    <p className={cn("flex items-center gap-1 truncate text-[15px] font-semibold", missed ? "text-danger" : "text-text")}>
+                      {group && <Users className="h-3.5 w-3.5 shrink-0" aria-label="Group call" />}
+                      <span className="truncate">{title}</span>
+                    </p>
+                    <p className={cn("flex flex-wrap items-center gap-x-1 text-xs", missed ? "text-danger" : "text-text-muted")}>
+                      {call.direction === "outgoing" ? (
+                        <ArrowUpRight className="h-3.5 w-3.5" aria-label="Outgoing" />
+                      ) : (
+                        <ArrowDownLeft className="h-3.5 w-3.5" aria-label="Incoming" />
+                      )}
+                      <span>{describeCallOutcome(call) || (call.direction === "outgoing" ? "Outgoing" : "Incoming")}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{formatWhen(call.startedAt)}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{call.type === "video" ? "Video" : "Voice"}</span>
+                      {group && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>
+                            {call.direction === "incoming" ? `${call.peer.name}, ` : ""}
+                            {call.participantCount ?? 0} {call.participantCount === 1 ? "person" : "people"}
+                          </span>
+                        </>
+                      )}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className={cn(backButtonClass, "disabled:opacity-40", missed ? "text-danger" : "text-accent")}
+                    aria-label={group ? `Call ${group.name} again (${call.type})` : `Call ${call.peer.name} back (${call.type})`}
+                    disabled={!actions || inCall}
+                    onClick={() =>
+                      void (group ? actions?.startGroupCall(group, call.type) : actions?.startCall(call.peer, call.type))
+                    }
+                  >
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
 
       {history.hasNextPage && (

@@ -6,7 +6,9 @@ import { extendTailwindMerge } from "tailwind-merge";
 const twMerge = extendTailwindMerge({
   extend: {
     classGroups: {
-      "font-size": [{ text: ["title", "section"] }],
+      "font-size": [{ text: ["title", "title-lg", "section"] }],
+      // Phase UI radii (tailwind.config.ts), so `rounded-card` and `rounded-full` replace each other.
+      rounded: [{ rounded: ["card", "input", "glass", "chip", "bar", "bubble", "tail"] }],
       "border-w": [{ border: ["hairline"] }],
       "border-w-t": [{ "border-t": ["hairline"] }],
       "border-w-b": [{ "border-b": ["hairline"] }],

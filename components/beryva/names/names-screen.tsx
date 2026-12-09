@@ -2,7 +2,10 @@
 
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, BadgeCheck, ExternalLink } from "lucide-react";
+import { AtSign, BadgeCheck, Check, ExternalLink, Info, Search } from "lucide-react";
+import { MainTopBar } from "@/components/nav/main-top-bar";
+import { SectionTitle } from "@/components/ui/top-bar";
+import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -30,6 +33,10 @@ import { connectSolanaWallet, discoverSolanaWallets, signAndSendOnDevnet, solana
  *
  * Wallet area rules (DESIGN_SPEC.md section 9): solid surfaces, no glass,
  * test network and lock badges.
+ *
+ * Phase UI: the Names design (docs/design/new-ui/bitkorra/Names.html): a
+ * main tab with the search box, the result card with Claim, and your names
+ * as rows in one card. Each name opens its actions below its row.
  */
 type Source = "beryva" | "signin";
 
@@ -94,20 +101,15 @@ export function NamesScreen({ stepId }: { stepId: string | null }) {
 
   const wallets = mine.data?.wallets ?? [];
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <a href="/wallet" className="inline-flex min-h-tap items-center gap-1.5 rounded text-sm font-medium text-text hover:underline">
-          <ArrowLeft className="h-5 w-5" aria-hidden="true" /> Wallet
-        </a>
-        <span className="flex-1" />
-        <TestnetBadge />
-        {keyStatus?.hasWallet && <LockBadge locked={locked} />}
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-[22px] pb-6 pt-7">
+      <div>
+        <MainTopBar title={<span className="text-title-lg">Names</span>} account bell />
+        <p className="mt-1.5 text-[13px] leading-normal text-text-muted">Get a short name so friends can send to you without a long address.</p>
+        <p className="mt-2 flex flex-wrap gap-2">
+          <TestnetBadge />
+          {keyStatus?.hasWallet && <LockBadge locked={locked} />}
+        </p>
       </div>
-      <h1 className="font-display text-xl font-semibold text-text">Names</h1>
-      <p className="text-sm text-text-muted">
-        A {fullName("name")} is yours on the Solana network: people can send to it, and your profile shows it as verified when it&apos;s your primary name. Names are free;
-        each one locks a little test SOL as rent, which comes back when you release it.
-      </p>
 
       {stepSend && stepSend.names && (
         <Card className="flex flex-col gap-2" aria-live="polite">
@@ -147,7 +149,15 @@ export function NamesScreen({ stepId }: { stepId: string | null }) {
         </>
       )}
 
-      <p className="text-sm text-text-muted">
+      <p className="flex items-start gap-2.5 text-xs leading-normal text-text-muted">
+        <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <span>Names work in Send on both BitKorra and Beryl. On Beryl they show as name.beryl.</span>
+      </p>
+      <p className="text-xs leading-normal text-text-muted">
+        A {fullName("name")} is yours on the Solana network, and your profile shows it as verified when it&apos;s your primary name. Names are free; each one locks a little test SOL
+        as rent, which comes back when you release it.
+      </p>
+      <p className="text-xs leading-normal text-text-muted">
         Test network only (Solana devnet). The Beryl Names program is open source:{" "}
         <a href={explorerAddressUrl(NAMES_PROGRAM_ID)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-accent-text hover:underline">
           view it on Solana Explorer <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -233,7 +243,7 @@ function WalletPicker({ wallets, value, onChange }: { wallets: WalletRow[]; valu
       <label htmlFor={id} className="text-sm font-medium text-text">
         Hold it in
       </label>
-      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="h-11 rounded border-hairline border-border-control bg-surface px-3 text-sm text-text">
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="h-11 rounded-input border border-line/[0.16] bg-surface px-3 text-sm text-text">
         {wallets.map((w) => (
           <option key={w.address} value={w.address}>
             {walletLabel(w)}
@@ -266,49 +276,76 @@ function SearchAndClaim({ wallets, onExternalDone }: { wallets: WalletRow[]; onE
   };
 
   return (
-    <Card as="section" aria-labelledby="claim-title" className="flex flex-col gap-3">
-      <h2 id="claim-title" className="font-medium text-text">
-        Find a name
-      </h2>
-      <form onSubmit={claim} className="flex flex-col gap-3" noValidate>
-        <Field label="Name" hint="3 to 32 lowercase letters, numbers or hyphens.">
+    <section className="flex flex-col">
+      <h2 className="sr-only">Claim a name</h2>
+      <form onSubmit={claim} className="flex flex-col" noValidate>
+        <Field label="Find a name" hint="3 to 32 lowercase letters, numbers or hyphens.">
           {(p) => (
-          <span className="flex items-center gap-2">
-            <Input {...p} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} placeholder="yourname" maxLength={40} />
-            <span className="text-sm text-text-muted">{NAME_SUFFIX}</span>
-          </span>
+            <span className="flex h-[54px] items-center gap-2.5 rounded-input border border-line/[0.16] bg-surface px-4 focus-within:border-accent/45 focus-within:shadow-[0_0_0_4px_rgb(var(--accent)/0.08)]">
+              <Search className="h-[18px] w-[18px] shrink-0 text-text-muted" aria-hidden="true" />
+              <input
+                {...p}
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                placeholder="yourname"
+                maxLength={40}
+                className="h-full min-w-0 flex-1 bg-transparent text-base text-text placeholder:text-text-muted focus:outline-none"
+              />
+              <span className="text-[15px] text-text-muted">{NAME_SUFFIX}</span>
+            </span>
           )}
         </Field>
-        <p aria-live="polite" className="text-sm">
+        <div aria-live="polite" className="mt-3.5 empty:hidden">
           {debounced.length === 0 ? null : local.problem && local.problem !== "reserved" ? (
-            <span className="text-text">{lookupProblem(local.problem)}</span>
+            <p className="text-sm text-text">{lookupProblem(local.problem)}</p>
           ) : local.problem === "reserved" ? (
-            <span className="text-text">That name is reserved.</span>
+            <p className="text-sm text-text">That name is reserved.</p>
           ) : lookup.isLoading ? (
-            <span className="text-text-muted">Checking…</span>
+            <p className="text-sm text-text-muted">Checking…</p>
           ) : lookup.error ? (
-            <span className="text-text">{lookup.error instanceof ApiError ? lookup.error.message : "Couldn't check that name. Try again."}</span>
+            <p className="text-sm text-text">{lookup.error instanceof ApiError ? lookup.error.message : "Couldn't check that name. Try again."}</p>
           ) : result?.status === "free" ? (
-            <span className="font-medium text-success">{fullName(result.name)} is free.</span>
+            // The Names design's result card: the name, "Available", Claim.
+            <div className="rounded-xl border border-accent/35 bg-[linear-gradient(135deg,rgb(0_240_208/0.16),rgb(32_216_248/0.06))] p-[18px]">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate text-[22px] font-extrabold text-text">
+                    {result.name}
+                    <span className="text-accent">{NAME_SUFFIX}</span>
+                  </p>
+                  <p className="mt-1 flex items-center gap-1.5 text-[13px] font-semibold text-accent">
+                    <Check className="h-4 w-4" strokeWidth={2.4} aria-hidden="true" />
+                    <span aria-hidden="true">Available</span>
+                    <span className="sr-only">{fullName(result.name)} is free.</span>
+                  </p>
+                </div>
+                <Button type="submit" loading={action.pending === "claim"} loadingText={wallet.source === "beryva" ? "Preparing…" : "Check your wallet…"} className="shrink-0">
+                  Claim<span className="sr-only"> {fullName(result.name)}</span>
+                </Button>
+              </div>
+              <p className="mt-3 text-xs text-text-2">Saved on Solana devnet. It locks a little test SOL as rent, plus a small network fee.</p>
+              {wallets.length > 1 && (
+                <div className="mt-3">
+                  <WalletPicker wallets={wallets} value={walletAddr} onChange={setWalletAddr} />
+                </div>
+              )}
+            </div>
           ) : result?.status === "taken" ? (
-            <span className="text-text">
+            <p className="text-sm text-text">
               {fullName(result.name)} is taken{wallets.some((w) => w.address === result.record.owner) ? " (it's yours)" : ""}.
-            </span>
+            </p>
           ) : result ? (
-            <span className="text-text">{result.message}</span>
+            <p className="text-sm text-text">{result.message}</p>
           ) : null}
-        </p>
-        {result?.status === "free" && (
-          <>
-            <WalletPicker wallets={wallets} value={walletAddr} onChange={setWalletAddr} />
-            <Button type="submit" size="lg" className="self-start" loading={action.pending === "claim"} loadingText={wallet.source === "beryva" ? "Preparing…" : "Check your wallet…"}>
-              Claim {fullName(result.name)}
-            </Button>
-          </>
-        )}
-        <ActionError error={action.error} />
+        </div>
+        <div className="mt-2 empty:hidden">
+          <ActionError error={action.error} />
+        </div>
       </form>
-    </Card>
+    </section>
   );
 }
 
@@ -320,24 +357,22 @@ function lookupProblem(p: string): string {
 }
 
 function MyNames({ names, wallets, onExternalDone }: { names: NameRow[]; wallets: WalletRow[]; onExternalDone: (name: string, text: string, signature: string) => Promise<void> }) {
-  if (names.length === 0) {
-    return (
-      <Card as="section" aria-labelledby="mine-title" className="flex flex-col gap-1">
-        <h2 id="mine-title" className="font-medium text-text">
-          Your names
-        </h2>
-        <p className="text-sm text-text-muted">You don&apos;t have a name yet.</p>
-      </Card>
-    );
-  }
   return (
-    <section aria-labelledby="mine-title" className="flex flex-col gap-3">
-      <h2 id="mine-title" className="font-medium text-text">
+    <section aria-labelledby="mine-title" className="flex flex-col">
+      <SectionTitle id="mine-title" className="mt-2">
         Your names
-      </h2>
-      {names.map((n) => (
-        <NameCard key={n.name} row={n} wallet={wallets.find((w) => w.address === n.owner)!} onExternalDone={onExternalDone} />
-      ))}
+      </SectionTitle>
+      {names.length === 0 ? (
+        <p className="card-list py-4 text-sm text-text-muted">You don&apos;t have a name yet.</p>
+      ) : (
+        <ul className="card-list">
+          {names.map((n) => (
+            <li key={n.name}>
+              <NameCard row={n} wallet={wallets.find((w) => w.address === n.owner)!} onExternalDone={onExternalDone} />
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
@@ -354,18 +389,24 @@ function NameCard({ row, wallet, onExternalDone }: { row: NameRow; wallet: Walle
   if (!wallet) return null;
 
   return (
-    <Card className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium text-text">{name}</span>
+    <div className="flex flex-col gap-3 py-3">
+      <div className="flex items-center gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent/14 text-accent" aria-hidden="true">
+          <AtSign className="h-[18px] w-[18px]" strokeWidth={2.2} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[15px] font-semibold text-text">{name}</span>
+          <span className="block truncate text-xs text-text-muted">
+            {row.records.sol ? "Points to the Solana address in its records" : "Points to your SOL address"} · {walletLabel(wallet)}
+          </span>
+        </span>
         {isPrimary && (
-          <Badge tone="success" icon={<BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />}>
+          <Badge tone="accent" icon={<BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />}>
             Primary
           </Badge>
         )}
-        <span className="flex-1" />
-        <span className="text-xs text-text-muted">{walletLabel(wallet)}</span>
       </div>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-[14px] bg-bg px-3 py-2.5 text-[13px]">
         <dt className="text-text-muted">Ethereum</dt>
         <dd className="break-all font-mono text-text">{row.records.evm ?? "Not set"}</dd>
         <dt className="text-text-muted">Solana</dt>
@@ -461,6 +502,6 @@ function NameCard({ row, wallet, onExternalDone }: { row: NameRow; wallet: Walle
         </div>
       )}
       <ActionError error={action.error} />
-    </Card>
+    </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { PaySheet } from "@/components/beryva/creator/pay-sheet";
 import { MakePaidSheet } from "@/components/beryva/creator/make-paid-sheet";
 import { Spinner } from "@/components/ui/spinner";
@@ -25,8 +25,8 @@ export function CreatorActScreen({
   return (
     <div className="mx-auto flex max-w-[576px] flex-col gap-4 px-gutter py-6 lg:px-14">
       {back && (
-        <a href={back} className="inline-flex items-center gap-1 self-start text-sm font-medium text-accent-text hover:underline">
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to Beryl
+        <a href={back} className="inline-flex min-h-tap items-center gap-1 self-start text-sm font-semibold text-accent-text hover:text-accent-hover">
+          <ChevronLeft className="h-4 w-4" aria-hidden="true" /> Back to Beryl
         </a>
       )}
       {!request ? (

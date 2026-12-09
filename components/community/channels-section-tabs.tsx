@@ -7,15 +7,16 @@ import { cn } from "@/lib/utils";
  */
 export function ChannelsSectionTabs({ className }: { className?: string }) {
   const tabs = [
-    { href: "/channels?tab=following", label: "Following", current: false },
-    { href: "/channels", label: "Explore", current: false },
+    // Phase UI: the Community and Explore designs' order.
     { href: "/channels/community", label: "Community", current: true },
+    { href: "/channels", label: "Explore", current: false },
+    { href: "/channels?tab=following", label: "Following", current: false },
   ];
   return (
     <nav
       aria-label="Channels"
       className={cn(
-        "flex justify-center gap-6 border-b-hairline border-border",
+        "flex justify-center gap-[22px]",
         className,
       )}
     >
@@ -25,9 +26,9 @@ export function ChannelsSectionTabs({ className }: { className?: string }) {
           href={t.href}
           aria-current={t.current ? "page" : undefined}
           className={cn(
-            "-mb-px flex h-tap items-center border-b-2 px-1 text-base font-medium transition-colors duration-fast",
+            "flex h-tap items-center border-b-2 px-1 text-[15px] font-semibold transition-colors duration-fast",
             t.current
-              ? "border-accent-text text-accent-text"
+              ? "border-accent text-text"
               : "border-transparent text-text-muted hover:text-text",
           )}
         >

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -46,8 +46,8 @@ export function AdminUserPage({ userId }: { userId: string }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <Link href="/admin/users" className="flex items-center gap-1 text-sm text-text-muted hover:underline">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> People
+      <Link href="/admin/users" className="inline-flex min-h-tap items-center gap-1 self-start text-sm font-semibold text-accent-text hover:text-accent-hover">
+        <ChevronLeft className="h-4 w-4" aria-hidden="true" /> People
       </Link>
       <QueryState isLoading={q.isLoading} error={q.error}>
         {u && (

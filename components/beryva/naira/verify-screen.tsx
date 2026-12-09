@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowLeft, Check } from "lucide-react";
+import { Check } from "lucide-react";
+import { TopBar } from "@/components/ui/top-bar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input, inputClassName } from "@/components/ui/input";
@@ -50,16 +51,12 @@ export function VerifyScreen() {
   }, [kyc.error, keyStatus]);
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <a href="/wallet/naira" className="inline-flex min-h-tap items-center gap-1.5 rounded text-sm font-medium text-text hover:underline">
-          <ArrowLeft className="h-5 w-5" aria-hidden="true" /> Naira
-        </a>
-        <span className="flex-1" />
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-5 pb-6 pt-6">
+      <TopBar title="Verify your identity" backHref="/wallet/naira" backLabel="Back to Naira" />
+      <div className="-mt-1 flex flex-wrap gap-2">
         {k && <Badge tone="warning">ID checks: {k.provider.mode === "sandbox" ? `${k.provider.label} sandbox` : "Simulated"}</Badge>}
         {keyStatus?.hasWallet && <LockBadge locked={false} />}
       </div>
-      <h1 className="font-display text-xl font-semibold text-text">Verify your identity</h1>
       <NairaSandboxNotice />
       {kyc.isLoading || !k ? (
         kyc.error && !isLockedError(kyc.error) ? (
@@ -74,7 +71,7 @@ export function VerifyScreen() {
           <TierList kyc={k} />
           {k.tier < 1 && (
             <Card className="flex flex-col gap-2">
-              <h2 className="font-medium text-text">Tier 1: verify your phone</h2>
+              <h2 className="font-bold text-text">Tier 1: verify your phone</h2>
               <p className="text-sm text-text">Your email is already verified by your sign-in code. Add and verify your phone number in Settings, then come back.</p>
               <a href="/settings" className="self-start text-sm font-medium text-accent-text hover:underline">
                 Open Settings
@@ -84,7 +81,7 @@ export function VerifyScreen() {
           {k.tier === 1 && <IdentityForm simulated={k.provider.mode === "simulated"} />}
           {k.tier === 2 && k.tier3Review?.status === "pending" && (
             <Card className="flex flex-col gap-2">
-              <h2 className="font-medium text-text">Tier 3: waiting for review</h2>
+              <h2 className="font-bold text-text">Tier 3: waiting for review</h2>
               <p className="text-sm text-text">
                 We got your proof of address for {k.tier3Review.city}, {k.tier3Review.state}. Someone at BitKorra checks it, usually within 2 working days. We&apos;ll send you a
                 notification.
@@ -196,7 +193,7 @@ function IdentityForm({ simulated }: { simulated: boolean }) {
 
   return (
     <Card className="flex flex-col gap-3">
-      <h2 className="font-medium text-text">Tier 2: your BVN or NIN, and a selfie</h2>
+      <h2 className="font-bold text-text">Tier 2: your BVN or NIN, and a selfie</h2>
       {simulated && (
         <Notice tone="warning" title="Simulated check">
           No real identity service is called yet. Any 11 digits pass; a number ending in 0000 doesn&apos;t match the name, one ending in 9999 isn&apos;t found.
@@ -276,7 +273,7 @@ function AddressForm({ simulated }: { simulated: boolean }) {
 
   return (
     <Card className="flex flex-col gap-3">
-      <h2 className="font-medium text-text">Tier 3: proof of address</h2>
+      <h2 className="font-bold text-text">Tier 3: proof of address</h2>
       {simulated && (
         <Notice tone="warning" title="Simulated check">
           No real document check yet: the document stays on this device and only its fingerprint is sent.

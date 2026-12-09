@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
+import { ExternalLink, Image as ImageIcon, Video } from "lucide-react";
+import { Avatar } from "@/components/ui/avatar";
+import { SectionLabel, TopBar } from "@/components/ui/top-bar";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/input";
@@ -26,6 +29,10 @@ import { formatRelativeTime } from "@/lib/notifications";
  * events; top supporters; recent tips and sales with explorer links; and
  * the person's paid posts with their price and sales switch. Wallet area
  * rules (DESIGN_SPEC.md section 9): solid surfaces, test network and lock badges.
+ *
+ * Phase UI: the Creator design (docs/design/new-ui/bitkorra/Creator.html):
+ * the earnings card with tips, unlocks and paid-post counts, then your paid
+ * posts and recent support as rows in cards.
  */
 export function CreatorDashboard({ stepId }: { stepId: string | null }) {
   const status = useKeyStatus();
@@ -47,17 +54,12 @@ export function CreatorDashboard({ stepId }: { stepId: string | null }) {
 
   const d = dash.data?.dashboard;
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <a href="/wallet" className="inline-flex min-h-tap items-center gap-1.5 rounded text-sm font-medium text-text hover:underline">
-          <ArrowLeft className="h-5 w-5" aria-hidden="true" /> Wallet
-        </a>
-        <span className="flex-1" />
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-5 pb-6 pt-6">
+      <TopBar title="Creator" backHref="/wallet" backLabel="Back to Wallet" />
+      <p className="-mt-1 flex flex-wrap gap-2">
         <TestnetBadge />
         {keyStatus?.hasWallet && <LockBadge locked={locked} />}
-      </div>
-      <h1 className="font-display text-xl font-semibold text-text">Creator</h1>
-      <p className="text-sm text-text-muted">Tips and paid-post sales go straight to your own wallet. These numbers come from the networks themselves.</p>
+      </p>
 
       {stepSend && stepSend.kind === "creator" && (
         <Card className="flex flex-col gap-2" aria-live="polite">
@@ -79,9 +81,11 @@ export function CreatorDashboard({ stepId }: { stepId: string | null }) {
       ) : (
         <>
           <Earnings d={d} />
-          <Supporters d={d} />
-          <Recent d={d} />
-          <PaidPosts posts={d.paidPosts} />
+          <div>
+            <PaidPosts posts={d.paidPosts} />
+            <Recent d={d} />
+            <Supporters d={d} />
+          </div>
           <p className="text-xs text-text-muted">
             {d.sync.map((s) => `${s.chain === "solana" ? "Solana devnet" : "Sepolia"}: ${s.ok ? (s.lastRunAt ? `read ${formatRelativeTime(s.lastRunAt)}` : "not read yet") : "didn't answer last time"}`).join(" · ")}
           </p>
@@ -93,29 +97,44 @@ export function CreatorDashboard({ stepId }: { stepId: string | null }) {
 }
 
 function Earnings({ d }: { d: DashboardView }) {
+  const [first, ...more] = d.earnings;
+  const tips = d.earnings.reduce((n, e) => n + e.tips, 0);
+  const unlocks = d.earnings.reduce((n, e) => n + e.sales, 0);
   return (
-    <section aria-labelledby="earnings" className="flex flex-col gap-2">
-      <h2 id="earnings" className="font-medium text-text">
-        Earnings
+    <section aria-labelledby="earnings" className="rounded-card border border-border bg-surface p-[18px]">
+      <h2 id="earnings" className="text-xs text-text-muted">
+        Earned so far
       </h2>
-      {d.earnings.length === 0 ? (
-        <p className="text-sm text-text-muted">No tips or sales yet. People can tip you from your posts and your profile.</p>
+      {first ? (
+        <>
+          <p className="mt-1 text-[32px] font-extrabold leading-tight tabular-nums text-text">{first.totalText}</p>
+          <p className="text-[13px] text-text-muted">{first.chainLabel} · paid straight to your wallet</p>
+          {more.length > 0 && (
+            <ul className="mt-2 flex flex-col gap-0.5">
+              {more.map((e) => (
+                <li key={`${e.chain}-${e.asset}`} className="text-sm text-text-2">
+                  <span className="font-bold tabular-nums text-text">{e.totalText}</span> on {e.chainLabel}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       ) : (
-        <ul className="flex flex-col divide-y divide-border rounded-card border-hairline border-border">
-          {d.earnings.map((e) => (
-            <li key={`${e.chain}-${e.asset}`} className="flex items-center justify-between gap-3 px-4 py-3">
-              <span className="flex flex-col">
-                <span className="text-lg font-semibold text-text">{e.totalText}</span>
-                <span className="text-xs text-text-muted">{e.chainLabel}</span>
-              </span>
-              <span className="text-right text-xs text-text-muted">
-                {e.tips} {e.tips === 1 ? "tip" : "tips"}, {e.sales} {e.sales === 1 ? "sale" : "sales"}
-              </span>
-            </li>
-          ))}
-        </ul>
+        <p className="mt-1 text-sm text-text-2">No tips or sales yet. People can tip you from your posts and your profile.</p>
       )}
-      <p className="text-xs text-text-muted">After the protocol fee (0% now). Test coins have no real value.</p>
+      <dl className="mt-3.5 grid grid-cols-3 gap-2">
+        {[
+          [tips, tips === 1 ? "Tip" : "Tips"],
+          [unlocks, unlocks === 1 ? "Unlock" : "Unlocks"],
+          [d.paidPosts.length, d.paidPosts.length === 1 ? "Paid post" : "Paid posts"],
+        ].map(([n, label]) => (
+          <div key={String(label)} className="flex flex-col-reverse rounded-[14px] bg-bg px-3 py-2.5">
+            <dt className="text-xs text-text-muted">{label}</dt>
+            <dd className="text-lg font-extrabold tabular-nums text-text">{n}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-3 text-xs text-text-muted">After the protocol fee (0% now). These numbers come from the networks themselves. Test coins have no real value.</p>
     </section>
   );
 }
@@ -123,17 +142,27 @@ function Earnings({ d }: { d: DashboardView }) {
 function Supporters({ d }: { d: DashboardView }) {
   if (d.supporters.length === 0) return null;
   return (
-    <section aria-labelledby="supporters" className="flex flex-col gap-2">
-      <h2 id="supporters" className="font-medium text-text">
-        Top supporters
-      </h2>
-      <ol className="flex flex-col gap-2">
-        {d.supporters.map((s) => (
-          <li key={`${s.chain}-${s.address}`} className="flex items-center justify-between gap-3 text-sm">
-            <span className="text-text">{s.user ? `${s.user.name} (@${s.user.username})` : <code className="font-mono">{`${s.address.slice(0, 6)}…${s.address.slice(-4)}`}</code>}</span>
-            <span className="text-right text-text-muted">{s.totals.map((t) => t.text).join(", ")}</span>
-          </li>
-        ))}
+    <section aria-labelledby="supporters">
+      <SectionLabel id="supporters">Top supporters</SectionLabel>
+      <ol className="card-list">
+        {d.supporters.map((s) => {
+          const label = s.user ? s.user.name : `${s.address.slice(0, 6)}…${s.address.slice(-4)}`;
+          return (
+            <li key={`${s.chain}-${s.address}`} className="flex min-h-[60px] items-center gap-3 py-3 text-sm">
+              <Avatar name={s.user?.name ?? label} src={s.user?.avatarUrl ?? null} size="sm" className="h-9 w-9" />
+              <span className="min-w-0 flex-1 truncate text-text">
+                {s.user ? (
+                  <>
+                    <b className="font-semibold">{s.user.name}</b> <span className="text-text-muted">@{s.user.username}</span>
+                  </>
+                ) : (
+                  <code className="font-mono">{label}</code>
+                )}
+              </span>
+              <span className="shrink-0 text-right font-bold text-accent">{s.totals.map((t) => t.text).join(", ")}</span>
+            </li>
+          );
+        })}
       </ol>
     </section>
   );
@@ -142,25 +171,31 @@ function Supporters({ d }: { d: DashboardView }) {
 function Recent({ d }: { d: DashboardView }) {
   if (d.recent.length === 0) return null;
   return (
-    <section aria-labelledby="recent" className="flex flex-col gap-2">
-      <h2 id="recent" className="font-medium text-text">
-        Recent tips and sales
-      </h2>
-      <ul className="flex flex-col divide-y divide-border">
-        {d.recent.map((r) => (
-          <li key={r.explorerUrl} className="flex flex-col gap-0.5 py-2 text-sm">
-            <span className="text-text">
-              {r.kind === "tip" ? "Tip" : "Sale"} of {r.amountText} from {r.from.name ?? r.from.address}
-            </span>
-            {r.note && <span className="text-text-muted">&ldquo;{r.note}&rdquo;</span>}
-            <span className="flex items-center gap-3 text-xs text-text-muted">
-              <time dateTime={r.at}>{formatRelativeTime(r.at)}</time>
-              <a href={r.explorerUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-accent-text hover:underline">
-                View on the explorer
+    <section aria-labelledby="recent">
+      <SectionLabel id="recent">Recent support</SectionLabel>
+      <ul className="card-list">
+        {d.recent.map((r) => {
+          const who = r.from.name ?? `${r.from.address.slice(0, 6)}…${r.from.address.slice(-4)}`;
+          return (
+            <li key={r.explorerUrl}>
+              <a href={r.explorerUrl} target="_blank" rel="noopener noreferrer" className="flex min-h-[64px] items-center gap-3 py-3 text-sm hover:opacity-90">
+                <Avatar name={who} size="sm" className="h-9 w-9" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-text">
+                    <b className="font-semibold">{who}</b> {r.kind === "tip" ? "tipped you" : "unlocked a post"}
+                  </span>
+                  {r.note && <span className="block truncate text-xs text-text-2">&ldquo;{r.note}&rdquo;</span>}
+                  <span className="flex items-center gap-1 text-xs text-text-muted">
+                    <time dateTime={r.at}>{formatRelativeTime(r.at)}</time> · {r.chain === "solana" ? "Solana" : "Sepolia"}
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    <span className="sr-only">View on the explorer (opens in a new tab)</span>
+                  </span>
+                </span>
+                <span className="shrink-0 font-bold tabular-nums text-accent">+{r.amountText}</span>
               </a>
-            </span>
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
@@ -169,11 +204,9 @@ function Recent({ d }: { d: DashboardView }) {
 function PaidPosts({ posts }: { posts: (PaidPostView & { sales: number })[] }) {
   if (posts.length === 0) return null;
   return (
-    <section aria-labelledby="paid" className="flex flex-col gap-2">
-      <h2 id="paid" className="font-medium text-text">
-        Your paid posts
-      </h2>
-      <ul className="flex flex-col gap-3">
+    <section aria-labelledby="paid">
+      <SectionLabel id="paid">Your paid posts</SectionLabel>
+      <ul className="card-list">
         {posts.map((p) => (
           <PaidRow key={p.paidPostId} p={p} />
         ))}
@@ -219,12 +252,30 @@ function PaidRow({ p }: { p: PaidPostView & { sales: number } }) {
     }
   };
 
+  const video = p.kinds[0] === "video";
+  const state = p.status === "registering" ? "Registering on chain…" : p.status === "failed" ? "Not registered" : p.open ? "On sale" : "Sales closed";
   return (
-    <li className="flex flex-col gap-2 rounded-card border-hairline border-border p-3">
-      <span className="text-sm text-text">
-        {p.priceText} on {p.chainLabel} · {p.sales} {p.sales === 1 ? "sale" : "sales"} ·{" "}
-        {p.status === "registering" ? "registering on chain…" : p.status === "failed" ? "not registered" : p.open ? "on sale" : "sales closed"}
-      </span>
+    <li className="flex flex-col gap-2 py-3">
+      <div className="flex items-center gap-3">
+        <span className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[12px] bg-bg text-text-muted" aria-hidden="true">
+          {p.previewUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={p.previewUrl} alt="" className="h-full w-full object-cover" />
+          ) : video ? (
+            <Video className="h-[18px] w-[18px]" />
+          ) : (
+            <ImageIcon className="h-[18px] w-[18px]" />
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-text">{video ? "Video post" : "Photo post"}</span>
+          <span className="block truncate text-xs text-text-muted">
+            {p.priceText} on {p.chainLabel} · {p.sales} {p.sales === 1 ? "unlock" : "unlocks"}
+            {p.encryptedCids.length > 0 && " · IPFS"}
+          </span>
+        </span>
+        <span className={cn("shrink-0 text-[13px] font-bold", p.status === "active" && p.open ? "text-accent" : "text-text-muted")}>{state}</span>
+      </div>
       {p.status === "active" && (
         <div className="flex flex-wrap items-end gap-2">
           <Field label="New price" className="w-36">

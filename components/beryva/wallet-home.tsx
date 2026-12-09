@@ -1,10 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { ExternalLink, Link2, RefreshCw, Wallet } from "lucide-react";
+import { Droplet, ExternalLink, Link2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
-import { EmptyState } from "@/components/ui/empty-state";
+import { IconTile, SectionTitle } from "@/components/ui/top-bar";
+import { LogoTile } from "@/components/brand/logo";
+import { NotificationBell } from "@/components/notifications/notification-bell";
+import { AccountMenu } from "@/components/nav/account-menu";
 import { SkeletonList } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { NeverAskForKeys, TestnetBadge, TestnetNotice } from "@/components/beryva/testnet";
@@ -12,7 +15,7 @@ import { WalletCard } from "@/components/beryva/wallet-card";
 import { LinkWalletSheet } from "@/components/beryva/link-wallet-sheet";
 import { useLinkedWallets, useWalletBalances } from "@/hooks/beryva/use-beryva";
 import { useAutoLock, useWalletAssets } from "@/hooks/beryva/use-keys";
-import { CreateWalletCard, InAppWallet } from "@/components/beryva/in-app-wallet";
+import { CreateWalletCard, InAppWallet, WalletShortcuts } from "@/components/beryva/in-app-wallet";
 import { PortfolioCard } from "@/components/beryva/prices/portfolio";
 import { useCurrency, usePrices } from "@/hooks/beryva/use-prices";
 import { LatestActivity } from "@/components/beryva/send/latest-activity";
@@ -42,6 +45,9 @@ import { Notice } from "@/components/ui/notice";
  * each asset's value, and Swap.
  *
  * Phase I-7: the naira balance next to the portfolio (it opens /wallet/naira).
+ *
+ * Phase UI: the Main design (docs/design/new-ui/bitkorra/Main.html). From
+ * 1024 px the activity, linked wallets and faucets sit in a pane beside it.
  */
 export function WalletHome({ walletConnectProjectId, keyStatus }: { walletConnectProjectId: string | null; keyStatus: KeyStatusView }) {
   const hasWallet = keyStatus.hasWallet;
@@ -69,137 +75,188 @@ export function WalletHome({ walletConnectProjectId, keyStatus }: { walletConnec
   const pull = usePullToRefresh(refresh, !linking);
   const refreshing = balances.isFetching || wallets.isFetching || assets.isFetching;
   const balancesError = balances.error ? (balances.error instanceof ApiError ? balances.error.message : "Couldn't load balances. Try again.") : null;
+  const refreshButton = (
+    <IconButton
+      size="sm"
+      label={refreshing ? "Refreshing balances" : "Refresh balances"}
+      icon={<RefreshCw className={cn("h-4 w-4", refreshing && "animate-spin motion-reduce:animate-none")} aria-hidden="true" />}
+      onClick={refresh}
+      disabled={refreshing}
+    />
+  );
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-6">
+    <div className="mx-auto w-full max-w-2xl px-[22px] pb-6 pt-7 lg:max-w-6xl lg:px-8">
       {/* Pull to refresh (touch). */}
       <div aria-hidden="true" className="flex justify-center overflow-hidden transition-[height] duration-fast motion-reduce:transition-none" style={{ height: pull }}>
         <RefreshCw className={cn("h-5 w-5 self-end text-text-muted", pull >= PULL_THRESHOLD && "text-accent-text")} style={{ transform: `rotate(${pull * 4}deg)` }} />
       </div>
 
-      <header className="flex flex-wrap items-center gap-3">
-        <h1 className="font-display text-xl font-semibold text-text">BitKorra wallet</h1>
+      <header className="flex items-center justify-between gap-3">
+        <h1 className="flex items-center gap-2.5">
+          <span className="sr-only">BitKorra wallet</span>
+          <LogoTile size={38} />
+          <span aria-hidden="true" className="text-xl font-bold tracking-[-0.3px] text-text">
+            bitkorra<span className="text-accent">.</span>
+          </span>
+        </h1>
+        <div className="flex items-center gap-2.5">
+          <div className="lg:hidden">
+            <NotificationBell variant="icon" />
+          </div>
+          <div className="lg:hidden">
+            <AccountMenu variant="icon" />
+          </div>
+        </div>
+      </header>
+      <p className="mt-3 flex flex-wrap gap-2">
         <TestnetBadge />
         {hasWallet && <LockBadge locked={false} />}
-        <span className="flex-1" />
-        <IconButton
-          label={refreshing ? "Refreshing balances" : "Refresh balances"}
-          icon={<RefreshCw className={cn("h-5 w-5", refreshing && "animate-spin motion-reduce:animate-none")} aria-hidden="true" />}
-          onClick={refresh}
-          disabled={refreshing}
-        />
-      </header>
+      </p>
 
-      <TestnetNotice />
+      <div className="lg:mt-2 lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-10">
+        <div className="flex flex-col">
+          <TestnetNotice className="mt-4" />
 
-      {hasWallet && (
-        <PortfolioCard
-          assets={assets.data?.assets ?? []}
-          prices={prices.data?.prices}
-          pricesError={prices.error}
-          loading={prices.isLoading || assets.isLoading}
-          currency={currency}
-          onCurrency={setCurrency}
-        />
-      )}
+          {hasWallet ? (
+            <div className="mt-5">
+              <PortfolioCard
+                assets={assets.data?.assets ?? []}
+                prices={prices.data?.prices}
+                pricesError={prices.error}
+                loading={prices.isLoading || assets.isLoading}
+                currency={currency}
+                onCurrency={setCurrency}
+                action={refreshButton}
+              />
+            </div>
+          ) : (
+            <div className="mt-3 flex justify-end">{refreshButton}</div>
+          )}
 
-      {/* Phase I-7. Phase DEMO: not for demo accounts. */}
-      {showNairaCard(keyStatus) && <NairaCard enabled />}
+          {hasWallet && (
+            <div className="mt-5">
+              <WalletShortcuts />
+            </div>
+          )}
 
-      {hasWallet ? (
-        <InAppWallet assets={assets} prices={prices.data?.prices} currency={currency} demo={Boolean(keyStatus.unlock?.demo)} />
-      ) : isDemo ? (
-        // Phase DEMO: every pool wallet was in use when this demo account was made.
-        <Notice title="No demo wallet free right now">
-          Every demo wallet was in use when this account was made. Chats and posts work. Start a new demo in a few minutes to get a wallet.
-        </Notice>
-      ) : (
-        <CreateWalletCard startOverReady={Boolean(keyStatus.startOver?.ready)} />
-      )}
+          {/* Phase I-7. Phase DEMO: not for demo accounts. */}
+          {showNairaCard(keyStatus) && (
+            <div className="mt-[18px]">
+              <NairaCard enabled />
+            </div>
+          )}
 
-      {/* Phase I-5 */}
-      {(hasWallet || list.length > 0) && <LatestActivity enabled={!hasWallet || keyStatus.unlocked} />}
-
-      <section aria-labelledby="linked-wallets-title" className="flex flex-col gap-3">
-        <div className="flex items-center gap-3">
-          <h2 id="linked-wallets-title" className="font-medium text-text">
-            Linked wallets
-          </h2>
-          <span className="text-sm text-text-muted">
-            {list.length} of {MAX_LINKED_WALLETS}
-          </span>
-          <span className="flex-1" />
-          {list.length > 0 && (
-            <Button size="sm" variant="secondary" onClick={() => setLinking(true)} disabled={full}>
-              <Link2 className="h-4 w-4" aria-hidden="true" /> Link a wallet
-            </Button>
+          {hasWallet ? (
+            <InAppWallet assets={assets} prices={prices.data?.prices} currency={currency} demo={Boolean(keyStatus.unlock?.demo)} />
+          ) : isDemo ? (
+            // Phase DEMO: every pool wallet was in use when this demo account was made.
+            <Notice title="No demo wallet free right now" className="mt-5">
+              Every demo wallet was in use when this account was made. Chats and posts work. Start a new demo in a few minutes to get a wallet.
+            </Notice>
+          ) : (
+            <div className="mt-5">
+              <CreateWalletCard startOverReady={Boolean(keyStatus.startOver?.ready)} />
+            </div>
           )}
         </div>
-        {full && <p className="text-sm text-text-muted">You&apos;ve linked {MAX_LINKED_WALLETS} wallets, the most allowed. Unlink one to add another.</p>}
-        {balancesError && (
-          <p role="alert" className="text-sm text-danger">
-            {balancesError}
+
+        {/* From 1024 px: activity, linked wallets and faucets in the pane beside the coins. */}
+        <div className="flex flex-col">
+          {/* Phase I-5 */}
+          {(hasWallet || list.length > 0) && <LatestActivity enabled={!hasWallet || keyStatus.unlocked} />}
+
+          <section aria-labelledby="linked-wallets-title" className="flex flex-col">
+            <SectionTitle
+              id="linked-wallets-title"
+              action={
+                <span className="text-[13px] text-text-muted">
+                  {list.length} of {MAX_LINKED_WALLETS}
+                </span>
+              }
+            >
+              Linked wallets
+            </SectionTitle>
+            {full && <p className="mb-2 text-sm text-text-muted">You&apos;ve linked {MAX_LINKED_WALLETS} wallets, the most allowed. Unlink one to add another.</p>}
+            {balancesError && (
+              <p role="alert" className="mb-2 text-sm text-danger">
+                {balancesError}
+              </p>
+            )}
+
+            {wallets.isLoading ? (
+              <SkeletonList rows={2} label="Loading your wallets" />
+            ) : wallets.isError ? (
+              <div role="alert" className="flex flex-col items-start gap-2 text-sm text-danger">
+                Couldn&apos;t load your wallets.
+                <Button size="sm" variant="secondary" onClick={() => void wallets.refetch()}>
+                  Try again
+                </Button>
+              </div>
+            ) : list.length === 0 ? (
+              <div className="flex items-center gap-3 rounded-xl border border-border bg-surface p-4">
+                <IconTile round size={40}>
+                  <Link2 aria-hidden="true" />
+                </IconTile>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-text">No wallets linked yet</p>
+                  <p className="text-xs leading-[1.45] text-text-2">
+                    Link an Ethereum wallet you already use, like MetaMask. You sign a message to prove it&apos;s yours. Nothing is sent.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLinking(true)}
+                  className="h-11 shrink-0 rounded-full border border-accent/45 bg-surface px-3.5 text-[13px] font-bold text-accent hover:bg-accent/8"
+                >
+                  Link<span className="sr-only"> a wallet</span>
+                </button>
+              </div>
+            ) : (
+              <>
+                <ul className="flex flex-col gap-3">
+                  {list.map((w) => (
+                    <li key={w.walletId}>
+                      <WalletCard wallet={w} balances={balances.data?.items.find((b) => b.walletId === w.walletId)} loadingBalances={balances.isLoading} />
+                    </li>
+                  ))}
+                </ul>
+                <Button variant="secondary" className="mt-3 self-start" onClick={() => setLinking(true)} disabled={full}>
+                  <Link2 className="h-4 w-4" aria-hidden="true" /> Link a wallet
+                </Button>
+              </>
+            )}
+          </section>
+
+          <section aria-labelledby="faucets-title" className="flex flex-col">
+            <SectionTitle id="faucets-title">Get free test coins</SectionTitle>
+            <p className="mb-2.5 text-xs text-text-muted">Faucets give out test coins for free, to try things out. They have no value.</p>
+            <ul className="card-list">
+              {WALLET_ASSETS.flatMap((a) => a.faucets.map((f) => ({ ...f, asset: a.name }))).map((f) => (
+                <li key={f.url}>
+                  <a href={f.url} target="_blank" rel="noopener noreferrer" className="flex min-h-[58px] items-center gap-3 py-3 text-text">
+                    <IconTile round size={34}>
+                      <Droplet aria-hidden="true" />
+                    </IconTile>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold">{f.name}</span>
+                      <span className="block text-xs text-text-muted">{f.asset}</span>
+                    </span>
+                    <ExternalLink className="h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
+                    <span className="sr-only">(opens in a new tab)</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <NeverAskForKeys className="mx-1 mt-[18px]" />
+          <p className="mx-1 mt-2 text-xs leading-relaxed text-text-muted">
+            Linked wallets stay yours. BitKorra only keeps their public address and can&apos;t move anything from them. Your BitKorra wallet&apos;s keys are made and kept on
+            your devices: BitKorra can&apos;t open it, and can never recover a lost recovery phrase.
           </p>
-        )}
-
-        {wallets.isLoading ? (
-          <SkeletonList rows={2} label="Loading your wallets" />
-        ) : wallets.isError ? (
-          <div role="alert" className="flex flex-col items-start gap-2 text-sm text-danger">
-            Couldn&apos;t load your wallets.
-            <Button size="sm" variant="secondary" onClick={() => void wallets.refetch()}>
-              Try again
-            </Button>
-          </div>
-        ) : list.length === 0 ? (
-          <EmptyState
-            icon={<Wallet aria-hidden="true" />}
-            title="No wallets linked yet"
-            description="Link an Ethereum wallet you already use, such as MetaMask or a phone wallet. You'll sign a message to prove it's yours. Nothing is sent."
-            action={
-              <Button variant="secondary" onClick={() => setLinking(true)}>
-                <Link2 className="h-5 w-5" aria-hidden="true" /> Link a wallet
-              </Button>
-            }
-          />
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {list.map((w) => (
-              <li key={w.walletId}>
-                <WalletCard wallet={w} balances={balances.data?.items.find((b) => b.walletId === w.walletId)} loadingBalances={balances.isLoading} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section aria-labelledby="faucets-title" className="flex flex-col gap-2">
-        <h2 id="faucets-title" className="font-medium text-text">
-          Get free test coins
-        </h2>
-        <p className="text-sm text-text-muted">Faucets give out test coins for free, to try things out. They have no value.</p>
-        <ul className="flex flex-col gap-1">
-          {WALLET_ASSETS.flatMap((a) => a.faucets.map((f) => ({ ...f, asset: a.name }))).map((f) => (
-            <li key={f.url}>
-              <a
-                href={f.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-tap items-center gap-1.5 text-sm font-medium text-accent-text hover:underline"
-              >
-                {f.name} ({f.asset}) <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                <span className="sr-only">(opens in a new tab)</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <NeverAskForKeys />
-      <p className="text-sm text-text-muted">
-        Linked wallets stay yours. BitKorra only keeps their public address and can&apos;t move anything from them. Your BitKorra wallet&apos;s keys are made and kept on your
-        devices: BitKorra can&apos;t open it, and can never recover a lost recovery phrase.
-      </p>
+        </div>
+      </div>
 
       {linking && (
         <LinkWalletSheet

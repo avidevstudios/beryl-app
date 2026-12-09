@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BitKorra create wallet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,sans-serif}
+a{color:#00F0D0;text-decoration:none}a:hover{color:#6ff7e4}
+button{font-family:Inter,sans-serif}
+.tab{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:500;color:#8FA6B0;min-width:56px;padding:8px 6px;border-radius:16px}
+.tab:hover{color:#FFFFFF}
+.chip{height:36px;padding:0 14px;border-radius:18px;font-size:13px;font-weight:600;cursor:pointer}
+.ib{width:44px;height:44px;border-radius:22px;background:#0E2128;border:1px solid rgba(140,220,230,.14);display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;flex:none}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid rgba(140,220,230,.10);color:#FFFFFF}
+.row:last-child{border-bottom:0}
+.av{border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none;color:#CCEDF2;background:#0a2530}
+.lbl{font-size:12px;color:#8FA6B0}
+.sec{margin:22px 0 10px;font-size:12px;font-weight:600;letter-spacing:1.4px;color:#8FA6B0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; color: #FFFFFF; background: #001020; padding: 24px 20px 0; display: flex; flex-direction: column">
+
+<div style="display: flex; align-items: center; gap: 12px"><a class="ib" href="Landing.dc.html" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#CCEDF2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></a><h1 style="margin: 0; font-size: 20px; font-weight: 700; flex: 1">Create your wallet</h1></div>
+<div style="margin-top: 18px; display: flex; gap: 6px"><span style="flex: 1; height: 4px; border-radius: 2px; background: #00F0D0"></span><span style="flex: 1; height: 4px; border-radius: 2px; background: #00F0D0"></span><span style="flex: 1; height: 4px; border-radius: 2px; background: #2a3c44"></span></div>
+<div style="margin-top: 8px; font-size: 12px; color: #8FA6B0">Step 2 of 3 · Recovery phrase</div>
+<h2 style="margin: 18px 0 0; font-size: 22px; font-weight: 800">Write these 12 words down</h2>
+<p style="margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: #B5C7CE">They are the only way back into your wallet if you lose this phone. Keep them on paper, never in a screenshot or chat.</p>
+<div style="margin-top: 16px; background: #0E2128; border: 1px solid rgba(140,220,230,.12); border-radius: 20px; padding: 14px; position: relative">
+<sc-if value="{{ shown }}" hint-placeholder-val="{{ false }}"><div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px"><div style="height: 40px; border-radius: 12px; background: #001020; border: 1px solid rgba(140,220,230,.14); display: flex; align-items: center; gap: 8px; padding: 0 10px; font-size: 14px"><span style="font-size: 11px; color: #8FA6B0; width: 16px">1</span>orbit</div><div style="height: 40px; border-radius: 12px; background: #001020; border: 1px solid rgba(140,220,230,.14); display: flex; align-items: center; gap: 8px; padding: 0 10px; font-size: 14px"><span style="font-size: 11px; color: #8FA6B0; width: 16px">2</span>valley</div><div style="height: 40px; border-radius: 12px; background: #001020; border: 1px solid rgba(140,220,230,.14); display: flex; align-items: center; gap: 8px; padding: 0 10px; font-size: 14px"><span style="font-size: 11px; color: #8FA6B0; width: 16px">3</span>sugar</div><div style="height: 40px; border-radius: 12px; background: #001020; border: 1px solid rgba(140,220,230,.14); display: flex; align-items: center; gap: 8px; padding: 0 10px; font-size: 14px"><span style="font-size: 11px; color: #8FA6B0; width: 16px">4</span>frame</div><div style="height: 40px; border-radius: 12px; background: #001020; border: 1px solid rgba(140,220,230,.14); display: flex; align-items: center; gap: 8px; padding: 0 10px; font-size: 14px"><span style="font-size: 11px; color: #8FA6B0; width: 16px">5</span>lucky</div><div style="height: 40px; border-radius: 12px; background: #001020; border: 1px solid rgba(140,220,230,.14); display: flex; align-items: center; gap: 8px; padding: 0 10px; font-size: 14px"><span style="font-size: 11px; color: #8FA6B0; width: 16px">6</span>tower</div><div style="height: 40px; border-radius: 12px; background: #001020; border: 1px solid rgba(140,220,230,.14); display: flex; align-items: center; gap: 8px; padding: 0 10px; font-size: 14px"><span style="font-size: 11px; color: #8FA6B0; width: 16px">7</span>canvas</div><div style="height: 40px; border-radius: 12px; background: #001020; border: 1px solid rgba(140,220,230,.14); display: flex; align-items: center; gap: 8px; padding: 0 10px; font-size: 14px"><span style="font-size: 11px; color: #8FA6B0; width: 16px">8</span>ripple</div><div style="height: 40px; border-radius: 12px; background: #001020; border: 1px solid rgba(140,220,230,.14); display: flex; align-items: center; gap: 8px; padding: 0 10px; font-size: 14px"><span style="font-size: 11px; color: #8FA6B0; width: 16px">9</span>humble</div><div style="height: 40px; border-radius: 12px; background: #001020; border: 1px solid rgba(140,220,230,.14); display: flex; align-items: center; gap: 8px; padding: 0 10px; font-size: 14px"><span style="font-size: 11px; color: #8FA6B0; width: 16px">10</span>gentle</div><div style="height: 40px; border-radius: 12px; background: #001020; border: 1px solid rgba(140,220,230,.14); display: flex; align-items: center; gap: 8px; padding: 0 10px; font-size: 14px"><span style="font-size: 11px; color: #8FA6B0; width: 16px">11</span>noble</div><div style="height: 40px; border-radius: 12px; background: #001020; border: 1px solid rgba(140,220,230,.14); display: flex; align-items: center; gap: 8px; padding: 0 10px; font-size: 14px"><span style="font-size: 11px; color: #8FA6B0; width: 16px">12</span>spice</div></div></sc-if>
+<sc-if value="{{ hidden }}" hint-placeholder-val="{{ true }}"><button onClick="{{ reveal }}" style="width: 100%; height: 208px; border-radius: 14px; background: #001020; border: 1px dashed rgba(140,220,230,.25); color: #CCEDF2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font-size: 14px; font-weight: 600; cursor: pointer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>Tap to show your words<span style="font-size: 12px; color: #8FA6B0; font-weight: 400">Make sure nobody is watching</span></button></sc-if>
+</div>
+<div style="margin-top: 14px; display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: rgba(255,189,92,.08); border: 1px solid rgba(255,189,92,.3); font-size: 12px; line-height: 1.5; color: #ffdca6"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffbd5c" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16.5v.5"></path></svg><span>BitKorra can never see or recover these words. Anyone who has them can take your coins.</span></div>
+<div style="flex: 1"></div><a href="Unlock.dc.html" style="height: 52px; border-radius: 26px; background: #00F0D0; color: #00222a; font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 8px; ">I've written them down</a><div style="height: 28px"></div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const shown = !!(this.state && this.state.shown);
+return { shown: shown, hidden: !shown, reveal: () => this.setState({ shown: true }) };
+}
+}
+</script>
+</body>
+</html>

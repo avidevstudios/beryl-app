@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Fingerprint } from "lucide-react";
+import { Fingerprint, Lock } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
@@ -143,29 +144,62 @@ export function LockCheck({
     }
   };
 
+  // Phase UI: the plain unlock is the Unlock design: no card, dots and a number pad, the passkey on the pad.
+  const pad = intent === "unlock";
+  const Frame = pad ? "div" : Card;
   return (
-    <Card className="flex flex-col gap-4">
+    <Frame className="flex flex-col gap-4">
       {ctx.pinUsable ? (
         <form onSubmit={submitPin} className="flex flex-col gap-3" noValidate>
+          {pad && (
+            <div className="flex flex-col items-center text-center">
+              <span className="flex h-16 w-16 items-center justify-center rounded-[20px] bg-accent/12 text-accent">
+                <Lock className="h-7 w-7" aria-hidden="true" />
+              </span>
+              <h2 className="mt-4 text-[22px] font-extrabold text-text">Enter your PIN</h2>
+              <p className="mt-1.5 text-[13px] text-text-2">Your PIN opens your wallet on this device.</p>
+            </div>
+          )}
           {lockedUntil ? (
             <Notice tone="warning" title="Too many wrong PINs">
               Try again after {formatTime(lockedUntil)}. {device ? `${device.attemptsLeft} ${device.attemptsLeft === 1 ? "try is" : "tries are"} left before the PIN stops working on this device.` : ""}
             </Notice>
           ) : null}
-          <PinField label="BitKorra PIN" value={pin} onChange={setPin} error={error} autoFocus disabled={Boolean(lockedUntil) || pending !== null} />
-          <div className="flex flex-wrap gap-2">
+          <PinField
+            label="BitKorra PIN"
+            value={pin}
+            onChange={setPin}
+            error={error}
+            autoFocus
+            disabled={Boolean(lockedUntil) || pending !== null}
+            pad={pad}
+            padExtra={
+              pad && canPasskey ? (
+                <button
+                  type="button"
+                  aria-label="Use a passkey"
+                  onClick={() => void usePasskey()}
+                  disabled={pending !== null}
+                  className="flex h-16 w-16 items-center justify-center rounded-full text-accent hover:bg-surface disabled:opacity-50"
+                >
+                  <Fingerprint className={cn("h-7 w-7", pending === "passkey" && "animate-pulse")} aria-hidden="true" />
+                </button>
+              ) : undefined
+            }
+          />
+          <div className={cn("flex flex-wrap gap-2", pad && "mt-2 flex-col")}>
             {!lockedUntil && (
-              <Button type="submit" loading={pending === "pin"} loadingText="Checking…" disabled={pending === "passkey"}>
+              <Button type="submit" size={pad ? "lg" : "md"} loading={pending === "pin"} loadingText="Checking…" disabled={pending === "passkey"} className={pad ? "w-full" : undefined}>
                 {submitLabel}
               </Button>
             )}
-            {canPasskey && (
+            {canPasskey && !pad && (
               <Button type="button" variant="secondary" onClick={() => void usePasskey()} loading={pending === "passkey"} loadingText="Waiting for passkey…">
                 <Fingerprint className="h-5 w-5" aria-hidden="true" /> Use a passkey
               </Button>
             )}
           </div>
-          <p className="text-xs text-text-muted">Checking a PIN takes a second or two on purpose: it makes guessing slow.</p>
+          <p className={cn("text-xs text-text-muted", pad && "text-center")}>Checking a PIN takes a second or two on purpose: it makes guessing slow.</p>
         </form>
       ) : (
         <div className="flex flex-col gap-3">
@@ -191,6 +225,6 @@ export function LockCheck({
           </div>
         </div>
       )}
-    </Card>
+    </Frame>
   );
 }

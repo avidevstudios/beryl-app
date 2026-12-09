@@ -81,7 +81,7 @@ export function GroupInviteLink({ groupId, onError }: GroupInviteLinkProps) {
 
   return (
     <section className="mt-6 rounded-xl border border-border p-4" aria-label="Invite via link">
-      <h2 className="flex items-center gap-2 text-sm font-medium text-text">
+      <h2 className="flex items-center gap-2 text-sm font-bold text-text">
         <Link2 className="h-4 w-4 text-text-muted" aria-hidden="true" /> Invite via link
       </h2>
 

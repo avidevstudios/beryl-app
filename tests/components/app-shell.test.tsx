@@ -62,19 +62,21 @@ describe("App shell navigation", () => {
       }
       expect(within(nav).getByRole("link", { name: /^Chats/ })).toHaveAttribute("aria-current", "page");
     }
-    expect(MAIN_NAV.map((i) => i.label)).toEqual(["Calls", "Status", "Channels", "Chats", "Wallet"]);
+    // Phase UI: the new order, with Channels renamed Explore (docs/design/new-ui/README.md).
+    expect(MAIN_NAV.map((i) => i.label)).toEqual(["Status", "Chats", "Explore", "Calls", "Wallet"]);
     // Same order in the phone tab bar and the rail/sidebar.
     for (const nav of navs) {
       const labels = within(nav)
         .getAllByRole("link")
         .map((l) => l.textContent?.trim())
         .filter((t): t is string => MAIN_NAV.some((i) => i.label === t));
-      expect(labels).toEqual(["Calls", "Status", "Channels", "Chats", "Wallet"]);
+      expect(labels).toEqual(["Status", "Chats", "Explore", "Calls", "Wallet"]);
     }
     expect(within(navs[0]!).getByRole("link", { name: "Wallet" })).toHaveAttribute("href", "/wallet");
+    expect(within(navs[0]!).getByRole("link", { name: "Explore" })).toHaveAttribute("href", "/channels");
   });
 
-  it("Search, notifications and the account menu (profile, settings, theme, log out) are reachable", async () => {
+  it("Search, notifications and the account menu (profile, settings, log out) are reachable", async () => {
     const user = userEvent.setup();
     renderShell();
     expect(screen.getAllByRole("link", { name: "Search" })[0]).toHaveAttribute("href", "/search");
@@ -82,17 +84,14 @@ describe("App shell navigation", () => {
     const bells = await screen.findAllByRole("button", { name: "Notifications, 4 unread" });
     expect(bells.length).toBeGreaterThan(0);
 
-    const account = screen.getAllByRole("button", { name: "Your account" })[0]!;
+    const account = screen.getAllByRole("button", { name: /Your account/ })[0]!; // the side menu's account row (the page top bars have the avatar)
     await user.click(account);
     const menu = await screen.findByRole("menu", { name: "Your account" });
     await waitFor(() => expect(within(menu).getByRole("menuitem", { name: "Your profile" })).toHaveAttribute("href", "/u/me1"));
     expect(within(menu).getByRole("menuitem", { name: "Settings" })).toHaveAttribute("href", "/settings");
     expect(within(menu).getByRole("menuitem", { name: "Log out" })).toBeInTheDocument();
-    expect(within(menu).getByRole("menuitemradio", { name: "Dark" })).toHaveAttribute("aria-checked", "true");
-
-    await user.click(within(menu).getByRole("menuitemradio", { name: "Light" }));
-    expect(document.documentElement).not.toHaveClass("dark");
-    expect(window.localStorage.getItem("beryl-theme")).toBe("light");
+    // Phase UI: one dark theme, so the menu has no theme choice.
+    expect(within(menu).queryByRole("menuitemradio")).not.toBeInTheDocument();
   });
 
   it("the Status item says when there are unseen updates", async () => {
@@ -101,7 +100,7 @@ describe("App shell navigation", () => {
     expect(links).toHaveLength(2);
   });
 
-  it("focused screens hide the phone top bar and tab bar but keep the side navigation", () => {
+  it("focused screens hide the phone tab bar but keep the side navigation", () => {
     pathname = "/chat/abc";
     renderShell();
     expect(screen.getAllByRole("navigation", { name: "Main" })).toHaveLength(1);
@@ -109,7 +108,7 @@ describe("App shell navigation", () => {
     expect(screen.getByRole("main")).toHaveTextContent("Page");
   });
 
-  it("Channels is full screen on phones: no top bar, the tab bar floats over the feed", () => {
+  it("Explore is full screen on phones: no top bar, the tab bar floats over the feed", () => {
     pathname = "/channels";
     renderShell();
     expect(screen.queryByRole("banner")).not.toBeInTheDocument();
@@ -139,27 +138,15 @@ describe("theme script (runs before first paint)", () => {
   beforeEach(() => {
     window.localStorage.clear();
     document.documentElement.className = "";
-    delete document.documentElement.dataset.effects;
   });
-  afterEach(() => vi.unstubAllGlobals());
 
-  it("defaults to dark when nothing is stored", () => {
-    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  // Phase UI: one dark theme; an old stored light or system choice no longer changes it.
+  it("always applies dark", () => {
     run();
     expect(document.documentElement).toHaveClass("dark");
     expect(document.documentElement.style.colorScheme).toBe("dark");
-  });
-
-  it("applies a stored light theme, System following the device, and the effects switch", () => {
-    vi.stubGlobal("matchMedia", () => ({ matches: false }));
     window.localStorage.setItem("beryl-theme", "light");
-    window.localStorage.setItem("beryl-effects", "off");
-    run();
-    expect(document.documentElement).not.toHaveClass("dark");
-    expect(document.documentElement.dataset.effects).toBe("off");
-
-    window.localStorage.setItem("beryl-theme", "system");
-    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    document.documentElement.className = "";
     run();
     expect(document.documentElement).toHaveClass("dark");
   });

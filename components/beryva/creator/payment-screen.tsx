@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { TopBar } from "@/components/ui/top-bar";
+
 import { Card } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { SkeletonList } from "@/components/ui/skeleton";
@@ -27,12 +28,9 @@ export function PaymentScreen({ paymentId }: { paymentId: string }) {
   const next = p?.method === "beryva" && p.status === "draft" ? p.steps.find((s) => s.status === "draft") : undefined;
   const moving = p?.steps.some((s) => s.status === "pending" || s.status === "broadcasting");
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-6">
-      <div className="flex items-center gap-2">
-        <a href="/wallet" className="inline-flex min-h-tap items-center gap-1.5 rounded text-sm font-medium text-text hover:underline">
-          <ArrowLeft className="h-5 w-5" aria-hidden="true" /> Wallet
-        </a>
-        <span className="flex-1" />
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-5 pb-6 pt-6">
+      <TopBar title={p ? (p.kind === "tip" ? `Tip to ${p.creator.name}` : `Paid post by ${p.creator.name}`) : "Payment"} backHref="/wallet" backLabel="Back to Wallet" />
+      <div className="-mt-1 flex flex-wrap gap-2">
         <TestnetBadge />
       </div>
       {q.isLoading ? (
@@ -43,7 +41,6 @@ export function PaymentScreen({ paymentId }: { paymentId: string }) {
         </Notice>
       ) : (
         <>
-          <h1 className="font-display text-xl font-semibold text-text">{p.kind === "tip" ? `Tip to ${p.creator.name}` : `Paid post by ${p.creator.name}`}</h1>
           <Card className="flex flex-col gap-3" aria-live="polite">
             <span className="flex items-center gap-2 text-sm text-text">
               Status <TxStatusBadge status={p.status === "draft" ? "pending" : p.status === "cancelled" ? "failed" : p.status} />
@@ -53,7 +50,7 @@ export function PaymentScreen({ paymentId }: { paymentId: string }) {
                 <p className="text-sm text-text">
                   {next.action === "approve" ? "Step 1 of 2: allow exactly this much test USDC for this payment." : p.steps.length > 1 ? "Step 2 of 2: the payment." : "Confirm it with your BitKorra lock."}
                 </p>
-                <a href={`/wallet/keys/send/${next.sendId}`} className="inline-flex h-11 items-center self-start rounded bg-accent px-4 text-sm font-medium text-on-accent hover:bg-accent-hover">
+                <a href={`/wallet/keys/send/${next.sendId}`} className="inline-flex h-11 items-center justify-center gap-2 self-start rounded-full bg-accent px-5 text-sm font-bold text-on-accent hover:bg-accent-hover">
                   Continue
                 </a>
               </>

@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useState } from "react";
 import { Eye, Fingerprint, KeyRound } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { NeverAskForKeys } from "@/components/beryva/testnet";
@@ -124,8 +125,21 @@ export function SetupFlow({ userId }: { userId: string }) {
     setStep("done");
   };
 
+  const stepNo = step === "intro" ? 1 : step === "phrase" || step === "check" ? 2 : 3;
+  const stepName = stepNo === 1 ? "Getting ready" : stepNo === 2 ? "Recovery phrase" : step === "done" ? "Done" : "PIN and passkey";
   return (
     <div className="flex flex-col gap-4">
+      {/* Phase UI: the Setup design's three-part progress line. */}
+      <div>
+        <div className="flex gap-1.5" aria-hidden="true">
+          {[1, 2, 3].map((n) => (
+            <span key={n} className={cn("h-1 flex-1 rounded-sm", n <= stepNo ? "bg-accent" : "bg-[#2a3c44]")} />
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-text-muted">
+          Step {stepNo} of 3 · {stepName}
+        </p>
+      </div>
       {step === "intro" && (
         <Card className="flex flex-col gap-3">
           {replacing && (
@@ -145,36 +159,48 @@ export function SetupFlow({ userId }: { userId: string }) {
               {error}
             </p>
           )}
-          <Button onClick={() => void begin()} loading={pending} loadingText="Creating…" className="self-start">
+          <Button size="lg" onClick={() => void begin()} loading={pending} loadingText="Creating…" className="w-full">
             <KeyRound className="h-5 w-5" aria-hidden="true" /> Create my wallet
           </Button>
         </Card>
       )}
 
       {step === "phrase" && words && (
-        <Card className="flex flex-col gap-3">
-          <h2 className="font-medium text-text">Your recovery phrase</h2>
-          <Notice tone="warning" title="Write these 12 words on paper, in order">
-            Anyone with these words can take everything in the wallet. Don&apos;t take a screenshot, don&apos;t store them in a notes app or email, and never type them
-            anywhere except BitKorra&apos;s own restore screen.
+        <section className="flex flex-col" aria-labelledby={`${formId}-phrase`}>
+          <h2 id={`${formId}-phrase`} className="text-[22px] font-extrabold text-text">
+            Your recovery phrase
+          </h2>
+          <p className="mt-2 text-sm leading-normal text-text-2">
+            Write these 12 words on paper, in order. They are the only way back into your wallet if you lose this device. Don&apos;t take a screenshot, don&apos;t
+            store them in a notes app or email, and never type them anywhere except BitKorra&apos;s own restore screen.
+          </p>
+          <div className="mt-4 rounded-card border border-border bg-surface p-3.5">
+            {revealed ? (
+              <PhraseGrid words={words} />
+            ) : (
+              <button
+                type="button"
+                onClick={() => setRevealed(true)}
+                className="flex h-52 w-full flex-col items-center justify-center gap-2.5 rounded-md border border-dashed border-line/25 bg-bg text-sm font-semibold text-light hover:bg-bg-deep"
+              >
+                <Eye className="h-6 w-6 text-accent" aria-hidden="true" />
+                Reveal recovery phrase
+                <span className="text-xs font-normal text-text-muted">Make sure nobody is watching</span>
+              </button>
+            )}
+          </div>
+          <Notice tone="warning" className="mt-3.5" title="Anyone with these words can take everything in the wallet">
+            <NoRecoveryNotice />
           </Notice>
-          {revealed ? (
-            <PhraseGrid words={words} />
-          ) : (
-            <Button variant="secondary" onClick={() => setRevealed(true)} className="self-start">
-              <Eye className="h-5 w-5" aria-hidden="true" /> Reveal recovery phrase
-            </Button>
-          )}
-          <NoRecoveryNotice />
-          <Button onClick={toCheck} disabled={!revealed} className="self-start">
+          <Button size="lg" onClick={toCheck} disabled={!revealed} className="mt-6 w-full">
             I&apos;ve written it down
           </Button>
-        </Card>
+        </section>
       )}
 
       {step === "check" && words && (
         <Card as="section" aria-labelledby={`${formId}-check`} className="flex flex-col gap-4">
-          <h2 id={`${formId}-check`} className="font-medium text-text">
+          <h2 id={`${formId}-check`} className="text-section text-text">
             Check your phrase
           </h2>
           <p className="text-sm text-text">Pick each word from what you wrote down.</p>
@@ -185,7 +211,7 @@ export function SetupFlow({ userId }: { userId: string }) {
                 {q.choices.map((choice) => (
                   <label
                     key={choice}
-                    className="flex min-h-tap cursor-pointer items-center gap-2 rounded border-hairline border-border-control px-3 font-mono text-sm text-text has-[:checked]:border-text has-[:checked]:bg-surface-raised"
+                    className="flex min-h-tap cursor-pointer items-center gap-2 rounded-full border border-line/[0.16] bg-surface px-3.5 text-sm font-medium text-text has-[:checked]:border-accent has-[:checked]:bg-accent/12"
                   >
                     <input
                       type="radio"
@@ -193,7 +219,7 @@ export function SetupFlow({ userId }: { userId: string }) {
                       value={choice}
                       checked={answers[q.position] === choice}
                       onChange={() => setAnswers((a) => ({ ...a, [q.position]: choice }))}
-                      className="h-4 w-4 accent-primary"
+                      className="h-4 w-4 accent-[#00F0D0]"
                     />
                     {choice}
                   </label>
@@ -225,7 +251,7 @@ export function SetupFlow({ userId }: { userId: string }) {
 
       {step === "pin" && (
         <Card className="flex flex-col gap-3">
-          <h2 className="font-medium text-text">Choose your BitKorra PIN</h2>
+          <h2 className="text-section text-text">Choose your BitKorra PIN</h2>
           <NewPinForm
             submitLabel="Set PIN and create wallet"
             intro="You'll enter this PIN to open BitKorra on this device. After 10 wrong tries it stops working here, and you'd need a passkey or your recovery phrase."
@@ -236,7 +262,7 @@ export function SetupFlow({ userId }: { userId: string }) {
 
       {step === "passkey" && (
         <Card className="flex flex-col gap-3">
-          <h2 className="font-medium text-text">Add a passkey</h2>
+          <h2 className="text-section text-text">Add a passkey</h2>
           <p className="text-sm text-text">
             Unlock BitKorra with Face ID, a fingerprint or your screen lock instead of the PIN. A passkey that syncs (iCloud Keychain, Google Password Manager) can also
             open your wallet on a new phone or computer.
@@ -259,10 +285,10 @@ export function SetupFlow({ userId }: { userId: string }) {
 
       {step === "done" && (
         <Card className="flex flex-col gap-3">
-          <h2 className="font-medium text-text">Your BitKorra wallet is ready</h2>
+          <h2 className="text-section text-text">Your BitKorra wallet is ready</h2>
           {passkeyResult && <p className="text-sm text-text">{passkeyResult}</p>}
           <p className="text-sm text-text">Keep the paper with your 12 words somewhere safe. You can see the phrase again in BitKorra security after a PIN or passkey check.</p>
-          <a href="/wallet" className="inline-flex h-11 items-center self-start rounded bg-accent px-4 text-sm font-medium text-on-accent hover:bg-accent-hover">
+          <a href="/wallet" className={buttonVariants({ size: "lg", className: "w-full" })}>
             Open my wallet
           </a>
         </Card>

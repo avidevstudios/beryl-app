@@ -12,19 +12,19 @@ interface EmptyStateProps {
 }
 
 /**
- * Phase D-1: the one pattern for empty, error and not-found states
- * (DESIGN_SPEC.md section 8): an icon, a title, one line of text, a verb button.
+ * Phase UI: the one pattern for empty, error and not-found states: an icon in
+ * a soft teal circle, a title, one line of text, a verb button.
  */
 export function EmptyState({ icon, title, description, action, className, titleAs: Title = "p" }: EmptyStateProps) {
   return (
     <div className={cn("flex flex-col items-center justify-center gap-2 px-6 py-12 text-center", className)}>
       {icon && (
-        <div className="mb-2 flex h-14 w-14 items-center justify-center rounded-full bg-surface-raised text-text [&_svg]:h-6 [&_svg]:w-6">
+        <div className="mb-2 flex h-16 w-16 items-center justify-center rounded-[20px] bg-accent/12 text-accent [&_svg]:h-7 [&_svg]:w-7">
           {icon}
         </div>
       )}
-      <Title className="font-display text-section font-medium text-text">{title}</Title>
-      {description && <p className="max-w-xs text-sm text-text-muted">{description}</p>}
+      <Title className="text-section text-text">{title}</Title>
+      {description && <p className="max-w-xs text-sm leading-relaxed text-text-2">{description}</p>}
       {action && <div className="mt-3">{action}</div>}
     </div>
   );

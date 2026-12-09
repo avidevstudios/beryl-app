@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowDownLeft, ArrowUpRight, Check, CircleAlert, Clock, FlaskConical } from "lucide-react";
+import { Check, CircleAlert, Clock, FlaskConical } from "lucide-react";
+import { ActivityIcon } from "@/components/beryva/send/parts";
 import { Badge } from "@/components/ui/badge";
 import { Notice } from "@/components/ui/notice";
 import type { NairaOpView, NairaProviderInfo, NairaSummaryView } from "@/types/beryva-naira";
@@ -65,12 +66,9 @@ export function NairaStatusBadge({ status }: { status: NairaOpView["status"] }) 
   );
 }
 
+/** Phase UI: the same 40 px circle as every activity row. */
 export function NairaDirectionIcon({ direction }: { direction: "in" | "out" }) {
-  return (
-    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-surface-raised font-medium text-text" aria-hidden="true">
-      {direction === "in" ? <ArrowDownLeft className="h-5 w-5" /> : <ArrowUpRight className="h-5 w-5" />}
-    </span>
-  );
+  return <ActivityIcon tone={direction} />;
 }
 
 export const KIND_LABEL: Record<NairaOpView["kind"], string> = {

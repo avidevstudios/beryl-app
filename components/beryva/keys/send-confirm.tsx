@@ -206,7 +206,7 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
         <p role="alert" className="text-sm text-text">
           {stage.message}
         </p>
-        <a href={after.againHref} className="inline-flex h-11 items-center self-start rounded border-hairline border-border-control px-4 text-sm font-medium text-text hover:bg-surface-raised">
+        <a href={after.againHref} className="inline-flex h-11 items-center justify-center gap-2 self-start rounded-full border border-border-control bg-surface px-5 text-sm font-bold text-text hover:bg-surface-raised">
           {after.again}
         </a>
       </Card>
@@ -341,11 +341,11 @@ export function SendConfirm({ userId, sendId }: { userId: string; sendId: string
   if (stage.kind === "done") {
     return (
       <Card className="flex flex-col gap-3">
-        <h2 className="font-medium text-text">It wasn&apos;t sent</h2>
+        <h2 className="font-bold text-text">It wasn&apos;t sent</h2>
         <p role="alert" className="text-sm text-text">
           {stage.send.failure ?? "The network refused it. Nothing left your wallet."}
         </p>
-        <a href={after.againHref} className="inline-flex h-11 items-center self-start rounded bg-accent px-4 text-sm font-medium text-on-accent hover:bg-accent-hover">
+        <a href={after.againHref} className="inline-flex h-11 items-center justify-center gap-2 self-start rounded-full bg-accent px-5 text-sm font-bold text-on-accent hover:bg-accent-hover">
           Try again
         </a>
       </Card>

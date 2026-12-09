@@ -19,7 +19,7 @@ export function LockedOverlay({ paid, target, className }: { paid: PaidPostInfo;
   if (paid.unlocked) return null;
   const forSale = paid.status === "active" && paid.open;
   return (
-    <div className={cn("absolute inset-0 z-[1] flex flex-col items-center justify-center gap-3 bg-black/35 p-4 text-center text-white", className)}>
+    <div className={cn("absolute inset-0 z-[1] flex flex-col items-center justify-center gap-3 bg-bg/60 p-4 text-center text-white", className)}>
       <Lock className="h-8 w-8" aria-hidden="true" />
       <p className="text-sm font-medium [text-shadow:0_1px_2px_rgb(0_0_0/0.6)]">{forSale ? "Paid post" : paid.status === "active" ? "Sales are closed" : "Not on sale yet"}</p>
       {forSale && (

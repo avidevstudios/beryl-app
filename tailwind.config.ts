@@ -1,16 +1,13 @@
 import type { Config } from "tailwindcss";
 
-// Phase D-1: Beryl design tokens (docs/design/DESIGN_SPEC.md section 3).
-// Every colour is an RGB triple CSS variable in app/globals.css, so Tailwind's
-// opacity modifiers still work (bg-accent/10). Light values live on :root,
-// dark values on .dark (dark is the default theme, see app/layout.tsx).
+// Phase UI: the new look's tokens (docs/design/new-ui/README.md). Every colour
+// is an RGB triple CSS variable in app/globals.css, so Tailwind's opacity
+// modifiers still work (bg-accent/10). One dark theme.
 const rgb = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
 
-// Orange used as text, borders or rings must be --accent-text (#B8460A in
-// light, where #F26B1D is only 2.9:1 on white). Fills use --accent.
 const accentText = {
   DEFAULT: rgb("accent-text"),
-  hover: rgb("accent-text"),
+  hover: rgb("accent-hover"),
   foreground: rgb("on-accent"),
 };
 
@@ -24,17 +21,21 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        bg: rgb("bg"),
+        bg: { DEFAULT: rgb("bg"), deep: rgb("bg-deep") },
         surface: {
           DEFAULT: rgb("surface"),
           raised: rgb("surface-raised"),
         },
+        // card-line (.12) and row-line (.10); controls a touch stronger (.2).
         border: {
-          DEFAULT: rgb("border"),
-          control: rgb("border-control"),
+          DEFAULT: "rgb(var(--line) / 0.12)",
+          row: "rgb(var(--line) / 0.10)",
+          control: "rgb(var(--line) / 0.2)",
         },
+        line: rgb("line"),
         text: {
           DEFAULT: rgb("text"),
+          2: rgb("text-2"),
           muted: rgb("text-muted"),
         },
         accent: {
@@ -42,15 +43,18 @@ const config: Config = {
           hover: rgb("accent-hover"),
           pressed: rgb("accent-pressed"),
           text: rgb("accent-text"),
+          soft: "rgb(var(--accent) / 0.12)",
         },
         "on-accent": rgb("on-accent"),
+        light: rgb("light"),
         success: rgb("success"),
         warning: rgb("warning"),
-        danger: rgb("danger"),
+        danger: { DEFAULT: rgb("danger"), strong: rgb("danger-strong") },
+        "bubble-sent": rgb("bubble-sent"),
         "bubble-sent-meta": rgb("bubble-sent-meta"),
+        avatar: rgb("avatar"),
 
-        // Names the screens used before D-1, kept as aliases of the spec
-        // tokens until D-2 restyles each screen.
+        // Older names, kept as aliases of the tokens.
         background: rgb("bg"),
         "surface-elevated": rgb("surface-raised"),
         primary: {
@@ -66,19 +70,15 @@ const config: Config = {
       outlineColor: { primary: accentText },
       accentColor: { primary: accentText },
       fontFamily: {
-        sans: ["var(--font-body)", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "sans-serif"],
-        display: ["var(--font-display)", "var(--font-body)", "-apple-system", "Segoe UI", "sans-serif"],
+        sans: ["var(--font-body)", "Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "sans-serif"],
+        display: ["var(--font-body)", "Inter", "-apple-system", "Segoe UI", "sans-serif"],
         mono: ["ui-monospace", "Menlo", "Consolas", "monospace"],
       },
       fontSize: {
-        // Nothing below 12 px. Page title 32 px, section title 20 px, both line-height 1.2.
-        title: ["2rem", { lineHeight: "1.2" }],
-        section: ["1.25rem", { lineHeight: "1.2" }],
-      },
-      // The spec allows 400 and 500 only; older screens ask for 600/700.
-      fontWeight: {
-        semibold: "500",
-        bold: "500",
+        // Page titles 24 px / 800, section titles 17 px / 700 (README "Type").
+        title: ["1.5rem", { lineHeight: "1.2", letterSpacing: "-0.5px", fontWeight: "800" }],
+        "title-lg": ["1.625rem", { lineHeight: "1.2", letterSpacing: "-0.6px", fontWeight: "800" }],
+        section: ["1.0625rem", { lineHeight: "1.3", fontWeight: "700" }],
       },
       spacing: {
         gutter: "20px",
@@ -87,25 +87,29 @@ const config: Config = {
         tap: "44px",
         "tab-bar": "68px",
         rail: "88px",
-        sidebar: "240px",
+        sidebar: "248px",
       },
       minHeight: { tap: "44px" },
       minWidth: { tap: "44px" },
+      // Cards 20 to 22, inputs 16, buttons and chips fully round (README "Shapes").
       borderRadius: {
-        sm: "6px",
-        DEFAULT: "8px",
-        md: "8px",
-        lg: "12px",
-        xl: "16px",
-        "2xl": "24px",
-        card: "12px",
-        glass: "16px",
-        chip: "22px",
-        bar: "24px",
-        bubble: "16px",
-        tail: "4px",
+        sm: "8px",
+        DEFAULT: "12px",
+        md: "14px",
+        lg: "20px",
+        xl: "22px",
+        "2xl": "26px",
+        card: "20px",
+        input: "16px",
+        glass: "20px",
+        chip: "9999px",
+        bar: "26px",
+        bubble: "18px",
+        tail: "6px",
       },
-      borderWidth: { hairline: "0.5px" },
+      borderWidth: { hairline: "1px" },
+      // The design's alpha steps (accent-soft .12, lines .10 to .20, notes .08 and .35).
+      opacity: { 8: "0.08", 12: "0.12", 14: "0.14", 16: "0.16", 18: "0.18", 35: "0.35", 45: "0.45", 85: "0.85" },
       boxShadow: {
         sm: "var(--shadow-raised)",
         DEFAULT: "var(--shadow-raised)",

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Music, Pause, Play } from "lucide-react";
+import { backButtonClass } from "@/components/ui/top-bar";
+import { ChevronLeft, Music, Pause, Play } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SkeletonList } from "@/components/ui/skeleton";
@@ -29,8 +30,8 @@ export function SongPageView({ songId }: { songId: string }) {
   const posts = query.data?.pages.flatMap((p) => p.posts.items) ?? [];
 
   const back = (
-    <Link href="/channels" aria-label="Back to Channels" className="flex h-11 w-11 items-center justify-center rounded-full text-text hover:bg-surface-raised">
-      <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+    <Link href="/channels" aria-label="Back to Channels" className={backButtonClass}>
+      <ChevronLeft className="h-5 w-5" strokeWidth={2.2} aria-hidden="true" />
     </Link>
   );
 
@@ -71,7 +72,7 @@ export function SongPageView({ songId }: { songId: string }) {
           </button>
         </div>
         <div className="min-w-0 flex-1">
-          <h1 id="song-title" className="truncate font-display text-xl font-semibold text-text">
+          <h1 id="song-title" className="truncate text-xl font-bold text-text">
             {song.title}
           </h1>
           <p className="truncate text-text-muted">{song.artist}</p>

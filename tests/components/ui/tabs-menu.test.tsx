@@ -58,13 +58,13 @@ describe("Tabs", () => {
     expect(screen.getByRole("tab", { name: "All" })).toHaveAttribute("aria-selected", "true");
   });
 
-  it("selects on click; the selected chip is the filled neutral", async () => {
+  it("selects on click; the selected chip is the pale filled chip (Phase UI)", async () => {
     const user = userEvent.setup();
     render(<TabsHarness />);
     await user.click(screen.getByRole("tab", { name: "Groups" }));
     const groups = screen.getByRole("tab", { name: "Groups" });
     expect(groups).toHaveAttribute("aria-selected", "true");
-    expect(groups).toHaveClass("bg-text", "text-bg", "h-tap");
+    expect(groups).toHaveClass("bg-light", "text-on-accent", "tap-target");
     expect(screen.getByRole("tablist", { name: "Filter chats" })).toBeInTheDocument();
   });
 

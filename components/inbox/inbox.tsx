@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useInView } from "react-intersection-observer";
-import { MessageCircle, Search, UsersRound } from "lucide-react";
+import { MessageCircle, Plus, Search, UserRoundPlus, UsersRound } from "lucide-react";
+import { MainTopBar } from "@/components/nav/main-top-bar";
+import { Menu } from "@/components/ui/menu";
 import { InboxRow } from "@/components/inbox/inbox-row";
 import { useInboxTyping } from "@/components/realtime/user-realtime";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchField } from "@/components/ui/input";
 import { Tabs } from "@/components/ui/tabs";
 import { useInbox, useMuteConversation } from "@/hooks/use-inbox";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -29,11 +31,14 @@ const EMPTY: Record<InboxFilter, { title: string; description: string }> = {
 };
 
 /**
- * Phase 11 — the home screen: private chats and groups in one list
- * (mockup-1 "Chats"), with All / Unread / Groups tabs and a name search.
- * Live via user:{id} (components/realtime/user-realtime.tsx).
+ * Phase 11 — the home screen: private chats and groups in one list, with
+ * All / Unread / Groups filters and a name search. Live via user:{id}
+ * (components/realtime/user-realtime.tsx).
+ * Phase UI: the Chats design (docs/design/new-ui/beryl/Main.html). `pane` is
+ * the list beside an open chat from 1024 px (components/inbox/chats-split.tsx).
  */
-export function Inbox({ initialFilter = "all" }: { initialFilter?: InboxFilter }) {
+export function Inbox({ initialFilter = "all", pane = false }: { initialFilter?: InboxFilter; pane?: boolean }) {
+  const pathname = usePathname() ?? "";
   const [filter, setFilter] = useState<InboxFilter>(initialFilter);
   const [search, setSearch] = useState("");
   const q = useDebouncedValue(search.trim(), 250);
@@ -51,30 +56,45 @@ export function Inbox({ initialFilter = "all" }: { initialFilter?: InboxFilter }
   const now = Date.now();
 
   return (
-    <div className="mx-auto max-w-lg">
-      <div className="flex items-center justify-between px-4 pt-4">
-        <h1 className="text-lg font-semibold text-text">Chats</h1>
-        <Link href="/groups/new" className="rounded p-2 hover:bg-surface-elevated" aria-label="New group" title="New group">
-          <UsersRound className="h-5 w-5 text-primary" aria-hidden="true" />
-        </Link>
-      </div>
-
-      <div className="px-4 pt-3">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" aria-hidden />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search chats or groups"
-            aria-label="Search chats or groups"
-            className="rounded-full pl-9"
-            maxLength={60}
+    <div className={cn("px-gutter pt-6", !pane && "mx-auto max-w-2xl lg:max-w-none")}>
+      <MainTopBar
+        title="Chats"
+        account={!pane}
+        bell={!pane}
+        actions={
+          <Menu
+            label="Start a chat"
+            align="end"
+            sheetOnMobile
+            entries={[
+              { label: "New chat", href: "/search", icon: <UserRoundPlus className="h-5 w-5" aria-hidden="true" /> },
+              { label: "New group", href: "/groups/new", icon: <UsersRound className="h-5 w-5" aria-hidden="true" /> },
+            ]}
+            trigger={(props) => (
+              <button
+                {...props}
+                type="button"
+                aria-label="New chat or group"
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-line/[0.14] bg-surface text-accent hover:bg-surface-raised"
+              >
+                <Plus className="h-5 w-5" strokeWidth={2.2} aria-hidden="true" />
+              </button>
+            )}
           />
-        </div>
-        <Tabs label="Filter chats" items={TABS} value={filter} onChange={setFilter} className="mt-3" />
-      </div>
+        }
+      />
 
-      <div className="mt-2 px-1">
+      <SearchField
+        label="Search chats or groups"
+        placeholder="Search chats or groups"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        maxLength={60}
+        className="mt-4"
+      />
+      <Tabs label="Filter chats" items={TABS} value={filter} onChange={setFilter} className="mt-3.5" />
+
+      <div className="mt-2">
         {query.isLoading ? (
           <div className="flex justify-center py-10">
             <Spinner className="h-6 w-6" />
@@ -102,6 +122,7 @@ export function Inbox({ initialFilter = "all" }: { initialFilter?: InboxFilter }
                 key={`${item.kind}:${item.id}`}
                 item={item}
                 isTyping={item.kind === "chat" && (typing[item.id] ?? 0) > now}
+                selected={pathname === item.href || pathname.startsWith(`${item.href}/`)}
                 onToggleMute={(i) => mute.mutate({ kind: i.kind, id: i.id, muted: !i.isMuted })}
               />
             ))}

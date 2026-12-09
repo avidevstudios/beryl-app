@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { ArrowLeft, Share2 } from "lucide-react";
+import { Share2 } from "lucide-react";
+import { TopBar } from "@/components/ui/top-bar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -81,12 +82,9 @@ export function NairaOpScreen({ opId, justConfirmed }: { opId: string; justConfi
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <a href="/wallet/naira" className="inline-flex min-h-tap items-center gap-1.5 rounded text-sm font-medium text-text hover:underline">
-          <ArrowLeft className="h-5 w-5" aria-hidden="true" /> Naira
-        </a>
-        <span className="flex-1" />
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-5 pb-6 pt-6">
+      <TopBar title={op ? KIND_LABEL[op.kind] : "Naira receipt"} backHref="/wallet/naira" backLabel="Back to Naira" />
+      <div className="-mt-1 flex flex-wrap gap-2">
         <Badge tone="warning">{op ? (sandbox ? "Sandbox" : "Simulated") : "Sandbox"}</Badge>
         {status.data?.status.hasWallet && <LockBadge locked={false} />}
       </div>
@@ -112,7 +110,7 @@ export function NairaOpScreen({ opId, justConfirmed }: { opId: string; justConfi
           <Card className="flex items-center gap-3">
             <NairaDirectionIcon direction={op.direction} />
             <span className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="font-display text-2xl font-medium tabular-nums text-text">
+              <span className="text-2xl font-extrabold tabular-nums text-text">
                 {op.direction === "in" ? "+" : "−"}
                 {op.direction === "out" ? op.totalFormatted : op.amountFormatted}
               </span>

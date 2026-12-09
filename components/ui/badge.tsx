@@ -9,12 +9,13 @@ import { cn } from "@/lib/utils";
 
 export type BadgeTone = "neutral" | "accent" | "success" | "warning" | "danger";
 
+// Phase UI: soft tinted pills with a coloured word (README: "Confirmed", "Sandbox", "Admin").
 const TONE: Record<BadgeTone, string> = {
-  neutral: "border-border-control text-text",
-  accent: "border-accent-text text-accent-text",
-  success: "border-success text-success",
-  warning: "border-warning text-warning",
-  danger: "border-danger text-danger",
+  neutral: "bg-light/10 text-light",
+  accent: "bg-accent/12 text-accent-text",
+  success: "bg-accent/12 text-success",
+  warning: "bg-warning/14 text-warning",
+  danger: "bg-danger/14 text-danger",
 };
 
 interface BadgeProps {
@@ -29,7 +30,7 @@ export function Badge({ tone = "neutral", icon, children, className }: BadgeProp
   return (
     <span
       className={cn(
-        "inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border-hairline bg-transparent px-2 text-xs font-medium",
+        "inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[11px] font-semibold",
         TONE[tone],
         className
       )}
@@ -50,13 +51,13 @@ interface CountBadgeProps {
   className?: string;
 }
 
-/** Orange count with dark text, at least 20 px, capped at "99+". Renders nothing for 0. */
+/** Teal count with dark ink, at least 20 px, capped at "99+". Renders nothing for 0. */
 export function CountBadge({ count, muted = false, label, max = 99, className }: CountBadgeProps) {
   if (count <= 0) return null;
   return (
     <span
       className={cn(
-        "inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-xs font-medium leading-none tabular-nums",
+        "inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] font-extrabold leading-none tabular-nums",
         muted ? "bg-surface-raised text-text" : "bg-accent text-on-accent",
         className
       )}
@@ -67,14 +68,11 @@ export function CountBadge({ count, muted = false, label, max = 99, className }:
   );
 }
 
-/**
- * A small "something new" dot. In light it uses --accent-text: the orange fill
- * is only 2.8:1 on the light page, under the 3:1 a meaningful mark needs.
- */
+/** A small "something new" dot in teal. */
 export function DotBadge({ label, className }: { label?: string; className?: string }) {
   return (
     <span
-      className={cn("inline-block h-2 w-2 shrink-0 rounded-full bg-accent-text", className)}
+      className={cn("inline-block h-2 w-2 shrink-0 rounded-full bg-accent", className)}
       role={label ? "img" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowLeft } from "lucide-react";
+import { TopBar } from "@/components/ui/top-bar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/input";
@@ -66,15 +66,11 @@ export function TradeScreen({ initialSide, initialAsset }: { initialSide: Side; 
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <a href="/wallet/naira" className="inline-flex min-h-tap items-center gap-1.5 rounded text-sm font-medium text-text hover:underline">
-          <ArrowLeft className="h-5 w-5" aria-hidden="true" /> Naira
-        </a>
-        <span className="flex-1" />
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-5 pb-6 pt-6">
+      <TopBar title={review ? `Review your ${review.quote.side}` : "Buy or sell crypto"} backHref="/wallet/naira" backLabel="Back to Naira" />
+      <div className="-mt-1 flex flex-wrap gap-2">
         {keyStatus?.hasWallet && <LockBadge locked={false} />}
       </div>
-      <h1 className="font-display text-xl font-semibold text-text">{review ? `Review your ${review.quote.side}` : "Buy or sell crypto"}</h1>
       <NairaModeBadges modes={s?.modes} />
       <Notice tone="warning" title="Test coins, test naira">
         Coins bought here are test coins on test networks (Sepolia USDC, signet BTC), sent from BitKorra&apos;s test treasury. Prices use the real coins&apos; rates for

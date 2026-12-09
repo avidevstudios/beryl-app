@@ -14,7 +14,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
   }, [error]);
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-6">
-      <h1 className="mb-2 text-2xl font-semibold text-text">Something went wrong</h1>
+      <h1 className="mb-2 text-2xl font-extrabold text-text">Something went wrong</h1>
       <p className="mb-6 text-text-muted">This page couldn&apos;t load. Try again, or go back to {BRAND.key === "bitkorra" ? "your wallet" : "your chats"}.</p>
       <div className="flex flex-col gap-3">
         <Button onClick={reset}>Try again</Button>

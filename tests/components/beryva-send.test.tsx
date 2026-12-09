@@ -217,7 +217,7 @@ describe("the send form", () => {
     await user.type(screen.getByLabelText("To"), A.btc);
     await user.click(screen.getByRole("button", { name: "Max" }));
     expect(screen.getByRole("button", { name: "Max" })).toHaveAttribute("aria-pressed", "true");
-    await user.click(screen.getByRole("button", { name: "Review" }));
+    await user.click(screen.getByRole("button", { name: "Review send" }));
     await waitFor(() => expect(onReviewed).toHaveBeenCalled());
     const body = calls.find((c) => c.key === "POST /api/beryva/sends")!.body as Record<string, unknown>;
     expect(body).toMatchObject({ asset: "BTC", amount: "max", to: { kind: "address", value: A.btc }, btcSpeed: "normal" });
@@ -230,7 +230,7 @@ describe("the send form", () => {
     form({ defaults: { asset: "USDC", toUserId: null, fromWalletId: null } });
     await user.type(screen.getByLabelText("To"), OUT);
     await user.type(screen.getByLabelText("Amount (USDC)"), "5");
-    await user.click(screen.getByRole("button", { name: "Review" }));
+    await user.click(screen.getByRole("button", { name: "Review send" }));
     expect(await screen.findByText(/costs a network fee in Sepolia ETH/)).toBeInTheDocument();
   });
 
@@ -250,7 +250,7 @@ describe("the send form", () => {
     expect(screen.getByText("No BitKorra wallet yet")).toBeInTheDocument();
     await user.click(kemi);
     await user.type(screen.getByLabelText("Amount (SOL)"), "1");
-    await user.click(screen.getByRole("button", { name: "Review" }));
+    await user.click(screen.getByRole("button", { name: "Review send" }));
     expect(await screen.findByText("Kemi hasn't set up a BitKorra wallet yet")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Invite them/ }));
     await waitFor(() => expect(calls.some((c) => c.key === "POST /api/beryva/payments/invite")).toBe(true));

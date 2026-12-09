@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { cn } from "@/lib/utils";
+import { backButtonClass } from "@/components/ui/top-bar";
 import {
-  ArrowLeft,
-  Bell,
+  ChevronLeft, Bell,
   BellOff,
   CalendarDays,
   Image as ImageIcon,
@@ -160,7 +161,7 @@ export function CommunityPage({ community }: { community: CommunityItem }) {
       {viewer.canPost && (
         <Button
           onClick={() => setComposing(true)}
-          className="fixed bottom-[calc(100px+env(safe-area-inset-bottom))] right-4 z-raised h-14 w-14 rounded-full p-0 shadow-overlay sm:bottom-8 sm:right-8"
+          className="fixed bottom-[calc(100px+env(safe-area-inset-bottom))] right-4 z-raised h-14 w-14 rounded-full p-0 shadow-overlay lg:bottom-8 lg:right-8"
           aria-label={`Post in ${community.name}`}
         >
           <PenSquare className="h-6 w-6" aria-hidden="true" />
@@ -201,9 +202,9 @@ function CommunityHeader({
         <Link
           href="/channels/community"
           aria-label="Back to Community"
-          className="flex h-11 w-11 items-center justify-center rounded-full text-text hover:bg-surface-raised"
+          className={backButtonClass}
         >
-          <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+          <ChevronLeft className="h-5 w-5" strokeWidth={2.2} aria-hidden="true" />
         </Link>
         <p className="min-w-0 flex-1 truncate font-medium text-text">
           {community.name}
@@ -237,55 +238,41 @@ function CommunityHeader({
           />
         )}
       </div>
-      <div className="aspect-[3/1] w-full bg-surface-raised">
-        {community.bannerUrl && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={community.bannerUrl}
-            alt=""
-            className="h-full w-full object-cover"
-          />
-        )}
-      </div>
-      <div className="px-gutter pb-4">
-        <div className="-mt-8 flex items-end justify-between gap-3">
-          <CommunityAvatar
-            community={community}
-            size={72}
-            className="border-4 border-bg"
-          />
-          <div className="flex items-center gap-2 pb-1">
-            {viewer.canModerate && (
-              <Link
-                href={`/channels/c/${community.slug}/manage`}
-                className={buttonVariants({ variant: "secondary", size: "sm" })}
-              >
-                <Settings2 className="h-4 w-4" aria-hidden="true" /> Manage
-              </Link>
-            )}
-            <JoinButton community={community} size="sm" />
-          </div>
+      {/* Phase UI: the Community design: the community in a card (a banner above it only when one is set). */}
+      {community.bannerUrl && (
+        <div className="mx-gutter mt-2 aspect-[3/1] overflow-hidden rounded-card bg-surface-raised">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={community.bannerUrl} alt="" className="h-full w-full object-cover" />
         </div>
-        <h1 className="mt-3 text-title text-text">{community.name}</h1>
-        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text-muted">
-          <span className="inline-flex items-center gap-1">
-            <Users className="h-4 w-4" aria-hidden="true" />
-            <span>
-              <span className="font-medium text-text">
-                {formatCompactCount(community.memberCount)}
-              </span>{" "}
-              {community.memberCount === 1 ? "member" : "members"}
-            </span>
-          </span>
-          <span>{community.topicLabel}</span>
-          {community.joinType === "request" && (
-            <span className="inline-flex items-center gap-1">
-              <Lock className="h-4 w-4" aria-hidden="true" /> Ask to join
-            </span>
-          )}
-        </p>
-        {community.description && (
-          <p className="mt-2 text-text">{community.description}</p>
+      )}
+      <div className="mx-gutter mt-4 rounded-card border border-border bg-surface p-4">
+        <div className="flex items-center gap-3">
+          <CommunityAvatar community={community} size={52} />
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-[17px] font-extrabold text-text">{community.name}</h1>
+            <p className="flex flex-wrap items-center gap-x-2 text-xs text-text-muted">
+              <span className="inline-flex items-center gap-1">
+                <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  <span className="font-semibold text-text-2">{formatCompactCount(community.memberCount)}</span>{" "}
+                  {community.memberCount === 1 ? "member" : "members"}
+                </span>
+              </span>
+              <span>· {community.topicLabel}</span>
+              {community.joinType === "request" && (
+                <span className="inline-flex items-center gap-1">
+                  · <Lock className="h-3.5 w-3.5" aria-hidden="true" /> Ask to join
+                </span>
+              )}
+            </p>
+          </div>
+          <JoinButton community={community} size="sm" />
+        </div>
+        {community.description && <p className="mt-3 text-[13px] leading-normal text-text-2">{community.description}</p>}
+        {viewer.canModerate && (
+          <Link href={`/channels/c/${community.slug}/manage`} className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "mt-3")}>
+            <Settings2 className="h-4 w-4" aria-hidden="true" /> Manage
+          </Link>
         )}
       </div>
     </header>

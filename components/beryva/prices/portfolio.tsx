@@ -1,7 +1,6 @@
 "use client";
 
-import { Info } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import type { ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs } from "@/components/ui/tabs";
 import { ApiError } from "@/lib/api-client";
@@ -16,12 +15,14 @@ import type { PricesView, WalletAssetView } from "@/types/beryva";
  * Beryva wallet in NGN or USD (a toggle remembered on this device), its
  * 24-hour change, and where the numbers come from. Test coins have no real
  * value: values use the real coin's price, for display only, and say so.
+ * Phase UI: the Main design: a small NGN / USD switch, the total at 40 px / 800.
  */
 export function CurrencyToggle({ value, onChange, className }: { value: Currency; onChange: (c: Currency) => void; className?: string }) {
   return (
     <Tabs
       label="Currency"
       variant="segmented"
+      size="sm"
       items={[
         { value: "ngn", label: "NGN" },
         { value: "usd", label: "USD" },
@@ -35,10 +36,13 @@ export function CurrencyToggle({ value, onChange, className }: { value: Currency
 
 /** "+₦1,200.00 (+1.23%) in 24 hours": the sign carries the direction, so it never relies on colour. */
 export function ChangeLine({ change, percent, currency, className }: { change: number | null; percent: number | null; currency: Currency; className?: string }) {
-  if (change === null || percent === null) return <span className={cn("text-sm text-text-muted", className)}>24-hour change not available</span>;
+  if (change === null || percent === null) return <span className={cn("text-[13px] text-text-muted", className)}>24-hour change not available</span>;
   return (
-    <span className={cn("text-sm tabular-nums", percent > 0 ? "text-success" : percent < 0 ? "text-danger" : "text-text-muted", className)}>
-      {formatMoneyChange(change, currency)} ({formatPercent(percent)}) <span className="text-text-muted">in 24 hours</span>
+    <span className={cn("text-[13px] tabular-nums text-text-muted", className)}>
+      <span className={percent > 0 ? "text-success" : percent < 0 ? "text-danger" : undefined}>
+        {formatMoneyChange(change, currency)} ({formatPercent(percent)})
+      </span>{" "}
+      in 24 hours
     </span>
   );
 }
@@ -46,7 +50,7 @@ export function ChangeLine({ change, percent, currency, className }: { change: n
 export function PriceSourceNote({ prices, currency }: { prices: PricesView; currency: Currency }) {
   const time = new Date(prices.updatedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
   return (
-    <p className="text-xs text-text-muted">
+    <p className="text-[11px] leading-relaxed text-text-muted">
       Indicative rate from {RATE_SOURCE}
       {currency === "ngn" ? `: 1 USD ≈ ${formatMoney(prices.usdToNgn, "ngn")}` : ""}. {prices.stale ? `Prices from ${time}; newer ones aren't available right now.` : `Updated ${time}.`}
     </p>
@@ -60,6 +64,7 @@ export function PortfolioCard({
   loading,
   currency,
   onCurrency,
+  action,
 }: {
   assets: WalletAssetView[];
   prices: PricesView | undefined;
@@ -67,6 +72,8 @@ export function PortfolioCard({
   loading: boolean;
   currency: Currency;
   onCurrency: (c: Currency) => void;
+  /** Beside the label: the refresh button. */
+  action?: ReactNode;
 }) {
   const portfolio = prices
     ? buildPortfolio(
@@ -77,37 +84,38 @@ export function PortfolioCard({
   const missingNames = portfolio?.missing.map((k) => walletAsset(k)?.symbol ?? k) ?? [];
 
   return (
-    <Card as="section" aria-labelledby="portfolio-title" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 id="portfolio-title" className="font-medium text-text">
-          Portfolio value
-        </h2>
-        <span className="flex-1" />
-        <CurrencyToggle value={currency} onChange={onCurrency} className="w-40" />
+    <section aria-labelledby="portfolio-title" className="flex flex-col">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-1">
+          <h2 id="portfolio-title" className="text-[13px] font-normal text-text-muted">
+            Portfolio value
+          </h2>
+          {action}
+        </div>
+        <CurrencyToggle value={currency} onChange={onCurrency} />
       </div>
       {loading ? (
-        <div className="flex flex-col gap-2">
-          <Skeleton className="h-9 w-48" />
+        <div className="mt-2 flex flex-col gap-2">
+          <Skeleton className="h-10 w-48" />
           <Skeleton className="h-4 w-56" />
         </div>
       ) : !prices || !portfolio ? (
-        <p role="alert" className="text-sm text-text">
+        <p role="alert" className="mt-2 text-sm text-text-2">
           {pricesError instanceof ApiError ? pricesError.message : "Prices aren't available right now. Your balances below are still up to date."}
         </p>
       ) : (
-        <div className="flex flex-col gap-1">
-          <p className="font-display text-3xl font-medium tabular-nums text-text" aria-live="polite">
+        <>
+          <p className="mt-1.5 text-[40px] font-extrabold leading-tight tracking-[-1.2px] tabular-nums text-text" aria-live="polite">
             {formatMoney(portfolio.total, currency)}
           </p>
-          <ChangeLine change={portfolio.change} percent={portfolio.changePercent} currency={currency} />
-          {missingNames.length > 0 && <p className="text-sm text-text-muted">Not counted: {missingNames.join(", ")} (balance not available just now).</p>}
-        </div>
+          <ChangeLine change={portfolio.change} percent={portfolio.changePercent} currency={currency} className="mt-0.5" />
+          {missingNames.length > 0 && <p className="mt-1 text-xs text-text-muted">Not counted: {missingNames.join(", ")} (balance not available just now).</p>}
+        </>
       )}
-      <p className="flex items-start gap-2 text-sm text-text">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
-        <span>{TEST_COINS_NOTE}</span>
-      </p>
-      {prices && <PriceSourceNote prices={prices} currency={currency} />}
-    </Card>
+      <div className="mt-1.5 flex flex-col gap-0.5">
+        {prices && <PriceSourceNote prices={prices} currency={currency} />}
+        <p className="text-[11px] leading-relaxed text-text-muted">{TEST_COINS_NOTE}</p>
+      </div>
+    </section>
   );
 }

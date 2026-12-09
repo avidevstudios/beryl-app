@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { headers } from "next/headers";
 import { NONCE_HEADER } from "@/lib/security/headers";
 import { Providers } from "@/app/providers";
-import { bodyFont, displayFont } from "@/app/fonts";
+import { bodyFont } from "@/app/fonts";
 import { themeInitScript } from "@/lib/theme";
 import { BRAND } from "@/lib/brand";
 import "./globals.css";
@@ -14,8 +14,8 @@ const { name, description } = BRAND;
 const assets = `/brand/${BRAND.key}`;
 const shareAlt =
   BRAND.key === "bitkorra"
-    ? "BitKorra: an orange tile with a K next to the name BitKorra, on a dark background, and the words Test networks only."
-    : "Beryl: an orange tile with the letter B next to the name Beryl, on a dark background.";
+    ? "BitKorra: a teal tile with a dark K next to the name bitkorra, on a navy background, and the words Test networks only."
+    : "Beryl: a teal tile with a dark B next to the name beryl, on a navy background.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"),
@@ -44,10 +44,9 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#1C1C1E" },
-    { media: "(prefers-color-scheme: light)", color: "#F6F4EF" },
-  ],
+  // Phase UI: one dark theme, the navy page colour.
+  themeColor: "#001020",
+  colorScheme: "dark",
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
@@ -55,7 +54,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // renders every page per request, which a nonce-based CSP requires.
   const nonce = (await headers()).get(NONCE_HEADER) ?? undefined;
   return (
-    <html lang="en" className={`dark ${displayFont.variable} ${bodyFont.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`dark ${bodyFont.variable}`} suppressHydrationWarning>
       <head>
         {/* Browsers hide a script's nonce after parsing (it reads as ""), so React would report a false mismatch. */}
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeInitScript }} />

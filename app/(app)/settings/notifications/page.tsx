@@ -28,7 +28,7 @@ export default function NotificationSettingsPage() {
           {update.error.message}
         </p>
       )}
-      <h2 className="mb-2 mt-6 text-sm font-semibold text-text">This browser</h2>
+      <h2 className="mb-2 mt-6 text-sm font-bold text-text">This browser</h2>
       <section className="rounded-lg border border-border bg-surface p-3">
         <DesktopNotificationsToggle />
       </section>

@@ -4,14 +4,15 @@ import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
- * Phase D-1: buttons (DESIGN_SPEC.md section 8). One orange primary per
- * screen; everything else is secondary (outlined) or ghost. Text on orange is
- * always dark. Destructive is danger-coloured outline, never a red fill.
+ * Phase UI: buttons (docs/design/new-ui/README.md, "Shapes"): fully round,
+ * 15 to 16 px / 700. Primary is the teal fill with dark ink; light is the pale
+ * #CCEDF2 fill for the second action; secondary is a card-coloured button with
+ * a 1 px line; destructive is the soft red of "Sign out".
  * `buttonVariants` also styles links as buttons.
  */
 export const buttonVariants = cva(
   [
-    "inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded font-medium",
+    "inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-bold",
     "transition-colors duration-fast",
     "disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
   ],
@@ -19,18 +20,18 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         primary: "bg-accent text-on-accent hover:bg-accent-hover active:bg-accent-pressed",
-        secondary: "border-hairline border-border-control bg-transparent text-text hover:bg-surface-raised active:bg-surface-raised",
-        ghost: "bg-transparent text-text hover:bg-surface-raised active:bg-surface-raised",
-        link: "bg-transparent px-0 text-accent-text underline-offset-4 hover:underline",
-        destructive: "border-hairline border-danger bg-transparent text-danger hover:bg-danger/10 active:bg-danger/15",
-        // Before D-1 this was an orange outline; the spec has no orange outline, so it is the secondary style.
-        outline: "border-hairline border-border-control bg-transparent text-text hover:bg-surface-raised active:bg-surface-raised",
+        light: "bg-light text-on-accent hover:bg-white active:bg-light/90",
+        secondary: "border border-border-control bg-surface text-text hover:bg-surface-raised active:bg-surface-raised",
+        ghost: "bg-transparent text-text hover:bg-surface active:bg-surface-raised",
+        link: "bg-transparent px-0 font-semibold text-accent-text underline-offset-4 hover:text-accent-hover hover:underline",
+        destructive: "border border-danger/35 bg-danger/10 text-danger hover:bg-danger/15 active:bg-danger/20",
+        outline: "border border-border-control bg-surface text-text hover:bg-surface-raised active:bg-surface-raised",
       },
       size: {
         // 36 px drawn, 44 px tap area.
-        sm: "tap-target h-9 px-3 text-sm",
-        md: "h-11 px-4 text-sm",
-        lg: "h-12 px-6 text-base",
+        sm: "tap-target h-9 px-4 text-[13px]",
+        md: "h-11 px-5 text-sm",
+        lg: "h-[52px] px-6 text-[15px]",
         icon: "h-11 w-11",
       },
     },

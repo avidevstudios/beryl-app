@@ -165,52 +165,20 @@ describe("AppearanceSettings", () => {
   beforeEach(() => {
     window.localStorage.clear();
     document.documentElement.classList.remove("dark");
-    vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   });
 
-  // D-1: dark is the default for a browser that never chose (DESIGN_SPEC.md section 2); before D-1 it was System.
-  it("Dark by default; System, Light and Dark are applied at once and remembered in this browser", async () => {
-    const user = userEvent.setup();
+  // Phase UI: one dark theme (docs/design/new-ui/README.md). Before it there were System, Light and Dark, and a glass and grain switch.
+  it("shows the one dark theme and applies it, even when an old light choice is stored", async () => {
+    window.localStorage.setItem("beryl-theme", "light");
     render(
       <ThemeProvider>
         <AppearanceSettings />
       </ThemeProvider>
     );
-    await waitFor(() => expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked());
-    expect(document.documentElement).toHaveClass("dark");
-
-    await user.click(screen.getByRole("radio", { name: "Light" }));
-    expect(document.documentElement).not.toHaveClass("dark");
-    expect(window.localStorage.getItem("beryl-theme")).toBe("light");
-
-    // The stubbed device prefers light.
-    await user.click(screen.getByRole("radio", { name: /System/ }));
-    expect(document.documentElement).not.toHaveClass("dark");
-    expect(window.localStorage.getItem("beryl-theme")).toBe("system");
-
-    await user.click(screen.getByRole("radio", { name: "Dark" }));
-    expect(document.documentElement).toHaveClass("dark");
-    expect(window.localStorage.getItem("beryl-theme")).toBe("dark");
-  });
-
-  it("turns glass and grain off and on, and remembers it in this browser", async () => {
-    const user = userEvent.setup();
-    render(
-      <ThemeProvider>
-        <AppearanceSettings />
-      </ThemeProvider>
-    );
-    const toggle = await screen.findByRole("switch", { name: "Glass and grain" });
-    expect(toggle).toHaveAttribute("aria-checked", "true");
-
-    await user.click(toggle);
-    expect(toggle).toHaveAttribute("aria-checked", "false");
-    expect(document.documentElement.dataset.effects).toBe("off");
-    expect(window.localStorage.getItem("beryl-effects")).toBe("off");
-
-    await user.click(toggle);
-    expect(document.documentElement.dataset.effects).toBeUndefined();
-    expect(window.localStorage.getItem("beryl-effects")).toBe("on");
+    expect(screen.getByText(/^Dark\./)).toBeInTheDocument();
+    await waitFor(() => expect(document.documentElement).toHaveClass("dark"));
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Glass and grain" })).not.toBeInTheDocument();
   });
 });
 

@@ -104,7 +104,7 @@ const READY = {
   landing: (page: Page) => page.locator("#hero-title"),
   // The SOL balance itself, read from the network (not "…" or an error).
   wallet: (page: Page) => page.getByText(/^\d[\d.,]*\s+SOL$/).filter({ visible: true }),
-  history: heading("History"),
+  history: heading("Activity"),
   send: heading("Send"),
   names: heading("Names"),
   swap: heading("Swap"),
@@ -118,7 +118,8 @@ const READY = {
 } satisfies Record<string, Ready>;
 
 async function startDemo(page: Page, base: string, landing: string) {
-  await page.goto(`${base}${landing}`);
+  // Wait for the page to finish loading: a click before React is ready does nothing.
+  await page.goto(`${base}${landing}`, { waitUntil: "networkidle" });
   const started = page.waitForResponse((r) => r.url().endsWith("/api/demo/start"), { timeout: 30_000 });
   await page.getByRole("button", { name: "Try the demo" }).click();
   const res = await started;
@@ -173,6 +174,37 @@ async function berylShots(page: Page, beryl: string) {
   await shot(page, "beryl-status", READY.status);
 }
 
+/**
+ * Phase UI: three laptop-size pictures per app (1440 x 900): the side menu,
+ * and lists beside their detail (the chat list beside an open chat, the
+ * wallet beside its detail pane).
+ */
+async function laptopShots(page: Page, base: string, app: "bitkorra" | "beryl") {
+  await page.setViewportSize(DESKTOP);
+  const list: [string, string, Ready][] =
+    app === "bitkorra"
+      ? [
+          ["/wallet", "bitkorra-laptop-wallet", READY.wallet],
+          ["/wallet/history", "bitkorra-laptop-history", READY.history],
+          ["/wallet/swap", "bitkorra-laptop-swap", READY.swap],
+        ]
+      : [
+          ["/chat", "beryl-laptop-chat", READY.chats],
+          ["/channels/community", "beryl-laptop-channels", READY.channels],
+          ["/status", "beryl-laptop-status", READY.status],
+        ];
+  for (const [path, name, ready] of list) {
+    await page.goto(`${base}${path}`);
+    if (name === "beryl-laptop-chat") {
+      await READY.chats(page).first().click();
+      await shot(page, name, READY.chat);
+    } else {
+      await shot(page, name, ready);
+    }
+  }
+  await page.setViewportSize(PHONE);
+}
+
 async function main() {
   mkdirSync(OUT, { recursive: true });
   const only = process.env.SCREENSHOT_ONLY?.trim().toLowerCase();
@@ -180,20 +212,26 @@ async function main() {
   const browser = await chromium.launch();
   try {
     // One browser context: each site keeps its own session cookie, so the BitKorra session survives the trip to Beryl.
-    const context = await browser.newContext({ viewport: DESKTOP, colorScheme: "dark" });
+    // Phase UI: the README set is phone size (one dark theme), then three laptop pictures per app.
+    const context = await browser.newContext({ viewport: PHONE, deviceScaleFactor: 2, colorScheme: "dark" });
     const page = await context.newPage();
     if (only !== "beryl") {
       await page.goto(BITKORRA);
+      await shot(page, "bitkorra-landing-phone", READY.landing);
+      await page.setViewportSize(DESKTOP);
+      await page.goto(BITKORRA);
       await shot(page, "bitkorra-landing", READY.landing);
-      const phone = await browser.newPage({ viewport: PHONE, colorScheme: "light", deviceScaleFactor: 2 });
-      await phone.goto(BITKORRA);
-      await shot(phone, "bitkorra-landing-phone", READY.landing);
-      await phone.close();
+      await page.setViewportSize(PHONE);
     }
     await startDemo(page, BITKORRA, "/");
-    if (only !== "beryl") await bitkorraShots(page);
+    if (only !== "beryl") {
+      await bitkorraShots(page);
+      await laptopShots(page, BITKORRA, "bitkorra");
+    }
     if (only !== "bitkorra") {
-      await berylShots(page, await toBeryl(page));
+      const beryl = await toBeryl(page);
+      await berylShots(page, beryl);
+      await laptopShots(page, beryl, "beryl");
     }
   } finally {
     await browser.close();

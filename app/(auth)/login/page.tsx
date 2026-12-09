@@ -14,7 +14,8 @@ import { nextPathFromLocation } from "@/lib/safe-next";
 import { WalletSignIn, WALLET_ONLY_WARNING } from "@/components/auth/wallet-sign-in";
 import { Notice } from "@/components/ui/notice";
 import { APP_BRAND, BRAND } from "@/lib/brand";
-import { LogoTile } from "@/components/brand/logo";
+import { LogoTile, Wordmark } from "@/components/brand/logo";
+import { BackButton } from "@/components/ui/top-bar";
 import { TestNetworkBanner } from "@/components/brand/test-network-banner";
 import { TryDemoButton } from "@/components/demo/try-demo-button";
 import { ConsentLine, LegalLinks } from "@/components/legal/legal-links";
@@ -23,6 +24,8 @@ import { ConsentLine, LegalLinks } from "@/components/legal/legal-links";
  * Phase S-1: BitKorra opens on wallet sign-in (email codes can't reach
  * everyone until it has its own email domain); `?with=email` opens the
  * email step. Beryl opens on email, as before.
+ * Phase UI: the SignIn designs (docs/design/new-ui/beryl/SignIn.html and
+ * bitkorra/SignIn.html). BitKorra shows its wallets and the email form on one screen.
  */
 const DEFAULT_STEP: Step = APP_BRAND === "bitkorra" ? "wallet" : "email";
 
@@ -107,54 +110,132 @@ export default function LoginPage() {
     }
   };
 
+  const isKorra = APP_BRAND === "bitkorra";
+  const emailForm = (
+    <form onSubmit={handleRequestOtp} className="flex flex-col">
+      <label htmlFor="email" className="text-[13px] text-text-2">
+        Email<span className="sr-only"> address</span>
+      </label>
+      <Input
+        id="email"
+        type="email"
+        required
+        autoFocus={!isKorra}
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        placeholder="you@example.com"
+        className="mt-2"
+      />
+      {isKorra && <p className="mt-2 text-xs text-text-muted">Email codes may be slow to arrive while BitKorra is in testing. A wallet works right away.</p>}
+      {formError && (
+        <p role="alert" className="mt-2 text-sm text-error">
+          {formError}
+        </p>
+      )}
+      <Button type="submit" size="lg" variant={isKorra ? "light" : "primary"} disabled={requestOtp.isPending} className="mt-3">
+        {requestOtp.isPending && <Spinner className="text-on-accent" />}
+        Send me a code
+      </Button>
+    </form>
+  );
+  const demoExpiredNote = demoExpired && (
+    <p role="alert" className="mt-3 text-sm text-text">
+      That demo link had already been used or ran out. Start a new demo here.
+    </p>
+  );
+
   return (
     <>
-    {APP_BRAND === "bitkorra" && <TestNetworkBanner />}
-    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-6">
-      <h1 className="mb-1 flex items-center gap-3 font-display text-2xl font-medium text-text">
-        <LogoTile size={32} />
-        {BRAND.name}
-      </h1>
-      <p className="mb-8 text-text-muted">
-        {APP_BRAND === "bitkorra" ? "Your crypto, in your hands. Test networks only." : "Connect, share, and stay closer."}
-      </p>
-
-      {step === "email" && (
-        <form onSubmit={handleRequestOtp} className="flex flex-col gap-3">
-          <label htmlFor="email" className="text-sm font-medium text-text">
-            Email address
-          </label>
-          <Input
-            id="email"
-            type="email"
-            required
-            autoFocus
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
-          />
-          {APP_BRAND === "bitkorra" && (
-            <p className="text-sm text-text-muted">Email codes may be slow to arrive while BitKorra is in testing. A wallet works right away.</p>
-          )}
-          {formError && <p role="alert" className="text-sm text-error">{formError}</p>}
-          <Button type="submit" disabled={requestOtp.isPending}>
-            {requestOtp.isPending && <Spinner />}
-            Send code
-          </Button>
-          <div className="my-2 flex items-center gap-3 text-xs text-text-muted" aria-hidden="true">
-            <span className="h-px flex-1 bg-border" />
-            or
-            <span className="h-px flex-1 bg-border" />
-          </div>
-          <Button type="button" variant="secondary" onClick={() => setStep("wallet")}>
-            Sign in with a wallet
-          </Button>
-        </form>
+    {isKorra && <TestNetworkBanner />}
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-6 pb-[30px] pt-10">
+      {isKorra ? (
+        <>
+          <BackButton href="/" label="Back to the BitKorra home page" />
+          <span className="mt-9 block">
+            <LogoTile size={52} />
+          </span>
+          <h1 className="mt-6 text-[32px] font-extrabold leading-tight tracking-[-1px] text-text">
+            Sign in to
+            <br />
+            <span className="text-accent">BitKorra.</span>
+          </h1>
+          <p className="mt-3 text-[15px] leading-normal text-text-2">Use an Ethereum or Solana wallet. No email needed.</p>
+        </>
+      ) : (
+        <>
+          <span className="flex items-center gap-2.5">
+            <LogoTile size={36} />
+            <Wordmark />
+          </span>
+          <p className="mt-14 text-[11px] tracking-[4px] text-light">CHATS · CALLS · EXPLORE</p>
+          <span aria-hidden="true" className="mb-5 mt-[18px] block h-1 w-14 rounded-sm bg-accent" />
+          <h1 className="text-[44px] font-extrabold leading-[1.04] tracking-[-1.5px] text-text">
+            Talk. Share.
+            <br />
+            <span className="text-accent">Get paid.</span>
+          </h1>
+          <p className="mt-4 text-[15px] leading-[1.55] text-text-2">Chats, calls, status and a video feed, with tips for creators through BitKorra.</p>
+        </>
       )}
 
-      {step === "wallet" && (
-        <div className="flex flex-col gap-3">
-          <p className="text-sm text-text">Use an Ethereum or Solana wallet. No email needed.</p>
+      {/* BitKorra: wallets first, then email, on one screen (SignIn design). */}
+      {isKorra && (step === "email" || step === "wallet") && (
+        <>
+          <div className="mt-[30px]">
+            <WalletSignIn
+              purpose="signin"
+              onDone={(result) => {
+                if (result.newUser) {
+                  setViaWallet(true);
+                  setStep("profile");
+                } else router.push(nextPathFromLocation() ?? BRAND.homePath);
+              }}
+            />
+          </div>
+          <div className="my-[26px] flex items-center gap-3 text-xs text-text-muted" aria-hidden="true">
+            <span className="h-px flex-1 bg-line/[0.14]" />
+            or
+            <span className="h-px flex-1 bg-line/[0.14]" />
+          </div>
+          {emailForm}
+          <div className="min-h-8 flex-1" />
+          <section aria-labelledby="demo-title" className="mt-8 flex flex-col items-center text-center">
+            <h2 id="demo-title" className="sr-only">
+              Just looking?
+            </h2>
+            <p className="flex flex-wrap items-center justify-center gap-x-1 text-[13px] text-text-muted">
+              <span aria-hidden="true">Just looking?</span>
+              <TryDemoButton variant="link" size="md" className="h-auto text-[13px]" />
+            </p>
+            <p className="mt-1 text-xs text-text-muted">A ready-made account with a funded test wallet. No wallet, email or PIN. It&apos;s deleted after 24 hours.</p>
+            {demoExpiredNote}
+            <ConsentLine action="opening a demo" className="mt-2" />
+          </section>
+        </>
+      )}
+
+      {/* Beryl: email first, the demo next to it (SignIn design); a wallet is the other way in. */}
+      {!isKorra && step === "email" && (
+        <>
+          <div className="min-h-10 flex-1" />
+          {emailForm}
+          <div className="mt-2.5 flex flex-col">
+            <TryDemoButton variant="secondary" size="lg" className="w-full" />
+          </div>
+          {demoExpiredNote}
+          <button type="button" className="mt-3 flex min-h-tap items-center justify-center text-sm font-semibold text-accent-text hover:text-accent-hover" onClick={() => setStep("wallet")}>
+            Sign in with a wallet
+          </button>
+          <p className="mt-1 text-center text-xs text-text-muted">
+            The demo has chats, a group, a community and a test wallet in BitKorra. It&apos;s deleted after 24 hours.
+          </p>
+          <ConsentLine action="continuing" className="mt-3.5 text-center" />
+        </>
+      )}
+
+      {!isKorra && step === "wallet" && (
+        <div className="mt-10 flex flex-col gap-3">
+          <p className="text-sm text-text-2">Use an Ethereum or Solana wallet. No email needed.</p>
           <WalletSignIn
             purpose="signin"
             onDone={(result) => {
@@ -164,15 +245,16 @@ export default function LoginPage() {
               } else router.push(nextPathFromLocation() ?? BRAND.homePath);
             }}
           />
-          <button type="button" className="self-start text-sm text-text-muted underline" onClick={() => setStep("email")}>
+          <button type="button" className="flex min-h-tap items-center self-start text-sm font-semibold text-accent-text hover:text-accent-hover" onClick={() => setStep("email")}>
             Use email instead
           </button>
         </div>
       )}
 
       {step === "code" && (
-        <form onSubmit={handleVerifyOtp} className="flex flex-col gap-3">
-          <label htmlFor="code" className="text-sm font-medium text-text">
+        <form onSubmit={handleVerifyOtp} className="mt-10 flex flex-col">
+          <h2 className="text-section text-text">Check your email</h2>
+          <label htmlFor="code" className="mt-2 text-[13px] text-text-2">
             Enter the 6-digit code sent to {email}
           </label>
           <Input
@@ -184,16 +266,20 @@ export default function LoginPage() {
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
             placeholder="123456"
-            className="tracking-[0.5em]"
+            className="mt-2 text-center text-xl font-bold tracking-[0.5em]"
           />
-          {formError && <p role="alert" className="text-sm text-error">{formError}</p>}
-          <Button type="submit" disabled={verifyOtp.isPending || code.length !== 6}>
-            {verifyOtp.isPending && <Spinner />}
+          {formError && (
+            <p role="alert" className="mt-2 text-sm text-error">
+              {formError}
+            </p>
+          )}
+          <Button type="submit" size="lg" disabled={verifyOtp.isPending || code.length !== 6} className="mt-3">
+            {verifyOtp.isPending && <Spinner className="text-on-accent" />}
             Verify
           </Button>
           <button
             type="button"
-            className="text-sm text-text-muted underline"
+            className="mt-2 flex min-h-tap items-center justify-center text-sm font-semibold text-accent-text hover:text-accent-hover"
             onClick={() => {
               setStep("email");
               setCode("");
@@ -204,40 +290,21 @@ export default function LoginPage() {
         </form>
       )}
 
-      {(step === "email" || step === "wallet") && (
-        <section aria-labelledby="demo-title" className="mt-8 flex flex-col gap-2 border-t-hairline border-border pt-6">
-          <h2 id="demo-title" className="font-medium text-text">
-            Just looking?
-          </h2>
-          <p className="text-sm text-text-muted">
-            {APP_BRAND === "bitkorra"
-              ? "Open a ready-made demo account with a funded test wallet. No wallet, email or PIN. It's deleted after 24 hours."
-              : "Open a ready-made demo account with chats, a group and a community, and a test wallet in BitKorra. No email needed. It's deleted after 24 hours."}
-          </p>
-          {demoExpired && (
-            <p role="alert" className="text-sm text-text">
-              That demo link had already been used or ran out. Start a new demo here.
-            </p>
-          )}
-          <TryDemoButton variant="secondary" size="md" className="self-start" />
-          <ConsentLine action="opening a demo" />
-        </section>
-      )}
-
       {step === "profile" && (
-        <form onSubmit={handleCompleteProfile} className="flex flex-col gap-3">
-          <p className="text-sm text-text-muted">Almost there. Set up your profile.</p>
+        <form onSubmit={handleCompleteProfile} className="mt-10 flex flex-col gap-3">
+          <h2 className="text-section text-text">Almost there</h2>
+          <p className="text-sm text-text-2">Set up your profile.</p>
           {viaWallet && (
             <Notice tone="warning" title="Only your wallet can get you back in">
               {WALLET_ONLY_WARNING}
             </Notice>
           )}
-          <label htmlFor="name" className="text-sm font-medium text-text">
+          <label htmlFor="name" className="text-[13px] text-text-2">
             Your name
           </label>
           <Input id="name" required autoFocus value={name} onChange={(e) => setName(e.target.value)} />
 
-          <label htmlFor="username" className="text-sm font-medium text-text">
+          <label htmlFor="username" className="text-[13px] text-text-2">
             Username
           </label>
           <div className="relative">
@@ -249,10 +316,10 @@ export default function LoginPage() {
               placeholder="john.doe"
               aria-invalid={usernameTaken || undefined}
               aria-describedby={usernameTaken ? "username-error" : undefined}
-              className="pr-8"
+              className="pr-10"
             />
             {debouncedUsername.length >= 3 && availability.data && (
-              <span className="absolute right-2 top-1/2 -translate-y-1/2">
+              <span className="absolute right-4 top-1/2 -translate-y-1/2">
                 {availability.data.available ? (
                   <Check className="h-4 w-4 text-success" role="img" aria-label="Username available" />
                 ) : (
@@ -270,16 +337,17 @@ export default function LoginPage() {
           {formError && <p role="alert" className="text-sm text-error">{formError}</p>}
           <Button
             type="submit"
+            size="lg"
             disabled={completeProfile.isPending || (availability.data ? !availability.data.available : false)}
           >
-            {completeProfile.isPending && <Spinner />}
+            {completeProfile.isPending && <Spinner className="text-on-accent" />}
             Finish
           </Button>
           {/* Phase DOCS: making the account is agreeing. */}
           <ConsentLine action="making an account" />
         </form>
       )}
-      <LegalLinks className="mt-10 pb-6" />
+      <LegalLinks className="mt-8 justify-center text-xs" />
     </main>
     </>
   );

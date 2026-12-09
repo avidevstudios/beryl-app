@@ -16,7 +16,7 @@ export default async function DemoConfirmPage({ params }: { params: Promise<{ se
   if (!(await isDemoVisitor(userId))) redirect(`/wallet/keys/send/${sendId}`);
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-gutter py-6">
-      <h1 className="font-display text-2xl font-medium text-text">Confirm</h1>
+      <h1 className="text-2xl font-extrabold text-text">Confirm</h1>
       <DemoSendConfirm sendId={sendId} />
     </div>
   );

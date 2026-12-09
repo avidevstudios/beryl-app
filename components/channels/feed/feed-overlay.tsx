@@ -34,7 +34,7 @@ export function FeedOverlay({ posts, startIndex, title, hasMore, onLoadMore, onC
   }, [list.length, onClose]);
 
   return (
-    <div ref={ref} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} className="dark overlay-dark fixed inset-0 z-overlay bg-black text-text focus:outline-none">
+    <div ref={ref} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} className="dark overlay-dark fixed inset-0 z-overlay bg-bg-deep text-text focus:outline-none">
       <FeedScroller
         label={title}
         posts={list}
@@ -47,7 +47,7 @@ export function FeedOverlay({ posts, startIndex, title, hasMore, onLoadMore, onC
         type="button"
         onClick={onClose}
         aria-label="Close"
-        className="absolute left-2 top-[max(8px,env(safe-area-inset-top))] flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60"
+        className="absolute left-2 top-[max(8px,env(safe-area-inset-top))] flex h-11 w-11 items-center justify-center rounded-full bg-surface/80 text-white hover:bg-surface"
       >
         <X className="h-6 w-6" aria-hidden="true" />
       </button>

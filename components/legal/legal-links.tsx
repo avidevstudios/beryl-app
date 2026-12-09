@@ -18,17 +18,17 @@ export function LegalLinks({ className }: { className?: string }) {
 /** Phase DOCS: the line under "Finish" and "Try the demo": making an account means agreeing. */
 export function ConsentLine({ action, className }: { action: string; className?: string }) {
   return (
-    <p className={cn("text-xs text-text-muted", className)}>
+    <p className={cn("text-xs leading-relaxed text-text-muted", className)}>
       By {action} you agree to the{" "}
-      <Link href={LEGAL_PATHS.terms} className="underline hover:text-text">
+      <Link href={LEGAL_PATHS.terms} className="font-medium text-accent-text hover:text-accent-hover">
         Terms of Service
       </Link>{" "}
       and confirm you&apos;ve read the{" "}
-      <Link href={LEGAL_PATHS.privacy} className="underline hover:text-text">
+      <Link href={LEGAL_PATHS.privacy} className="font-medium text-accent-text hover:text-accent-hover">
         Privacy Policy
       </Link>{" "}
       and the{" "}
-      <Link href={LEGAL_PATHS.risk} className="underline hover:text-text">
+      <Link href={LEGAL_PATHS.risk} className="font-medium text-accent-text hover:text-accent-hover">
         Risk notice
       </Link>
       .

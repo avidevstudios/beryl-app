@@ -10,7 +10,7 @@ export default async function FollowingPage(props: { params: Promise<{ userId: s
   const params = await props.params;
   return (
     <div className="mx-auto max-w-lg">
-      <h1 className="px-4 pt-4 text-lg font-semibold text-text">Following</h1>
+      <h1 className="px-4 pt-4 text-lg font-bold text-text">Following</h1>
       <FollowList userId={params.userId} kind="following" />
     </div>
   );

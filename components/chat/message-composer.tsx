@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Send, Plus, X, FileText, Film, Music, Reply, Pencil, Check, Image as ImageIcon, File as FileIcon, Mic, Coins } from "lucide-react";
+import { Send, Plus, X, FileText, Film, Music, Reply, Pencil, Check, Image as ImageIcon, File as FileIcon, Mic, Coins, Music2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
 import { Menu } from "@/components/ui/menu";
 import { Spinner } from "@/components/ui/spinner";
 import { VoiceRecorderBar } from "@/components/chat/voice-recorder-bar";
+import { SongPicker } from "@/components/songs/song-picker";
 import { useTypingIndicator } from "@/hooks/use-typing-indicator";
 import { useMediaUpload } from "@/hooks/use-media-upload";
 import { useVoiceRecorder } from "@/hooks/use-voice-recorder";
@@ -15,6 +15,7 @@ import { ALLOWED_MIME_TYPES, type MediaKind } from "@/lib/media-config";
 import { uploadMedia } from "@/lib/media-upload";
 import { cn } from "@/lib/utils";
 import type { UploadedAssetRef } from "@/types/media";
+import type { SongItem } from "@/types/api";
 
 interface MessageComposerProps {
   chatId: string;
@@ -55,6 +56,11 @@ function writeDraft(key: string, text: string) {
   } catch {
     // storage blocked: drafts just don't survive a reload
   }
+}
+
+/** Phase UI: the composer's Song tile shares a song as a message: its name and a link to its page (made tappable in the bubble). */
+export function songMessage(song: Pick<SongItem, "songId" | "title" | "artist">): string {
+  return `Song: ${song.title} by ${song.artist}\n/channels/song/${song.songId}`;
 }
 
 function KindIcon({ kind }: { kind: MediaKind }) {
@@ -115,6 +121,7 @@ export function MessageComposer({
   const recorder = useVoiceRecorder();
   const [voiceUpload, setVoiceUpload] = useState<{ progress: number | null; error: string | null }>({ progress: null, error: null });
   const recording = recorder.phase !== "idle";
+  const [pickingSong, setPickingSong] = useState(false);
 
   const previewFile = upload.status === "uploading" || upload.status === "ready" ? upload.file : null;
   const previewKind = upload.status === "uploading" || upload.status === "ready" ? upload.kind : null;
@@ -185,7 +192,7 @@ export function MessageComposer({
   }
 
   return (
-    <div className="border-t border-border">
+    <div className="border-t border-line/10">
       {(editing || replyingTo) && !recording && (
         <div className="flex items-center gap-3 px-3 pt-3">
           {editing ? <Pencil className="h-4 w-4 shrink-0 text-primary" aria-hidden /> : <Reply className="h-4 w-4 shrink-0 text-primary" aria-hidden />}
@@ -239,7 +246,7 @@ export function MessageComposer({
       {recording ? (
         <VoiceRecorderBar recorder={recorder} uploadProgress={voiceUpload.progress} uploadError={voiceUpload.error} onSend={() => void sendVoiceNote()} />
       ) : (
-        <form onSubmit={handleSubmit} className="flex items-center gap-2 p-3">
+        <form onSubmit={handleSubmit} className="flex items-center gap-2 px-3 pb-3 pt-2.5">
           {uploadContext && !editing && (
             <>
               <input
@@ -258,10 +265,12 @@ export function MessageComposer({
                 label="Add to message"
                 side="top"
                 align="start"
+                tiles
                 entries={[
                   { label: "Media", icon: <ImageIcon className="h-5 w-5" aria-hidden="true" />, onSelect: () => pickFile("media") },
                   { label: "File", icon: <FileIcon className="h-5 w-5" aria-hidden="true" />, onSelect: () => pickFile("file") },
                   ...(onCrypto ? [{ label: "Crypto", icon: <Coins className="h-5 w-5" aria-hidden="true" />, onSelect: onCrypto }] : []),
+                  { label: "Song", icon: <Music2 className="h-5 w-5" aria-hidden="true" />, onSelect: () => setPickingSong(true) },
                 ]}
                 trigger={(props) => (
                   <button
@@ -269,7 +278,7 @@ export function MessageComposer({
                     type="button"
                     disabled={isUploading}
                     aria-label={props["aria-expanded"] ? "Close attachment menu" : "Add attachment"}
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-text hover:bg-surface-raised disabled:opacity-50"
+                    className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full border border-line/[0.16] bg-surface text-text hover:bg-surface-raised disabled:opacity-50"
                   >
                     <Plus
                       className={cn("h-6 w-6 transition-transform duration-base ease-out motion-reduce:transition-none", props["aria-expanded"] && "rotate-45")}
@@ -297,15 +306,44 @@ export function MessageComposer({
             placeholder={editing ? "Edit message…" : readyAsset ? "Add a caption…" : "Type a message…"}
             aria-label="Type a message"
             autoComplete="off"
-            className="rounded-full"
+            className="h-[46px] rounded-full border-line/[0.14] bg-surface px-4"
           />
           {uploadContext && !editing && !readyAsset && (
-            <IconButton label="Record a voice note" icon={<Mic className="h-5 w-5" aria-hidden="true" />} onClick={() => void recorder.start()} disabled={isUploading} />
+            <button
+              type="button"
+              aria-label="Record a voice note"
+              onClick={() => void recorder.start()}
+              disabled={isUploading}
+              className={cn(
+                "flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full disabled:opacity-50",
+                canSubmit ? "border border-line/[0.16] bg-surface text-text hover:bg-surface-raised" : "bg-accent text-on-accent hover:bg-accent-hover"
+              )}
+            >
+              <Mic className="h-5 w-5" aria-hidden="true" />
+            </button>
           )}
-          <Button type="submit" size="icon" disabled={!canSubmit} aria-label={editing ? "Save edit" : "Send message"} className="rounded-full">
-            {editing ? <Check className="h-4 w-4" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}
-          </Button>
+          {/* Phase UI: with nothing typed the teal mic leads (Chat design); Send turns teal once there's something to send. */}
+          <button
+            type="submit"
+            disabled={!canSubmit}
+            aria-label={editing ? "Save edit" : "Send message"}
+            className={cn(
+              "flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full disabled:cursor-not-allowed",
+              canSubmit ? "bg-accent text-on-accent hover:bg-accent-hover" : "border border-line/[0.16] bg-surface text-text-muted"
+            )}
+          >
+            {editing ? <Check className="h-5 w-5" aria-hidden="true" /> : <Send className="h-5 w-5" aria-hidden="true" />}
+          </button>
         </form>
+      )}
+      {pickingSong && (
+        <SongPicker
+          onClose={() => setPickingSong(false)}
+          onSelect={(song) => {
+            setPickingSong(false);
+            onSend(songMessage(song));
+          }}
+        />
       )}
     </div>
   );

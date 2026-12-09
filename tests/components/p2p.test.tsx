@@ -150,7 +150,7 @@ describe("P2P market", () => {
       "GET /api/beryva/p2p/orders": { orders: [order({ role: "buyer", status: "escrowed" })] },
     });
     withClient(<MarketScreen />);
-    await userEvent.click(screen.getByRole("tab", { name: "My orders" }));
+    await userEvent.click(screen.getByRole("button", { name: "My orders" }));
     const list = await screen.findByRole("list", { name: "Your orders" });
     expect(within(list).getByText("Buy 10 USDC for ₦16,000")).toBeInTheDocument();
     expect(within(list).getByText(/P-ABC123 · Crypto locked. Waiting for the buyer to pay/)).toBeInTheDocument();

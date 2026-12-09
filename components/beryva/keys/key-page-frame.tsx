@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { TestnetBadge } from "@/components/beryva/testnet";
 import { LockBadge } from "@/components/beryva/keys/parts";
 import { stopKeyWorker } from "@/lib/beryva/keys/key-client";
+import { backButtonClass } from "@/components/ui/top-bar";
 
 /**
  * Phase I-4: the frame of every Beryva key page (/wallet/keys/…): setup,
@@ -19,6 +20,8 @@ import { stopKeyWorker } from "@/lib/beryva/keys/key-client";
  * out is a full page load.
  */
 export function KeyPageFrame({ title, locked = true, children }: { title: string; locked?: boolean; children: ReactNode }) {
+  // Phase UI: the sub-page top from the Setup and Unlock designs: a round back button
+  // (a plain link: leaving is a full page load), the title, the test-network and lock words.
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -38,17 +41,18 @@ export function KeyPageFrame({ title, locked = true, children }: { title: string
   }, []);
 
   return (
-    <div className="min-h-screen bg-bg">
-      <header className="mx-auto flex w-full max-w-xl items-center gap-2 px-4 pt-4">
-        <a href="/wallet" className="inline-flex min-h-tap items-center gap-1.5 rounded text-sm font-medium text-text hover:underline">
-          <ArrowLeft className="h-5 w-5" aria-hidden="true" /> Wallet
+    <div className="min-h-dvh bg-bg">
+      <header className="mx-auto flex w-full max-w-xl items-center gap-3 px-5 pt-6">
+        <a href="/wallet" aria-label="Back to Wallet" className={backButtonClass}>
+          <ChevronLeft className="h-5 w-5" strokeWidth={2.2} aria-hidden="true" />
         </a>
-        <span className="flex-1" />
-        <TestnetBadge />
-        <LockBadge locked={locked} />
+        <h1 className="min-w-0 flex-1 truncate text-xl font-bold text-text">{title}</h1>
       </header>
-      <main className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pb-10 pt-4">
-        <h1 className="font-display text-xl font-semibold text-text">{title}</h1>
+      <main className="mx-auto flex w-full max-w-xl flex-col gap-4 px-5 pb-10 pt-4">
+        <p className="flex flex-wrap gap-2">
+          <TestnetBadge />
+          <LockBadge locked={locked} />
+        </p>
         {ready ? children : <p className="text-sm text-text-muted">Loading…</p>}
       </main>
     </div>

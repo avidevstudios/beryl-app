@@ -6,9 +6,9 @@ interface CardProps extends HTMLAttributes<HTMLDivElement> {
   as?: "div" | "section" | "article";
 }
 
-const PADDING = { none: "", sm: "p-3", md: "p-4 sm:p-5" };
+const PADDING = { none: "", sm: "p-3", md: "p-4" };
 
-/** Phase D-1: a solid surface card: 12 px radius, 0.5 px edge, no heavy shadow. Never glass. */
+/** Phase UI: a flat card: #0E2128, 1 px card line, radius 20, no shadow (README "Shapes"). */
 export function Card({ padding = "md", as: Tag = "div", className, ...props }: CardProps) {
-  return <Tag className={cn("rounded-card border-hairline border-border bg-surface", PADDING[padding], className)} {...props} />;
+  return <Tag className={cn("rounded-card border border-border bg-surface", PADDING[padding], className)} {...props} />;
 }

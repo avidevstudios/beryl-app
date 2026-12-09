@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BitKorra activity</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,sans-serif}
+a{color:#00F0D0;text-decoration:none}a:hover{color:#6ff7e4}
+.tab{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:500;color:#8FA6B0;min-width:56px;padding:8px 6px;border-radius:16px}
+.tab:hover{color:#FFFFFF}
+.chip{height:38px;padding:0 15px;border-radius:19px;font-size:13px;font-weight:600;font-family:Inter,sans-serif;cursor:pointer}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid rgba(140,220,230,.10)}
+.row:last-child{border-bottom:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; color: #FFFFFF; background: #001020; padding: 28px 22px 0; display: flex; flex-direction: column">
+
+<h1 style="margin: 8px 0 0; font-size: 26px; font-weight: 800; letter-spacing: -.6px">Activity</h1>
+
+<div style="display: flex; gap: 8px; margin-top: 16px">
+<sc-for list="{{ filters }}" as="f" hint-placeholder-count="4">
+<button class="chip" onClick="{{ f.pick }}" style="{{ f.style }}">{{ f.label }}</button>
+</sc-for>
+</div>
+
+<div style="margin-top: 18px; font-size: 12px; font-weight: 600; letter-spacing: 1.5px; color: #8FA6B0">TODAY</div>
+<div style="margin-top: 8px; border-radius: 22px; background: #0E2128; border: 1px solid rgba(140,220,230,.12); padding: 2px 16px">
+<sc-for list="{{ items }}" as="t" hint-placeholder-count="6">
+<div class="row">
+<div style="{{ t.iconStyle }}"><sc-if value="{{ t.isIn }}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 7 7 17M15 17H7V9"></path></svg></sc-if><sc-if value="{{ t.isOut }}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#CCEDF2" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"></path></svg></sc-if><sc-if value="{{ t.isTip }}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffbd5c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"></path></svg></sc-if></div>
+<div style="flex: 1; min-width: 0"><div style="font-size: 14px; font-weight: 600">{{ t.title }}</div><div style="font-size: 12px; color: #8FA6B0">{{ t.sub }}</div></div>
+<div style="text-align: right"><div style="{{ t.amtStyle }}">{{ t.amt }}</div><div style="font-size: 11px; color: #8FA6B0">{{ t.time }}</div></div>
+</div>
+</sc-for>
+</div>
+<nav aria-label="Main" style="position: absolute; left: 14px; right: 14px; bottom: 16px; height: 68px; border-radius: 26px; background: rgba(14,33,40,.95); border: 1px solid rgba(140,220,230,.12); display: flex; justify-content: space-around; align-items: center">
+<a class="tab" href="Main.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"></rect><path d="M16 12.5h2M3 9h15"></path></svg>Wallet</a>
+<a class="tab" href="Swap.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3"></path></svg>Swap</a>
+<a class="tab" href="P2P.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="9" r="3"></circle><circle cx="17" cy="9" r="3"></circle><path d="M3 19c0-3 2.5-5 5-5s5 2 5 5M12 19c0-3 2.5-5 5-5s4 2 4 5"></path></svg>P2P</a>
+<a class="tab" href="Names.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M16 12v1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.5 7.1"></path></svg>Names</a>
+<a class="tab" href="Activity.dc.html" style="color: #FFFFFF; background: rgba(0,240,208,.16)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Activity</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const f = (this.state && this.state.f) || 'All';
+const on = 'background: #CCEDF2; color: #00222a; border: 0';
+const off = 'background: #0E2128; color: #FFFFFF; border: 1px solid rgba(140,220,230,.16)';
+const all = [
+['in', 'Received SOL', 'From demo bank', '+0.05 SOL', '12:52'],
+['out', 'Sent SOL', 'To alex.korra', '-0.001 SOL', '12:40'],
+['tip', 'Tip to Tolu', 'Paid post on Beryl', '-0.001 SOL', '12:31'],
+['out', 'Swapped ETH', 'For 2.23 USDC', '-0.001 ETH', '11:45'],
+['in', 'Received USDC', 'From 0xef81…125D', '+1 USDC', '11:33'],
+['in', 'Received ETH', 'From 0xef81…125D', '+0.002 ETH', '11:32']
+];
+const keep = { All: () => true, Received: (t) => t[0] === 'in', Sent: (t) => t[0] === 'out', Tips: (t) => t[0] === 'tip' };
+const ic = 'width: 40px; height: 40px; border-radius: 20px; display: flex; align-items: center; justify-content: center; flex: none; ';
+return {
+filters: ['All', 'Received', 'Sent', 'Tips'].map((k) => ({ label: k, style: k === f ? on : off, pick: () => this.setState({ f: k }) })),
+items: all.filter(keep[f]).map((t) => ({
+isIn: t[0] === 'in', isOut: t[0] === 'out', isTip: t[0] === 'tip',
+iconStyle: ic + (t[0] === 'in' ? 'background: rgba(0,240,208,.14)' : t[0] === 'tip' ? 'background: rgba(255,189,92,.14)' : 'background: rgba(204,237,242,.10)'),
+title: t[1], sub: t[2], amt: t[3], time: t[4],
+amtStyle: 'font-size: 14px; font-weight: 700; color: ' + (t[0] === 'in' ? '#00F0D0' : '#FFFFFF')
+}))
+};
+}
+}
+</script>
+</body>
+</html>

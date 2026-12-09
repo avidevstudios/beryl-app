@@ -10,7 +10,8 @@ const BANNED = ["elevate", "unleash", "seamless", "revolutionize", "supercharge"
 describe("BitKorra landing page", () => {
   it("says what it is in plain words, and that it's test networks only", () => {
     render(<BitKorraLanding contractsRepoUrl="https://github.com/someone/bitkorra-contracts" />);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("A bank app for crypto that you fully control.");
+    // Phase UI: the Landing design's headline.
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Your crypto.In your hands.");
     expect(screen.getAllByText(/Test networks only/).length).toBeGreaterThanOrEqual(2);
     expect(screen.getByRole("note")).toHaveTextContent("No real money");
   });

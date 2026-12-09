@@ -41,11 +41,11 @@ describe("Input and Field", () => {
     expect(screen.getByLabelText("Address")).toHaveClass("font-mono");
   });
 
-  it("SearchField is a labelled 44 px search box", () => {
+  it("SearchField is a labelled 46 px round search box (Phase UI)", () => {
     render(<SearchField label="Search chats" />);
     const box = screen.getByRole("searchbox", { name: "Search chats" });
     expect(box).toHaveAttribute("placeholder", "Search chats");
-    expect(box).toHaveClass("h-11");
+    expect(box).toHaveClass("h-[46px]", "rounded-full");
   });
 });
 

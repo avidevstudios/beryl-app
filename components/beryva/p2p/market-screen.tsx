@@ -1,7 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { ChevronDown, ShieldCheck, Users } from "lucide-react";
+import { MainTopBar } from "@/components/nav/main-top-bar";
+import { Avatar } from "@/components/ui/avatar";
+import { EmptyState } from "@/components/ui/empty-state";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
@@ -20,6 +24,9 @@ import { P2P_ASSETS, type P2pAsset, type P2pChain, type PaymentMethod } from "@/
  * Phase I-8: the P2P market. Buy or sell test crypto for naira with other
  * Beryl people; the crypto waits in Beryl's escrow contract until the seller
  * releases it, so neither side has to trust the other with it.
+ *
+ * Phase UI: the P2P design (docs/design/new-ui/bitkorra/P2P.html). Network,
+ * pay-with, amount and sort stay, under "More filters".
  */
 type Tab = "buy" | "sell" | "orders";
 
@@ -31,9 +38,12 @@ export function MarketScreen() {
   const [amountText, setAmountText] = useState("");
   const [sort, setSort] = useState<"price" | "completion" | "speed">("price");
   const [taking, setTaking] = useState<AdView | null>(null);
+  // "My orders" sits beside the title (P2P design); Buy / Sell remember where you were.
+  const [side, setSide] = useState<"buy" | "sell">("buy");
   const amount = /^\d{1,9}$/.test(amountText.trim()) ? Number(amountText.trim()) * 100 : undefined;
-  const market = useMarket({ want: tab === "sell" ? "sell" : "buy", chain: chain === "all" ? undefined : chain, asset: asset === "all" ? undefined : asset, method: method === "all" ? undefined : method, amount });
+  const market = useMarket({ want: side, chain: chain === "all" ? undefined : chain, asset: asset === "all" ? undefined : asset, method: method === "all" ? undefined : method, amount });
   const orders = useMyOrders();
+  const showOrders = tab === "orders";
 
   const ads = useMemo(() => {
     const list = [...(market.data?.ads ?? [])];
@@ -42,111 +52,154 @@ export function MarketScreen() {
     return list;
   }, [market.data, sort]);
 
+  const coins = [...new Set(chain === "all" ? [...P2P_ASSETS.solana, ...P2P_ASSETS.sepolia] : P2P_ASSETS[chain])];
+
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-6">
-      <div className="flex items-center gap-2">
-        <a href="/wallet" className="inline-flex min-h-tap items-center gap-1.5 rounded text-sm font-medium text-text hover:underline">
-          <ArrowLeft className="h-5 w-5" aria-hidden="true" /> Wallet
-        </a>
-        <span className="flex-1" />
-        <a href="/wallet/p2p/ads" className="inline-flex min-h-tap items-center rounded px-2 text-sm font-medium text-accent-text hover:underline">
+    <div className="mx-auto flex w-full max-w-2xl flex-col px-[22px] pb-6 pt-7">
+      {/* Phase UI: the P2P design. A main tab: the title, My orders, the escrow line, Buy / Sell, coin chips, offer cards. */}
+      <MainTopBar
+        title={<span className="text-title-lg">P2P market</span>}
+        account
+        bell
+        actions={
+          <button
+            type="button"
+            aria-pressed={showOrders}
+            onClick={() => setTab(showOrders ? side : "orders")}
+            className={cn(
+              "h-10 rounded-full px-3.5 text-[13px] font-semibold transition-colors duration-fast",
+              showOrders ? "bg-light text-on-accent" : "border border-line/[0.16] bg-surface text-text hover:bg-surface-raised"
+            )}
+          >
+            My orders
+          </button>
+        }
+      />
+      <p className="mt-2 flex items-start gap-1.5 text-xs leading-normal text-text-2">
+        <ShieldCheck className="mt-px h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
+        <span>
+          The crypto is locked in escrow on chain before you pay. The seller releases it once the naira arrives. If something goes wrong, open a dispute and BitKorra decides.
+        </span>
+      </p>
+      <p className="mt-2 flex flex-wrap items-center gap-2">
+        <TestnetBadge />
+        <a href="/wallet/p2p/ads" className="inline-flex min-h-tap items-center px-1 text-[13px] font-semibold text-accent-text hover:text-accent-hover">
           My ads
         </a>
-        <TestnetBadge />
-      </div>
-      <h1 className="font-display text-xl font-semibold text-text">P2P</h1>
-      <p className="flex items-start gap-2 text-sm text-text-muted">
-        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-        The crypto is locked in escrow on chain before you pay. The seller releases it once the naira arrives. If something goes wrong, open a dispute and BitKorra decides.
       </p>
-      <Tabs
-        label="P2P"
-        variant="segmented"
-        items={[
-          { value: "buy", label: "Buy" },
-          { value: "sell", label: "Sell" },
-          { value: "orders", label: "My orders" },
-        ]}
-        value={tab}
-        onChange={setTab}
-      />
-      {tab === "orders" ? (
-        <OrdersList orders={orders.data?.orders} loading={orders.isLoading} />
+
+      {showOrders ? (
+        <div className="mt-2">
+          <OrdersList orders={orders.data?.orders} loading={orders.isLoading} />
+        </div>
       ) : (
         <>
-          <Card className="flex flex-col gap-3">
-            <Pick
-              label="Network"
-              value={chain}
-              options={[{ value: "all", label: "All" }, { value: "solana", label: "Solana" }, { value: "sepolia", label: "Sepolia" }]}
-              onChange={(v) => {
-                setChain(v);
-                setAsset("all");
-              }}
-            />
-            <Pick
-              label="Coin"
-              value={asset}
-              options={[{ value: "all" as const, label: "All" }, ...[...new Set(chain === "all" ? [...P2P_ASSETS.solana, ...P2P_ASSETS.sepolia] : P2P_ASSETS[chain])].map((a) => ({ value: a, label: a }))]}
-              onChange={setAsset}
-            />
-            <Pick label="Pay with" value={method} options={[{ value: "all", label: "Any" }, { value: "bank", label: "Bank" }, { value: "naira_balance", label: "Naira balance" }]} onChange={setMethod} />
-            <Field label="Amount in naira" hint="Only ads that take this amount.">
-              {(p) => <Input {...p} inputMode="numeric" placeholder="e.g. 20000" value={amountText} onChange={(e) => setAmountText(e.target.value)} />}
-            </Field>
-            <Pick label="Sort by" value={sort} options={[{ value: "price", label: "Best price" }, { value: "completion", label: "Completion" }, { value: "speed", label: "Fastest release" }]} onChange={setSort} />
-          </Card>
-          {market.isLoading ? (
-            <SkeletonList rows={3} label="Loading ads" />
-          ) : market.error ? (
-            <Notice tone="warning" title="Couldn't load the market">
-              {market.error instanceof ApiError ? market.error.message : "Try again in a minute."}
-            </Notice>
-          ) : ads.length === 0 ? (
-            <Notice title="No ads match">Try other filters, or post your own ad.</Notice>
-          ) : (
-            <ul className="flex flex-col gap-3" aria-label="Ads">
-              {ads.map((ad) => (
-                <li key={ad.adId}>
-                  <AdCard ad={ad} want={tab === "sell" ? "sell" : "buy"} onTake={() => setTaking(ad)} />
-                </li>
-              ))}
-            </ul>
-          )}
+          <Tabs
+            label="P2P"
+            variant="segmented"
+            className="mt-3 rounded-xl p-1"
+            items={[
+              { value: "buy", label: "Buy" },
+              { value: "sell", label: "Sell" },
+            ]}
+            value={side}
+            onChange={(v) => {
+              setSide(v);
+              setTab(v);
+            }}
+          />
+          <Tabs
+            label="Coin"
+            className="mt-3.5"
+            items={[{ value: "all" as const, label: "All coins" }, ...coins.map((a) => ({ value: a, label: a }))]}
+            value={asset}
+            onChange={(v) => setAsset(v as P2pAsset | "all")}
+          />
+          <details className="group mt-3 rounded-card border border-border bg-surface px-4">
+            <summary className="flex min-h-tap cursor-pointer list-none items-center justify-between gap-2 text-[13px] font-semibold text-text">
+              More filters
+              <ChevronDown className="h-4 w-4 text-text-muted transition-transform group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <div className="flex flex-col gap-3 pb-4">
+              <Pick
+                label="Network"
+                value={chain}
+                options={[{ value: "all", label: "All" }, { value: "solana", label: "Solana" }, { value: "sepolia", label: "Sepolia" }]}
+                onChange={(v) => {
+                  setChain(v);
+                  setAsset("all");
+                }}
+              />
+              <Pick label="Pay with" value={method} options={[{ value: "all", label: "Any" }, { value: "bank", label: "Bank" }, { value: "naira_balance", label: "Naira balance" }]} onChange={setMethod} />
+              <Field label="Amount in naira" hint="Only ads that take this amount.">
+                {(p) => <Input {...p} inputMode="numeric" placeholder="e.g. 20000" value={amountText} onChange={(e) => setAmountText(e.target.value)} />}
+              </Field>
+              <Pick label="Sort by" value={sort} options={[{ value: "price", label: "Best price" }, { value: "completion", label: "Completion" }, { value: "speed", label: "Fastest release" }]} onChange={setSort} />
+            </div>
+          </details>
+          <div className="mt-3.5">
+            {market.isLoading ? (
+              <SkeletonList rows={3} label="Loading ads" />
+            ) : market.error ? (
+              <Notice tone="warning" title="Couldn't load the market">
+                {market.error instanceof ApiError ? market.error.message : "Try again in a minute."}
+              </Notice>
+            ) : ads.length === 0 ? (
+              <EmptyState icon={<Users aria-hidden="true" />} title="No ads match" description="Try other filters, or post your own ad." />
+            ) : (
+              <ul className="flex flex-col gap-2.5" aria-label="Ads">
+                {ads.map((ad) => (
+                  <li key={ad.adId}>
+                    <AdCard ad={ad} want={side} onTake={() => setTaking(ad)} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </>
       )}
-      {taking && <TakeSheet ad={taking} want={tab === "sell" ? "sell" : "buy"} onClose={() => setTaking(null)} />}
+      {taking && <TakeSheet ad={taking} want={side} onClose={() => setTaking(null)} />}
     </div>
   );
 }
 
 function AdCard({ ad, want, onTake }: { ad: AdView; want: "buy" | "sell"; onTake: () => void }) {
   const s = ad.merchant.stats;
+  const price = ad.price ? nairaLabel(ad.price) : null;
   return (
-    <Card className="flex flex-col gap-2">
-      <div className="flex items-start gap-2">
+    <article className="rounded-card border border-border bg-surface px-4 py-3.5" aria-label={`${ad.merchant.name}, ${price ? `${price} per ${ad.asset}` : "price unavailable"}`}>
+      <div className="flex items-center gap-2.5">
+        <Avatar name={ad.merchant.name} src={ad.merchant.avatarUrl ?? null} size="sm" className="h-[34px] w-[34px]" />
         <div className="min-w-0 flex-1">
-          <p className="font-medium text-text">
-            {ad.merchant.name} <span className="text-sm text-text-muted">@{ad.merchant.username}</span>
+          <p className="truncate text-sm font-semibold text-text">
+            {ad.merchant.name} <span className="text-xs font-normal text-text-muted">@{ad.merchant.username}</span>
           </p>
-          <p className="text-xs text-text-muted">
+          <p className="truncate text-[11px] text-text-muted">
             {s.orders} orders, {s.completionPercent === null ? "no completion rate yet" : `${s.completionPercent}% completed`}
             {s.avgReleaseSeconds !== null && `, releases in about ${Math.max(1, Math.round(s.avgReleaseSeconds / 60))} min`}
           </p>
         </div>
-        <Button size="sm" onClick={onTake}>
+        <div className="shrink-0 text-right">
+          <span className="sr-only">{price ? `${price} per ${ad.asset}` : "Price unavailable"}</span>
+          <p aria-hidden="true" className="text-[17px] font-extrabold tabular-nums text-text">
+            {price ?? "No price"}
+          </p>
+          <p aria-hidden="true" className="text-[11px] text-text-muted">
+            per {ad.asset}
+            {ad.priceType === "floating" && ad.marginPercent !== null && `, market ${ad.marginPercent >= 0 ? "+" : ""}${ad.marginPercent}%`}
+          </p>
+        </div>
+      </div>
+      <div className="mt-3 flex items-end justify-between gap-3">
+        <p className="min-w-0 text-xs leading-normal text-text-2">
+          {nairaLabel(ad.minNgn)} to {nairaLabel(ad.maxNgn)} · {CHAIN_NAME[ad.chain]} · {ad.methods.map((m) => METHOD_NAME[m]).join(", ")} · pay within {ad.windowMinutes} min
+        </p>
+        <Button size="sm" variant={want === "buy" ? "primary" : "light"} onClick={onTake} className="h-[38px] shrink-0 px-[18px]">
           {want === "buy" ? `Buy ${ad.asset}` : `Sell ${ad.asset}`}
         </Button>
       </div>
-      <p className="text-lg font-semibold text-text">
-        {ad.price ? `${nairaLabel(ad.price)} per ${ad.asset}` : "Price unavailable"}
-        {ad.priceType === "floating" && ad.marginPercent !== null && <span className="ml-2 text-xs font-normal text-text-muted">market {ad.marginPercent >= 0 ? "+" : ""}{ad.marginPercent}%</span>}
-      </p>
-      <p className="text-sm text-text-muted">
-        {nairaLabel(ad.minNgn)} to {nairaLabel(ad.maxNgn)} · {CHAIN_NAME[ad.chain]} · {ad.methods.map((m) => METHOD_NAME[m]).join(", ")} · pay within {ad.windowMinutes} min
-      </p>
-      {ad.terms && <p className="whitespace-pre-line text-sm text-text">{ad.terms}</p>}
-    </Card>
+      {ad.terms && <p className="mt-2 whitespace-pre-line text-xs text-text-muted">{ad.terms}</p>}
+    </article>
   );
 }
 
@@ -216,13 +269,13 @@ function TakeSheet({ ad, want, onClose }: { ad: AdView; want: "buy" | "sell"; on
 
 function OrdersList({ orders, loading }: { orders: { orderId: string; ref: string; role: string; status: string; amountText: string; nairaText: string; createdAt: string }[] | undefined; loading: boolean }) {
   if (loading) return <SkeletonList rows={3} label="Loading your orders" />;
-  if (!orders?.length) return <Notice title="No orders yet">Buy or sell from an ad to start one.</Notice>;
+  if (!orders?.length) return <EmptyState icon={<Users aria-hidden="true" />} title="No orders yet" description="Buy or sell from an ad to start one." />;
   return (
     <ul className="flex flex-col gap-2" aria-label="Your orders">
       {orders.map((o) => (
         <li key={o.orderId}>
-          <a href={`/wallet/p2p/order/${o.orderId}`} className="block rounded-card border-hairline border-border bg-surface px-4 py-3 hover:bg-surface-raised">
-            <p className="text-sm font-medium text-text">
+          <a href={`/wallet/p2p/order/${o.orderId}`} className="block rounded-card border border-border bg-surface px-4 py-3.5 transition-colors duration-fast hover:bg-surface-raised">
+            <p className="text-sm font-semibold text-text">
               {o.role === "buyer" ? "Buy" : "Sell"} {o.amountText} for {o.nairaText}
             </p>
             <p className="text-xs text-text-muted">

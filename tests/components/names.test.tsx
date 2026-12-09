@@ -150,7 +150,7 @@ describe("Wallet → Names", () => {
     withClient(<NamesScreen stepId={null} />);
     expect(await screen.findByText(fullName("ada"))).toBeInTheDocument();
     expect(screen.getByText("Primary")).toBeInTheDocument();
-    await user.type(screen.getByLabelText("Name"), "Bob");
+    await user.type(screen.getByLabelText("Find a name"), "Bob");
     expect(await screen.findByText(`${fullName("bob")} is free.`)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: `Claim ${fullName("bob")}` }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith(`/wallet/keys/send/${"b".repeat(24)}`));
@@ -167,10 +167,10 @@ describe("Wallet → Names", () => {
     ];
     withClient(<NamesScreen stepId={null} />);
     expect(await screen.findByText("You don't have a name yet.")).toBeInTheDocument();
-    await user.type(screen.getByLabelText("Name"), "support");
+    await user.type(screen.getByLabelText("Find a name"), "support");
     expect(await screen.findByText("That name is reserved.")).toBeInTheDocument();
-    await user.clear(screen.getByLabelText("Name"));
-    await user.type(screen.getByLabelText("Name"), "-ab");
+    await user.clear(screen.getByLabelText("Find a name"));
+    await user.type(screen.getByLabelText("Find a name"), "-ab");
     expect(await screen.findByText("A name can't start or end with a hyphen.")).toBeInTheDocument();
     expect(calls.some((c) => c.key.startsWith("GET /api/beryva/names/lookup"))).toBe(false);
   });

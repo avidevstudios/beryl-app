@@ -2,8 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { cn } from "@/lib/utils";
+import { BackButton, backButtonClass } from "@/components/ui/top-bar";
 import { useInView } from "react-intersection-observer";
-import { ArrowLeft, Info, Phone, Video, X } from "lucide-react";
+import { Info, Phone, Video, X } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Spinner } from "@/components/ui/spinner";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -202,15 +204,13 @@ export function GroupChatWindow({ groupId }: GroupChatWindowProps) {
 
   return (
     <div className="flex h-dvh flex-col">
-      <header className="flex items-center gap-3 border-b border-border p-3">
-        <Link href="/groups" className="md:hidden" aria-label="Back to groups">
-          <ArrowLeft className="h-5 w-5 text-text" aria-hidden="true" />
-        </Link>
-        <Link href={`/groups/${groupId}/info`} className="flex flex-1 items-center gap-3">
-          <Avatar src={info.avatarUrl} name={info.name} size="sm" />
-          <div>
-            <h1 className="font-medium text-text">{info.name}</h1>
-            <p className="text-xs text-text-muted">
+      <header className="flex items-center gap-2.5 border-b border-line/10 px-4 pb-3 pt-4 lg:px-5">
+        <BackButton href="/groups" label="Back to groups" className="lg:hidden" />
+        <Link href={`/groups/${groupId}/info`} className="flex min-w-0 flex-1 items-center gap-2.5">
+          <Avatar src={info.avatarUrl} name={info.name} size="nav" />
+          <div className="min-w-0">
+            <h1 className="truncate text-base font-bold text-text">{info.name}</h1>
+            <p className={cn("truncate text-xs", typingNames.length > 0 ? "text-accent-text" : "text-text-muted")}>
               {typingNames.length > 0 ? `${typingNames.join(", ")} typing…` : `${info.memberCount} members`}
             </p>
           </div>
@@ -223,7 +223,7 @@ export function GroupChatWindow({ groupId }: GroupChatWindowProps) {
             <button
               key={type}
               type="button"
-              className="rounded p-2 hover:bg-surface-elevated disabled:opacity-40"
+              className={cn(backButtonClass, "disabled:opacity-40")}
               aria-label={ongoing ? `Join the group call` : `Start a group ${type} call`}
               title={ongoing ? "Join the ongoing call" : undefined}
               disabled={!callActions || inCall || (!ongoing && !info.canSendMessages)}
@@ -233,12 +233,12 @@ export function GroupChatWindow({ groupId }: GroupChatWindowProps) {
                   : callActions?.startGroupCall({ groupId, name: info.name, avatarUrl: info.avatarUrl }, type))
               }
             >
-              <Icon className="h-5 w-5 text-primary" aria-hidden="true" />
+              <Icon className="h-5 w-5" aria-hidden="true" />
             </button>
           );
         })}
-        <Link href={`/groups/${groupId}/info`} aria-label="Group info">
-          <Info className="h-5 w-5 text-text-muted" aria-hidden="true" />
+        <Link href={`/groups/${groupId}/info`} aria-label="Group info" className={backButtonClass}>
+          <Info className="h-5 w-5" aria-hidden="true" />
         </Link>
       </header>
       <GroupCallBanner groupId={groupId} />

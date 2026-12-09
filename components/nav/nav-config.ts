@@ -1,9 +1,9 @@
-import { ArrowLeftRight, AtSign, CircleDashed, History, MessageCircle, Phone, SquarePlay, Store, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, AtSign, CircleDashed, Clock, MessageCircle, Phone, SquarePlay, Users, Wallet, type LucideIcon } from "lucide-react";
 import { APP_BRAND, type AppBrand } from "@/lib/brand";
 
 /**
- * Phase D-1: the app's destinations, in one place for the phone tab bar,
- * the tablet rail and the laptop sidebar (DESIGN_SPEC.md section 7).
+ * The app's destinations, in one place for the phone tab bar (under 1024 px)
+ * and the laptop side menu (1024 px and up).
  */
 
 export type NavBadge = "status-unseen";
@@ -19,32 +19,31 @@ export interface MainNavItem {
 }
 
 /**
- * The main areas, in the owner's order (2026-10-15): Calls, Status, Channels,
- * Chats, Wallet. Chats is still where the app opens after sign-in. Groups are
- * a filter inside Chats.
- * The Chats tab has no unread total yet: counts are per row today and a total
- * needs a server endpoint (docs/DESIGN_BRIEF.md open question 8).
+ * Phase UI: Beryl's tabs in the new order (docs/design/new-ui/README.md):
+ * Status, Chats, Explore, Calls, Wallet. Explore is the renamed Channels; its
+ * routes stay /channels. Chats is still where the app opens after sign-in,
+ * and groups are a filter inside Chats.
  */
 const BERYL_NAV: MainNavItem[] = [
-  { key: "calls", label: "Calls", href: "/calls", icon: Phone, match: ["/calls"] },
   { key: "status", label: "Status", href: "/status", icon: CircleDashed, match: ["/status"], badge: "status-unseen" },
-  { key: "channels", label: "Channels", href: "/channels", icon: SquarePlay, match: ["/channels", "/channel"] },
   { key: "chats", label: "Chats", href: "/chat", icon: MessageCircle, match: ["/chat", "/groups"] },
+  { key: "channels", label: "Explore", href: "/channels", icon: SquarePlay, match: ["/channels", "/channel"] },
+  { key: "calls", label: "Calls", href: "/calls", icon: Phone, match: ["/calls"] },
   // Phase S-1: the money area lives on BitKorra; Beryl's Wallet tab is the "Powered by BitKorra" screen.
   { key: "wallet", label: "Wallet", href: "/wallet", icon: Wallet, match: ["/wallet"] },
 ];
 
 /**
- * Phase S-1: BitKorra's areas. Wallet covers the home, assets, send,
- * receive, naira, creator and security pages; the others are the money
- * features people use most. Settings and notifications are in the top bar.
+ * BitKorra's tabs: Wallet, Swap, P2P, Names, Activity. Wallet covers the home,
+ * coins, send, receive, naira, creator and security pages. Settings and
+ * notifications open from the wallet home's top bar.
  */
 const BITKORRA_NAV: MainNavItem[] = [
   { key: "wallet", label: "Wallet", href: "/wallet", icon: Wallet, match: ["/wallet"] },
   { key: "swap", label: "Swap", href: "/wallet/swap", icon: ArrowLeftRight, match: ["/wallet/swap"] },
-  { key: "p2p", label: "P2P", href: "/wallet/p2p", icon: Store, match: ["/wallet/p2p"] },
+  { key: "p2p", label: "P2P", href: "/wallet/p2p", icon: Users, match: ["/wallet/p2p"] },
   { key: "names", label: "Names", href: "/wallet/names", icon: AtSign, match: ["/wallet/names"] },
-  { key: "activity", label: "Activity", href: "/wallet/history", icon: History, match: ["/wallet/history", "/wallet/tx"] },
+  { key: "activity", label: "Activity", href: "/wallet/history", icon: Clock, match: ["/wallet/history", "/wallet/tx"] },
 ];
 
 export function mainNav(brand: AppBrand = APP_BRAND): MainNavItem[] {
@@ -72,8 +71,8 @@ export function isActive(pathname: string, match: string[]): boolean {
 }
 
 /**
- * Screens that take the whole phone screen: no top bar and no tab bar, a back
- * arrow in their own header instead (DESIGN_SPEC.md section 7, "Phone").
+ * Screens that take the whole phone screen: no tab bar, a back button in their
+ * own header instead (a chat, settings sub-pages, sending).
  */
 const FOCUSED_SCREENS: RegExp[] = [
   /^\/chat\/[^/]+/, // a chat, and /chat/new
@@ -90,8 +89,8 @@ export function isFocusedScreen(pathname: string): boolean {
 }
 
 /**
- * Phase C-1: full-screen media (the Channels feed and shared post links).
- * The tab bar floats over the feed; there is no phone top bar and no bottom padding.
+ * Phase C-1: full-screen media (the Explore feed and shared post links).
+ * The tab bar floats over the feed, with no bottom padding.
  */
 export function isImmersiveScreen(pathname: string): boolean {
   // Phase C-2: the Community tab and community pages are ordinary pages.

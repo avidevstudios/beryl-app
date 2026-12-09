@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BitKorra names</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,sans-serif}
+a{color:#00F0D0;text-decoration:none}a:hover{color:#6ff7e4}
+.tab{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:500;color:#8FA6B0;min-width:56px;padding:8px 6px;border-radius:16px}
+.tab:hover{color:#FFFFFF}
+.chip{height:38px;padding:0 15px;border-radius:19px;font-size:13px;font-weight:600;font-family:Inter,sans-serif;cursor:pointer}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid rgba(140,220,230,.10)}
+.row:last-child{border-bottom:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; color: #FFFFFF; background: #001020; padding: 28px 22px 0; display: flex; flex-direction: column">
+
+<h1 style="margin: 8px 0 0; font-size: 26px; font-weight: 800; letter-spacing: -.6px">Names</h1>
+<p style="margin: 6px 0 0; font-size: 13px; line-height: 1.5; color: #8FA6B0">Get a short name so friends can send to you without a long address.</p>
+
+<label for="q" style="margin-top: 22px; font-size: 13px; color: #B5C7CE">Find a name</label>
+<div style="margin-top: 8px; display: flex; align-items: center; gap: 10px; height: 54px; border-radius: 16px; background: #0E2128; border: 1px solid rgba(0,240,208,.45); padding: 0 16px; box-shadow: 0 0 0 4px rgba(0,240,208,.08)">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8FA6B0" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+<input id="q" type="text" value="alex" style="flex: 1; min-width: 0; background: transparent; border: 0; color: #FFFFFF; font-size: 16px; font-family: Inter, sans-serif; outline: none">
+<span style="font-size: 15px; color: #8FA6B0">.korra</span>
+</div>
+
+<div style="margin-top: 14px; border-radius: 22px; background: linear-gradient(135deg, rgba(0,240,208,.16), rgba(32,216,248,.06)); border: 1px solid rgba(0,240,208,.35); padding: 18px">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<div><div style="font-size: 22px; font-weight: 800">alex<span style="color: #00F0D0">.korra</span></div><div style="margin-top: 4px; display: flex; align-items: center; gap: 6px; font-size: 13px; color: #00F0D0; font-weight: 600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>Available</div></div>
+<button style="height: 44px; padding: 0 20px; border-radius: 22px; background: #00F0D0; color: #00222a; border: 0; font-weight: 700; font-size: 14px; font-family: Inter, sans-serif; cursor: pointer">Claim</button>
+</div>
+<div style="margin-top: 12px; font-size: 12px; color: #B5C7CE">Saved on Solana devnet. Network fee about 0.002 SOL.</div>
+</div>
+
+<h2 style="margin: 26px 0 10px; font-size: 17px; font-weight: 700">Your names</h2>
+<div style="border-radius: 22px; background: #0E2128; border: 1px solid rgba(140,220,230,.12); padding: 2px 16px">
+<div class="row"><div style="width: 40px; height: 40px; border-radius: 20px; background: rgba(0,240,208,.14); display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M16 12v1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.5 7.1"></path></svg></div><div style="flex: 1"><div style="font-size: 15px; font-weight: 600">demo-7.korra</div><div style="font-size: 12px; color: #8FA6B0">Points to your SOL address</div></div><span style="padding: 5px 10px; border-radius: 12px; background: rgba(0,240,208,.12); color: #00F0D0; font-size: 11px; font-weight: 700">Main</span></div>
+</div>
+
+<div style="margin-top: 14px; display: flex; gap: 10px; align-items: flex-start; font-size: 12px; line-height: 1.5; color: #8FA6B0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8FA6B0" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: none; margin-top: 1px"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16.5v.5"></path></svg><span>Names work in Send on both BitKorra and Beryl. On Beryl they show as name.beryl.</span></div>
+<nav aria-label="Main" style="position: absolute; left: 14px; right: 14px; bottom: 16px; height: 68px; border-radius: 26px; background: rgba(14,33,40,.95); border: 1px solid rgba(140,220,230,.12); display: flex; justify-content: space-around; align-items: center">
+<a class="tab" href="Main.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"></rect><path d="M16 12.5h2M3 9h15"></path></svg>Wallet</a>
+<a class="tab" href="Swap.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3"></path></svg>Swap</a>
+<a class="tab" href="P2P.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="9" r="3"></circle><circle cx="17" cy="9" r="3"></circle><path d="M3 19c0-3 2.5-5 5-5s5 2 5 5M12 19c0-3 2.5-5 5-5s4 2 4 5"></path></svg>P2P</a>
+<a class="tab" href="Names.dc.html" style="color: #FFFFFF; background: rgba(0,240,208,.16)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M16 12v1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.5 7.1"></path></svg>Names</a>
+<a class="tab" href="Activity.dc.html"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Activity</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

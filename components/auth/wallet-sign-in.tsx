@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Wallet } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ChevronRight } from "lucide-react";
+import { CoinGlyph } from "@/components/beryva/coin-glyph";
 import { Spinner } from "@/components/ui/spinner";
 import { api, ApiError } from "@/lib/api-client";
 import { discoverBrowserWallets, requestAddress, signLinkMessage, walletErrorMessage, type BrowserWallet } from "@/lib/beryva/connect";
@@ -102,21 +102,15 @@ export function WalletSignIn({ purpose, onDone }: WalletSignInProps) {
           No wallet found in this browser. Install an Ethereum wallet such as MetaMask or a Solana wallet such as Phantom, then reload this page.
         </p>
       ) : (
-        <ul className="flex flex-col gap-2" aria-label="Wallets in this browser">
+        <ul className="flex flex-col gap-3" aria-label="Wallets in this browser">
           {evm.map((w) => (
             <li key={`evm-${w.name}`}>
-              <Button type="button" variant="secondary" className="w-full justify-start" disabled={busy !== null} onClick={() => void withEthereum(w)}>
-                {busy === w.name ? <Spinner /> : <Wallet className="h-4 w-4" aria-hidden="true" />}
-                {w.name} <span className="ml-auto text-xs text-text-muted">Ethereum</span>
-              </Button>
+              <WalletOption name={w.name} chain="Ethereum" busy={busy === w.name} disabled={busy !== null} onClick={() => void withEthereum(w)} />
             </li>
           ))}
           {sol.map((w) => (
             <li key={`sol-${w.name}`}>
-              <Button type="button" variant="secondary" className="w-full justify-start" disabled={busy !== null} onClick={() => void withSolana(w)}>
-                {busy === w.name ? <Spinner /> : <Wallet className="h-4 w-4" aria-hidden="true" />}
-                {w.name} <span className="ml-auto text-xs text-text-muted">Solana</span>
-              </Button>
+              <WalletOption name={w.name} chain="Solana" busy={busy === w.name} disabled={busy !== null} onClick={() => void withSolana(w)} />
             </li>
           ))}
         </ul>
@@ -132,6 +126,31 @@ export function WalletSignIn({ purpose, onDone }: WalletSignInProps) {
         </p>
       )}
     </div>
+  );
+}
+
+/** Phase UI: one wallet as a 64 px card row (SignIn design): the chain's mark, the wallet's name, the chain. */
+function WalletOption({ name, chain, busy, disabled, onClick }: { name: string; chain: "Ethereum" | "Solana"; busy: boolean; disabled: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="flex h-16 w-full items-center gap-3.5 rounded-[18px] border border-border bg-surface px-4 text-left text-text transition-colors duration-fast hover:bg-surface-raised disabled:cursor-not-allowed disabled:opacity-60"
+    >
+      {busy ? (
+        <span className="flex h-10 w-10 items-center justify-center">
+          <Spinner className="h-5 w-5" />
+        </span>
+      ) : (
+        <CoinGlyph symbol={chain === "Ethereum" ? "ETH" : "SOL"} square />
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-semibold">{name}</span>
+        <span className="block text-xs text-text-muted">{chain} wallet</span>
+      </span>
+      <ChevronRight className="h-[18px] w-[18px] shrink-0 text-text-muted" aria-hidden="true" />
+    </button>
   );
 }
 

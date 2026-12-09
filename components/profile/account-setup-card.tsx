@@ -24,7 +24,7 @@ export function AccountSetupCard({ me }: AccountSetupCardProps) {
 
   return (
     <div className="mt-6 w-full rounded-xl border border-border bg-surface p-4 text-left">
-      <h2 className="mb-3 text-sm font-medium text-text-muted">Your account</h2>
+      <h2 className="mb-3 text-sm font-bold text-text-muted">Your account</h2>
 
       <div className="flex items-center justify-between gap-3 py-2">
         <div className="flex items-center gap-3">

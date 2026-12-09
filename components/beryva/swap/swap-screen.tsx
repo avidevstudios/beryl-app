@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useId, useMemo, useState } from "react";
-import { ArrowDownUp, ArrowLeft, Check, Clock } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ArrowDownUp, Check, Clock } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { TopBar } from "@/components/ui/top-bar";
+import { MainTopBar } from "@/components/nav/main-top-bar";
+import { CoinGlyph } from "@/components/beryva/coin-glyph";
 import { Card } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/input";
 import { Notice } from "@/components/ui/notice";
@@ -35,7 +38,7 @@ import type { SendView, SwapQuoteView } from "@/types/beryva";
  *
  * SOL and BTC swaps need bridges between networks: "Coming later".
  * Wallet area rules (DESIGN_SPEC.md section 9): solid surfaces, no glass,
- * one orange button, test network and lock badges.
+ * one teal button, test network and lock badges.
  */
 export interface SwapScreenProps {
   initialFrom: SwapAsset;
@@ -66,16 +69,19 @@ export function SwapScreen(props: SwapScreenProps) {
   const cancel = useCancelSend();
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <a href="/wallet" className="inline-flex min-h-tap items-center gap-1.5 rounded text-sm font-medium text-text hover:underline">
-          <ArrowLeft className="h-5 w-5" aria-hidden="true" /> Wallet
-        </a>
-        <span className="flex-1" />
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-[22px] pb-6 pt-7">
+      {review ? (
+        <TopBar size="sub" title="Review your swap" onBack={() => { cancel.mutate(review.sendId); setReview(null); }} backLabel="Back to Swap" />
+      ) : (
+        <div>
+          <MainTopBar title="Swap" account bell />
+          <p className="mt-1.5 text-[13px] text-text-muted">Trade one coin for another in a few taps.</p>
+        </div>
+      )}
+      <p className="-mt-1 flex flex-wrap gap-2">
         <TestnetBadge />
         {hasWallet && <LockBadge locked={locked} />}
-      </div>
-      <h1 className="font-display text-xl font-semibold text-text">{review ? "Review your swap" : "Swap"}</h1>
+      </p>
 
       {!props.deployed ? (
         <Notice title="BitKorra Swap isn't set up yet">The swap contracts aren&apos;t deployed on this server, so nothing can be swapped yet.</Notice>
@@ -102,7 +108,7 @@ export function SwapScreen(props: SwapScreenProps) {
       )}
 
       <Card as="section" aria-labelledby="swap-later-title" className="flex flex-col gap-1">
-        <h2 id="swap-later-title" className="flex items-center gap-2 font-medium text-text">
+        <h2 id="swap-later-title" className="flex items-center gap-2 text-[15px] font-bold text-text">
           <Clock className="h-4 w-4 text-text-muted" aria-hidden="true" /> SOL and BTC swaps: coming later
         </h2>
         <p className="text-sm text-text-muted">They live on other networks, so swapping them needs a bridge between networks, which BitKorra doesn&apos;t have yet.</p>
@@ -205,7 +211,7 @@ function SwapForm(props: SwapFormProps) {
     <div className="flex flex-col gap-4">
       {walletChoices.length > 1 && (
         <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-text">Swap from</span>
+          <span className="text-[13px] text-text-2">Swap from</span>
           <Tabs label="Swap from" items={walletChoices} value={walletId} onChange={setWalletId} />
           {linkedWalletId && <p className="text-xs text-text-muted">Your linked wallet shows the swap and signs it itself.</p>}
         </div>
@@ -216,56 +222,90 @@ function SwapForm(props: SwapFormProps) {
         </Notice>
       )}
 
-      <div className="flex flex-col gap-1.5">
-        <span className="text-sm font-medium text-text">You swap</span>
-        <div className="flex items-center gap-2">
-          <Tabs
-            label="You swap"
-            items={[
-              { value: "ETH", label: "ETH" },
-              { value: "USDC", label: "USDC" },
-            ]}
-            value={from}
-            onChange={(v) => setFrom(v as SwapAsset)}
-          />
-          <Button type="button" variant="secondary" size="sm" aria-label={`Swap the other way: ${to} to ${from}`} onClick={() => setFrom(to)}>
-            <ArrowDownUp className="h-4 w-4" aria-hidden="true" /> Flip
-          </Button>
-        </div>
-        <p className="text-xs text-text-muted">
-          {walletAsset(from)!.name} for {walletAsset(to)!.name}
-          {balance?.formatted ? `. You have ${balance.formatted} ${from}.` : "."}
-        </p>
-      </div>
-
-      <Field
-        label={`Amount of ${from}`}
-        hint={q ? `Up to ${q.limits.perSwap} ${from} per swap and ${q.limits.daily} a day. ${q.limits.leftToday} ${from} left today.` : undefined}
-        error={amountError ?? undefined}
-      >
-        {(p) => (
-          <div className="relative">
-            <Input
-              {...p}
+      {/* Phase UI: the Swap design. "You pay" and "You get" cards with the round flip button between them. */}
+      <div className="relative flex flex-col gap-2">
+        <div className="rounded-xl border border-border bg-surface px-[18px] py-4">
+          <div className="flex justify-between gap-2 text-xs text-text-muted">
+            <label htmlFor={`${id}-amount`}>You pay</label>
+            {balance?.formatted && (
+              <span>
+                Balance {balance.formatted} {from}
+              </span>
+            )}
+          </div>
+          <div className="mt-2.5 flex items-center justify-between gap-3">
+            <input
+              id={`${id}-amount`}
+              aria-label={`Amount of ${from}`}
               inputMode="decimal"
               value={amount}
-              placeholder="0.00"
+              placeholder="0"
               onChange={(e) => setAmount(e.target.value.replace(/,/g, "."))}
-              className="pr-16 font-mono tabular-nums"
+              aria-invalid={amountError ? true : undefined}
+              aria-describedby={amountError ? `${id}-amount-error` : q ? `${id}-amount-hint` : undefined}
               autoComplete="off"
+              className="h-11 min-w-0 flex-1 bg-transparent text-[30px] font-extrabold tabular-nums text-text placeholder:text-text-muted focus:outline-none"
             />
-            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-text-muted">{from}</span>
+            <Tabs
+              label="You swap"
+              variant="pills"
+              className="shrink-0 gap-1 rounded-full border border-line/[0.16] bg-bg p-1"
+              items={[
+                { value: "ETH", label: "ETH" },
+                { value: "USDC", label: "USDC" },
+              ]}
+              value={from}
+              onChange={(v) => setFrom(v as SwapAsset)}
+            />
           </div>
-        )}
-      </Field>
+          <p className="mt-1 text-xs text-text-muted">
+            {walletAsset(from)!.name} for {walletAsset(to)!.name}
+          </p>
+        </div>
+        <button
+          type="button"
+          aria-label={`Swap the other way: ${to} to ${from}`}
+          onClick={() => setFrom(to)}
+          className="absolute left-1/2 top-1/2 z-[1] flex h-[46px] w-[46px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-4 border-bg bg-accent text-on-accent hover:bg-accent-hover"
+        >
+          <ArrowDownUp className="h-5 w-5" aria-hidden="true" />
+        </button>
+        <div className="rounded-xl border border-border bg-surface px-[18px] py-4">
+          <div className="flex justify-between gap-2 text-xs text-text-muted">
+            <span>You get</span>
+          </div>
+          <div className="mt-2.5 flex items-center justify-between gap-3">
+            <span className="min-w-0 truncate text-[30px] font-extrabold tabular-nums text-accent" aria-hidden="true">
+              {q ? q.quotedOutFormatted : "0"}
+            </span>
+            <span className="flex shrink-0 items-center gap-2 rounded-full border border-line/[0.16] bg-bg px-3 py-2 text-sm font-bold">
+              <CoinGlyph symbol={to} size={22} />
+              {to}
+            </span>
+          </div>
+        </div>
+      </div>
+      {amountError ? (
+        <p id={`${id}-amount-error`} role="alert" className="-mt-2 text-sm text-danger">
+          {amountError}
+        </p>
+      ) : (
+        q && (
+          <p id={`${id}-amount-hint`} className="-mt-2 text-xs text-text-muted">
+            Up to {q.limits.perSwap} {from} per swap and {q.limits.daily} a day. {q.limits.leftToday} {from} left today.
+          </p>
+        )
+      )}
 
       <div className="flex flex-col gap-1.5">
-        <span id={`${id}-slippage`} className="text-sm font-medium text-text">
+        <span id={`${id}-slippage`} className="text-[13px] text-text-2">
           Slippage
         </span>
         <div className="flex flex-wrap items-center gap-2">
           <Tabs
             label="Slippage"
+            variant="segmented"
+            size="sm"
             items={SLIPPAGE.choicesBps.map((b) => ({ value: String(b), label: pct(b) }))}
             value={customSlippage ? "custom" : String(slippageBps)}
             onChange={(v) => {
@@ -451,7 +491,7 @@ function SwapReview({ send, walletConnectProjectId, onBack }: { send: SendView; 
       )}
       {send.source === "beryva" ? (
         <div className="flex flex-wrap gap-2">
-          <a href={`/wallet/keys/send/${send.sendId}`} className="inline-flex h-12 items-center rounded bg-accent px-5 text-base font-medium text-on-accent hover:bg-accent-hover">
+          <a href={`/wallet/keys/send/${send.sendId}`} className={buttonVariants({ size: "lg", className: "w-full" })}>
             Confirm and swap
           </a>
           <Button size="lg" variant="secondary" onClick={onBack}>

@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { backButtonClass } from "@/components/ui/top-bar";
 import { useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
 import {
   CommunityForm,
@@ -68,9 +69,9 @@ export function CreateCommunity() {
         <Link
           href="/channels/community"
           aria-label="Back to Community"
-          className="flex h-11 w-11 items-center justify-center rounded-full text-text hover:bg-surface-raised"
+          className={backButtonClass}
         >
-          <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+          <ChevronLeft className="h-5 w-5" strokeWidth={2.2} aria-hidden="true" />
         </Link>
         <h1 className="text-section text-text">Create a community</h1>
       </div>

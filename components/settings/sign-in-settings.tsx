@@ -57,7 +57,7 @@ export function SignInSettings() {
   return (
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-2" aria-labelledby="email-heading">
-        <h2 id="email-heading" className="text-sm font-semibold text-text">
+        <h2 id="email-heading" className="text-sm font-bold text-text">
           Email
         </h2>
         {data.email ? (
@@ -75,7 +75,7 @@ export function SignInSettings() {
       </section>
 
       <section className="flex flex-col gap-2" aria-labelledby="wallets-heading">
-        <h2 id="wallets-heading" className="text-sm font-semibold text-text">
+        <h2 id="wallets-heading" className="text-sm font-bold text-text">
           Sign-in wallets
         </h2>
         <p className="text-sm text-text-muted">

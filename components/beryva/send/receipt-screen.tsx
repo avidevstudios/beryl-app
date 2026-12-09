@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect } from "react";
-import { ArrowLeft, Share2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ExternalLink, Share2 } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { TopBar } from "@/components/ui/top-bar";
+import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { TestnetBadge } from "@/components/beryva/testnet";
 import { LockBadge } from "@/components/beryva/keys/parts";
-import { CopyableCode, DirectionIcon, ExplorerLink, PersonLine, ReviewList, ReviewRow, TxStatusBadge } from "@/components/beryva/send/parts";
+import { CopyableCode, ExplorerLink, PersonLine, ReviewList, ReviewRow, TxStatusBadge } from "@/components/beryva/send/parts";
 import { isLockedError, unlockPath, useAutoLock, useKeyStatus } from "@/hooks/beryva/use-keys";
 import { useTransfer } from "@/hooks/beryva/use-send";
 import { ApiError } from "@/lib/api-client";
@@ -81,15 +82,13 @@ export function ReceiptScreen({ transferId, justSent }: { transferId: string; ju
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <a href="/wallet/history" className="inline-flex min-h-tap items-center gap-1.5 rounded text-sm font-medium text-text hover:underline">
-          <ArrowLeft className="h-5 w-5" aria-hidden="true" /> History
-        </a>
-        <span className="flex-1" />
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-5 pb-6 pt-6">
+      {/* Phase UI: the Tx design: the amount in the middle, then the details card and the explorer. */}
+      <TopBar size="sub" title={t ? (t.kind === "swap" ? "Swap" : t.kind === "approve" ? "USDC approval" : t.p2p ? `P2P: ${t.p2p.label}` : t.creator ? (t.direction === "in" ? `${t.creator.label} received` : `${t.creator.label} paid`) : justSent && t.direction === "out" ? "Sent" : t.direction === "in" ? "Received" : "Sent") : "Transaction"} backHref="/wallet/history" backLabel="Back to Activity" />
+      <p className="-mt-1 flex flex-wrap gap-2">
         <TestnetBadge />
         {status.data?.status.hasWallet && <LockBadge locked={false} />}
-      </div>
+      </p>
 
       {q.isLoading || !t ? (
         q.error && !isLockedError(q.error) ? (
@@ -97,43 +96,49 @@ export function ReceiptScreen({ transferId, justSent }: { transferId: string; ju
             {q.error instanceof ApiError ? q.error.message : "Couldn't load this receipt."}
           </p>
         ) : (
-          <Card className="flex flex-col gap-3">
+          <div className="flex flex-col items-center gap-3 py-4">
+            <Skeleton className="h-16 w-16 rounded-full" />
             <Skeleton className="h-8 w-40" />
             <Skeleton className="h-4 w-64" />
-          </Card>
+          </div>
         )
       ) : (
         <>
-          <Card className="flex flex-col gap-3">
-            <div className="flex items-center gap-3">
-              <DirectionIcon direction={t.direction} />
-              <div className="flex min-w-0 flex-col">
-                <h1 className="font-display text-xl font-semibold text-text">
-                  {t.kind === "swap" ? "Swap" : t.kind === "approve" ? "USDC approval" : t.p2p ? `P2P: ${t.p2p.label}` : t.creator ? (t.direction === "in" ? `${t.creator.label} received` : `${t.creator.label} paid`) : justSent && t.direction === "out" ? "Sent" : t.direction === "in" ? "Received" : "Sent"}
-                </h1>
-                {t.kind === "swap" && t.swap ? (
-                  <p className="font-display text-2xl font-medium tabular-nums text-text">
-                    {t.swap.amountInFormatted} <span className="text-base text-text-muted">{t.swap.from}</span> for {t.swap.final ? "" : "about "}
-                    {t.swap.amountOutFormatted} <span className="text-base text-text-muted">{t.swap.to}</span>
-                  </p>
-                ) : (
-                  <p className="font-display text-2xl font-medium tabular-nums text-text">
-                    {t.amountFormatted} <span className="text-base text-text-muted">{t.symbol}</span>
-                    {t.kind === "approve" && <span className="text-base text-text-muted"> allowed for BitKorra Swap</span>}
-                  </p>
-                )}
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
+          <section aria-label="Amount and status" className="flex flex-col items-center pt-2 text-center">
+            <span
+              aria-hidden="true"
+              className={cn("flex h-16 w-16 items-center justify-center rounded-full", t.direction === "in" ? "bg-accent/14 text-accent" : "bg-light/10 text-light")}
+            >
+              {t.kind === "swap" || t.kind === "approve" ? (
+                <ArrowLeftRight className="h-7 w-7" />
+              ) : t.direction === "in" ? (
+                <ArrowDownLeft className="h-7 w-7" />
+              ) : (
+                <ArrowUpRight className="h-7 w-7" />
+              )}
+            </span>
+            {t.kind === "swap" && t.swap ? (
+              <p className="mt-3.5 text-2xl font-extrabold tabular-nums text-text">
+                {t.swap.amountInFormatted} {t.swap.from} for {t.swap.final ? "" : "about "}
+                {t.swap.amountOutFormatted} {t.swap.to}
+              </p>
+            ) : (
+              <p className="mt-3.5 text-[32px] font-extrabold leading-tight tabular-nums text-text">
+                {t.kind === "transfer" ? (t.direction === "in" ? "+" : "−") : ""}
+                {t.amountFormatted} {t.symbol}
+                {t.kind === "approve" && <span className="block text-sm font-normal text-text-muted">allowed for BitKorra Swap</span>}
+              </p>
+            )}
+            <span className="mt-3">
               <TxStatusBadge status={t.status} confirmations={t.confirmations} />
-            </div>
-            <p role="status" aria-live="polite" className="text-sm text-text">
+            </span>
+            <p role="status" aria-live="polite" className="mt-2 text-[13px] text-text-2">
               {statusLine(t)}
             </p>
             {t.kind === "swap" && t.swap && !t.swap.final && t.status !== "failed" && (
-              <p className="text-sm text-text-muted">The amount received is the quote until the network confirms what the pool paid.</p>
+              <p className="mt-1 text-xs text-text-muted">The amount received is the quote until the network confirms what the pool paid.</p>
             )}
-          </Card>
+          </section>
 
           <ReviewList>
             {t.kind === "transfer" && <ReviewRow label="Asset">{t.assetName}</ReviewRow>}
@@ -162,18 +167,22 @@ export function ReceiptScreen({ transferId, justSent }: { transferId: string; ju
             </ReviewRow>
           </ReviewList>
 
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => void share()}>
+          <a href={t.explorerUrl} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "secondary", size: "lg", className: "w-full" })}>
+            View on {t.explorerName} <ExternalLink className="h-4 w-4" aria-hidden="true" />
+            <span className="sr-only">(opens in a new tab)</span>
+          </a>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button variant="ghost" onClick={() => void share()}>
               <Share2 className="h-5 w-5" aria-hidden="true" /> Share receipt
             </Button>
             <a
               href={t.p2p ? `/wallet/p2p/order/${t.p2p.orderId}` : t.kind === "transfer" ? "/wallet/send" : "/wallet/swap"}
-              className="inline-flex h-11 items-center rounded px-3 text-sm font-medium text-accent-text hover:underline"
+              className="inline-flex h-11 items-center rounded-full px-3 text-sm font-semibold text-accent-text hover:text-accent-hover"
             >
               {t.p2p ? `Open order ${t.p2p.ref}` : t.kind === "transfer" ? "New send" : "New swap"}
             </a>
           </div>
-          <p className="text-sm text-text-muted">The receipt shows addresses. Share it only with people who should see them.</p>
+          <p className="text-center text-xs text-text-muted">The receipt shows addresses. Share it only with people who should see them.</p>
         </>
       )}
     </div>

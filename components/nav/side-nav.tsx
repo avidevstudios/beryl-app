@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Search } from "lucide-react";
-import { LogoTile } from "@/components/brand/logo";
+import { LogoTile, Wordmark } from "@/components/brand/logo";
 import { AccountMenu } from "@/components/nav/account-menu";
 import { MAIN_NAV, SHOW_SEARCH, activeNavKey, isActive } from "@/components/nav/nav-config";
 import { BRAND } from "@/lib/brand";
@@ -12,11 +12,17 @@ import { NotificationBell } from "@/components/notifications/notification-bell";
 import { DotBadge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
+const rowClass = (active: boolean) =>
+  cn(
+    "relative flex h-12 w-full items-center gap-3 rounded-[14px] px-3 text-[15px] font-semibold transition-colors duration-fast",
+    active ? "bg-accent/12 text-text" : "text-text-2 hover:bg-surface hover:text-text"
+  );
+
 /**
- * Phase D-1: the left navigation from 640 px (DESIGN_SPEC.md section 7):
- * an 88 px rail on tablets (icon above label) and a 240 px sidebar from
- * 1024 px (icon + label rows, Search and Notifications under a divider, the
- * account row at the bottom). Solid, not glass: nothing scrolls behind it.
+ * Phase UI: the side menu from 1024 px: the logo and word mark, the same
+ * items as the phone tab bar (active row on accent-soft with a teal icon),
+ * Search (Beryl) and Notifications under a line, the account row at the
+ * bottom. Solid page colour with a 1 px line on the right.
  */
 export function SideNav() {
   const pathname = usePathname() ?? "";
@@ -27,85 +33,43 @@ export function SideNav() {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-y-0 left-0 z-nav hidden w-rail flex-col overflow-y-auto border-r-hairline border-border bg-bg py-4 sm:flex lg:w-sidebar lg:px-3"
+      className="fixed inset-y-0 left-0 z-nav hidden w-sidebar flex-col overflow-y-auto border-r border-border bg-bg px-4 py-6 lg:flex"
     >
-      <Link href={BRAND.homePath} className="mx-auto mb-6 flex items-center gap-3 rounded-lg lg:mx-0 lg:px-2" aria-label={BRAND.homeLabel}>
-        <LogoTile size={40} />
-        <span className="hidden font-display text-[22px] font-medium text-text lg:inline">{BRAND.name}</span>
+      <Link href={BRAND.homePath} className="mb-8 flex items-center gap-2.5 rounded-xl px-1" aria-label={BRAND.homeLabel}>
+        <LogoTile size={38} />
+        <Wordmark />
       </Link>
 
-      <ul className="flex flex-col items-center gap-1 lg:items-stretch">
+      <ul className="flex flex-col gap-1">
         {MAIN_NAV.map((item) => {
           const active = activeKey === item.key;
           const count = item.badge ? badges[item.badge] : 0;
           const extra = item.badge ? badgeLabel(item.badge, count) : null;
           const Icon = item.icon;
           return (
-            <li key={item.key} className="w-full">
-              <Link
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                aria-label={extra ? `${item.label}, ${extra}` : undefined}
-                className={cn(
-                  "relative flex transition-colors duration-fast",
-                  // Rail: icon above label, 64 px tall.
-                  "mx-auto h-16 w-16 flex-col items-center justify-center gap-1 rounded-lg text-xs font-medium",
-                  // Sidebar: icon + label, 44 px tall.
-                  "lg:mx-0 lg:h-11 lg:w-full lg:flex-row lg:justify-start lg:gap-3 lg:rounded lg:px-3 lg:text-sm",
-                  active ? "bg-surface text-accent-text" : "text-text hover:bg-surface"
-                )}
-              >
-                <Icon className={cn("h-[22px] w-[22px] shrink-0", !active && "text-text-muted")} aria-hidden="true" />
-                <span className="lg:flex-1">{item.label}</span>
-                {item.badge === "status-unseen" && count > 0 && <DotBadge className="absolute right-3 top-2.5 lg:static" />}
+            <li key={item.key}>
+              <Link href={item.href} aria-current={active ? "page" : undefined} aria-label={extra ? `${item.label}, ${extra}` : undefined} className={rowClass(active)}>
+                <Icon className={cn("h-5 w-5 shrink-0", active ? "text-accent" : "text-text-muted")} aria-hidden="true" />
+                <span className="flex-1">{item.label}</span>
+                {item.badge === "status-unseen" && count > 0 && <DotBadge />}
               </Link>
             </li>
           );
         })}
       </ul>
 
-      {/* Laptop: Search and Notifications as rows under a divider. */}
-      <div className="mt-4 hidden flex-col gap-1 border-t-hairline border-border pt-4 lg:flex">
+      <div className="mt-5 flex flex-col gap-1 border-t border-border pt-5">
         {SHOW_SEARCH && (
-          <Link
-          href="/search"
-          aria-current={searchActive ? "page" : undefined}
-          className={cn(
-            "flex h-11 items-center gap-3 rounded px-3 text-sm font-medium transition-colors duration-fast",
-            searchActive ? "bg-surface text-accent-text" : "text-text hover:bg-surface"
-          )}
-        >
-          <Search className={cn("h-[22px] w-[22px]", !searchActive && "text-text-muted")} aria-hidden="true" />
-          Search
+          <Link href="/search" aria-current={searchActive ? "page" : undefined} className={rowClass(searchActive)}>
+            <Search className={cn("h-5 w-5", searchActive ? "text-accent" : "text-text-muted")} aria-hidden="true" />
+            Search
           </Link>
         )}
         <NotificationBell variant="row" active={isActive(pathname, ["/notifications"])} />
       </div>
 
-      <div className="mt-auto flex flex-col items-center gap-2 pt-4 lg:items-stretch lg:border-t-hairline lg:border-border lg:pt-3">
-        {/* Tablet rail: Search (Beryl), the bell and the avatar at the bottom. */}
-        {SHOW_SEARCH && (
-          <Link
-          href="/search"
-          aria-label="Search"
-          aria-current={searchActive ? "page" : undefined}
-          className={cn(
-            "flex h-11 w-11 items-center justify-center rounded-full transition-colors duration-fast hover:bg-surface lg:hidden",
-            searchActive ? "text-accent-text" : "text-text-muted hover:text-text"
-          )}
-        >
-          <Search className="h-[22px] w-[22px]" aria-hidden="true" />
-          </Link>
-        )}
-        <div className="lg:hidden">
-          <NotificationBell variant="rail" />
-        </div>
-        <div className="lg:hidden">
-          <AccountMenu variant="rail" />
-        </div>
-        <div className="hidden lg:block">
-          <AccountMenu variant="row" />
-        </div>
+      <div className="mt-auto border-t border-border pt-4">
+        <AccountMenu variant="row" />
       </div>
     </nav>
   );

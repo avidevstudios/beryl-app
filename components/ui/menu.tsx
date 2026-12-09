@@ -39,6 +39,8 @@ interface MenuProps {
   side?: "bottom" | "top" | "right";
   /** Below 640 px the menu opens as a bottom sheet (DESIGN_SPEC.md section 7). */
   sheetOnMobile?: boolean;
+  /** Phase UI: a row of four round icon tiles with the label under each (the chat composer's + panel). */
+  tiles?: boolean;
   className?: string;
 }
 
@@ -50,7 +52,7 @@ const ITEM_SELECTOR = '[role="menuitem"]:not([aria-disabled="true"]), [role="men
  * move; Escape closes and returns focus to the trigger; Tab or an outside
  * click closes it.
  */
-export function Menu({ label, entries, trigger, align = "end", side = "bottom", sheetOnMobile = false, className }: MenuProps) {
+export function Menu({ label, entries, trigger, align = "end", side = "bottom", sheetOnMobile = false, tiles = false, className }: MenuProps) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const wrapperRef = useRef<HTMLDivElement | null>(null);
@@ -128,8 +130,9 @@ export function Menu({ label, entries, trigger, align = "end", side = "bottom", 
     run?.();
   };
 
-  const itemClass =
-    "flex min-h-tap w-full items-center gap-3 rounded px-3 text-left text-sm text-text outline-none transition-colors duration-fast hover:bg-surface-raised focus-visible:bg-surface-raised";
+  const itemClass = tiles
+    ? "flex w-full flex-col items-center gap-1.5 rounded-[14px] py-1 text-[11px] text-text outline-none transition-colors duration-fast hover:bg-surface-raised focus-visible:bg-surface-raised [&>span:first-child]:h-11 [&>span:first-child]:w-11 [&>span:first-child]:rounded-full [&>span:first-child]:bg-accent/12 [&>span:first-child]:text-accent [&>span:last-child]:flex-none"
+    : "flex min-h-tap w-full items-center gap-3 rounded px-3 text-left text-sm text-text outline-none transition-colors duration-fast hover:bg-surface-raised focus-visible:bg-surface-raised";
 
   return (
     <div ref={wrapperRef} className={cn("relative", className)}>
@@ -145,7 +148,7 @@ export function Menu({ label, entries, trigger, align = "end", side = "bottom", 
       })}
       {open && (
         <>
-          {sheetOnMobile && <div aria-hidden="true" className="fixed inset-0 z-popover bg-black/50 sm:hidden" onClick={() => close(false)} />}
+          {sheetOnMobile && <div aria-hidden="true" className="fixed inset-0 z-popover bg-bg-deep/75 sm:hidden" onClick={() => close(false)} />}
           <div
             ref={menuRef}
             id={menuId}
@@ -153,7 +156,9 @@ export function Menu({ label, entries, trigger, align = "end", side = "bottom", 
             aria-label={label}
             onKeyDown={onMenuKeyDown}
             className={cn(
-              "z-popover flex min-w-56 animate-slide-up flex-col gap-0.5 rounded-lg border-hairline border-border bg-surface p-1.5 shadow-overlay",
+              tiles
+                ? "z-popover grid w-[min(350px,calc(100vw-24px))] animate-slide-up grid-cols-4 gap-2.5 rounded-card border border-border bg-surface p-3.5 shadow-overlay"
+                : "z-popover flex min-w-56 animate-slide-up flex-col gap-0.5 rounded-lg border-hairline border-border bg-surface p-1.5 shadow-overlay",
               sheetOnMobile
                 ? "fixed inset-x-0 bottom-0 rounded-b-none rounded-t-xl p-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:absolute sm:inset-x-auto sm:bottom-auto sm:rounded-lg sm:p-1.5"
                 : "absolute",

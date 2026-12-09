@@ -126,7 +126,7 @@ export function GroupInfoPanel({ groupId }: GroupInfoPanelProps) {
         ) : (
           <>
             <div className="flex items-center gap-1">
-              <h1 className="text-xl font-semibold text-text">{info.name}</h1>
+              <h1 className="text-xl font-bold text-text">{info.name}</h1>
               {info.canChangeInfo && (
                 <Button variant="ghost" size="sm" onClick={() => setEditingDetails(true)} aria-label="Edit group name and description">
                   <Pencil className="h-4 w-4" aria-hidden="true" />
@@ -145,7 +145,7 @@ export function GroupInfoPanel({ groupId }: GroupInfoPanelProps) {
 
       <div className="mt-6">
         <div className="mb-2 flex items-center justify-between px-3">
-          <h2 className="text-sm font-medium text-text-muted">Members ({members.length})</h2>
+          <h2 className="text-sm font-bold text-text-muted">Members ({members.length})</h2>
           {info.canAddMembers && !addingMembers && (
             <Button variant="ghost" size="sm" onClick={() => setAddingMembers(true)}>
               <UserPlus className="h-4 w-4" aria-hidden="true" /> Add members

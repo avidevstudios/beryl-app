@@ -3,14 +3,13 @@ import { Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
- * Phase D-1: text input (DESIGN_SPEC.md section 8): 44 px, 8 px radius,
- * surface fill, 0.5 px control border (3:1 against the page), muted placeholder.
- * `mono` is for addresses and hashes.
+ * Phase UI: text input (README): 52 px, radius 16, card fill, 1 px line,
+ * muted placeholder, teal edge on focus. `mono` is for addresses and hashes.
  */
 export const inputClassName = cn(
-  "h-11 w-full rounded border-hairline border-border-control bg-surface px-3 text-base text-text sm:text-sm",
+  "h-[52px] w-full rounded-input border border-line/[0.16] bg-surface px-4 text-[15px] text-text",
   "placeholder:text-text-muted",
-  "transition-colors duration-fast focus-visible:border-accent-text",
+  "transition-colors duration-fast focus-visible:border-accent/45 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/8",
   "disabled:cursor-not-allowed disabled:opacity-50",
   "aria-[invalid=true]:border-danger"
 );
@@ -42,7 +41,7 @@ export function Field({ label, hint, error, children, className }: FieldProps) {
   const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ") || undefined;
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
-      <label htmlFor={id} className="text-sm font-medium text-text">
+      <label htmlFor={id} className="text-[13px] text-text-2">
         {label}
       </label>
       {children({ id, "aria-describedby": describedBy, "aria-invalid": error ? true : undefined })}
@@ -66,12 +65,12 @@ export interface SearchFieldProps extends Omit<InputProps, "type"> {
   trailing?: ReactNode;
 }
 
-/** 44 px search field with the search icon on the left. */
+/** Phase UI: 46 px round search field with the search icon on the left (Chats design). */
 export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(
   ({ label, placeholder, className, trailing, ...props }, ref) => (
     <div className={cn("relative", className)}>
-      <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-text-muted" aria-hidden="true" />
-      <Input ref={ref} type="search" aria-label={label} placeholder={placeholder ?? label} className="pl-10 pr-10" {...props} />
+      <Search className="pointer-events-none absolute left-4 top-1/2 h-[17px] w-[17px] -translate-y-1/2 text-text-muted" aria-hidden="true" />
+      <Input ref={ref} type="search" aria-label={label} placeholder={placeholder ?? label} className="h-[46px] rounded-full border-line/[0.14] pl-11 pr-10 text-sm" {...props} />
       {trailing && <span className="absolute right-3 top-1/2 -translate-y-1/2">{trailing}</span>}
     </div>
   )

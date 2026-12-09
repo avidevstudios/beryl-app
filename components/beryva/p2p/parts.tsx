@@ -83,12 +83,22 @@ export function Countdown({ until, label }: { until: string; label: string }) {
 export function Pick<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-sm font-medium text-text">{label}</span>
+      <span className="text-[13px] text-text-2">{label}</span>
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={label}>
         {options.map((o) => (
-          <Button key={o.value} type="button" size="sm" role="radio" aria-checked={value === o.value} variant={value === o.value ? "primary" : "secondary"} onClick={() => onChange(o.value)}>
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={value === o.value}
+            onClick={() => onChange(o.value)}
+            className={cn(
+              "tap-target h-9 rounded-full px-3.5 text-[13px] font-semibold transition-colors duration-fast",
+              value === o.value ? "bg-light text-on-accent" : "border border-line/[0.16] bg-surface text-text hover:bg-surface-raised"
+            )}
+          >
             {o.label}
-          </Button>
+          </button>
         ))}
       </div>
     </div>

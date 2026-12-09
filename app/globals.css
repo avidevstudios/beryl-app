@@ -3,64 +3,46 @@
 @tailwind utilities;
 
 /*
-  Phase D-1: Beryl design tokens (docs/design/DESIGN_SPEC.md section 3).
+  Phase UI: the new look for Beryl and BitKorra (docs/design/new-ui/README.md).
+  One dark theme: a flat navy page, cards a step lighter, teal for actions and
+  active states. No glass, no grain, no glow and no gradient washes.
+
   Colours are RGB triples (no rgb() wrapper) so Tailwind can add opacity,
-  e.g. bg-accent/10. Light values on :root, dark values on .dark. Dark is
-  the default theme; the inline script in app/layout.tsx sets the class
-  before first paint.
+  e.g. bg-accent/10. The same values sit on :root and .dark, so an old
+  stored "light" choice can't bring back a light page.
 */
 
-:root {
-  --bg: 246 244 239; /* #F6F4EF */
-  --surface: 255 255 255; /* #FFFFFF */
-  --surface-raised: 237 234 226; /* #EDEAE2 */
-  --border: 226 222 214; /* #E2DED6, dividers and card edges only (under 3:1) */
-  --border-control: 138 138 144; /* #8A8A90, inputs, outline buttons, chips */
-  --text: 28 28 30; /* #1C1C1E */
-  --text-muted: 107 107 114; /* #6B6B72 */
-  --accent: 242 107 29; /* #F26B1D, fills only */
-  --accent-hover: 255 128 64; /* #FF8040 */
-  --accent-pressed: 228 96 15; /* #E4600F */
-  --accent-text: 184 70 10; /* #B8460A, orange as text, links, rings */
-  --on-accent: 28 28 30; /* #1C1C1E, text on orange is always dark */
-  --success: 31 122 58; /* #1F7A3A */
-  --warning: 138 90 0; /* #8A5A00 */
-  --danger: 179 38 30; /* #B3261E */
-  --bubble-sent-meta: 59 26 8; /* #3B1A08 */
+:root,
+.dark {
+  --bg: 0 16 32; /* #001020 page background */
+  --bg-deep: 4 12 20; /* #040C14 deepest areas, inputs on cards */
+  --surface: 14 33 40; /* #0E2128 cards, inputs, chips (off), tab bar */
+  --surface-raised: 22 50 60; /* #16323C hover and pressed on cards */
+  --line: 140 220 230; /* card-line at .12, row-line at .10 (see tailwind.config.ts) */
+  --text: 255 255 255; /* #FFFFFF main text */
+  --text-2: 181 199 206; /* #B5C7CE body copy on dark */
+  --text-muted: 143 166 176; /* #8FA6B0 labels, times, secondary lines */
+  --accent: 0 240 208; /* #00F0D0 primary buttons, active tab, links, badges */
+  --accent-hover: 111 247 228; /* #6FF7E4 */
+  --accent-pressed: 0 214 186; /* #00D6BA */
+  --accent-text: 0 240 208; /* teal as text: 11.6:1 on the page */
+  --on-accent: 0 34 42; /* #00222A text and icons on accent or light buttons */
+  --light: 204 237 242; /* #CCEDF2 secondary buttons, selected filter chips */
+  --success: 0 240 208; /* confirmed and "in" amounts use the accent */
+  --warning: 255 189 92; /* #FFBD5C sandbox and caution notes */
+  --danger: 255 138 152; /* #FF8A98 negative change, missed calls, sign out */
+  --danger-strong: 229 72 93; /* #E5485D end call fill (white icon on it) */
+  --bubble-sent: 15 74 74; /* #0F4A4A my messages */
+  --bubble-sent-meta: 168 216 214; /* #A8D8D6 time and ticks on my messages */
+  --avatar: 10 37 48; /* #0A2530 avatar initials background */
 
-  --shadow-raised: 0 1px 2px rgb(28 28 30 / 0.08);
-  --shadow-overlay: 0 12px 32px rgb(28 28 30 / 0.16);
+  --shadow-raised: none;
+  --shadow-overlay: 0 16px 40px rgb(0 0 0 / 0.5);
 
   --motion-fast: 120ms;
   --motion-base: 200ms;
   --motion-slow: 320ms;
 
-  --grain-opacity: 0.05;
-  color-scheme: light;
-}
-
-.dark {
-  --bg: 28 28 30; /* #1C1C1E */
-  --surface: 38 38 42; /* #26262A */
-  --surface-raised: 58 58 64; /* #3A3A40 */
-  --border: 58 58 64; /* #3A3A40 */
-  --border-control: 117 117 124; /* #75757C */
-  --text: 242 240 235; /* #F2F0EB */
-  --text-muted: 161 161 168; /* #A1A1A8 */
-  --accent: 242 107 29;
-  --accent-hover: 255 128 64;
-  --accent-pressed: 228 96 15;
-  --accent-text: 242 107 29; /* #F26B1D passes on dark (5.6 on bg) */
-  --on-accent: 28 28 30;
-  --success: 63 185 80; /* #3FB950 */
-  --warning: 242 176 29; /* #F2B01D */
-  --danger: 242 92 84; /* #F25C54 */
-  --bubble-sent-meta: 59 26 8;
-
-  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.3);
-  --shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.45);
-
-  --grain-opacity: 0.06;
   color-scheme: dark;
 }
 
@@ -82,7 +64,7 @@
 
 @layer base {
   * {
-    border-color: rgb(var(--border));
+    border-color: rgb(var(--line) / 0.12);
   }
 
   body {
@@ -90,56 +72,41 @@
     color: rgb(var(--text));
   }
 
-  /* Headings: Bricolage Grotesque, weight 500 only. */
-  h1,
-  h2 {
-    font-family: var(--font-display), var(--font-body), sans-serif;
-    font-weight: 500;
+  /* Page titles 24 to 26 px / 800, section titles 17 px / 700 (README "Type"). */
+  h1 {
+    font-weight: 800;
+    letter-spacing: -0.5px;
     line-height: 1.2;
   }
+  h2 {
+    font-weight: 700;
+    line-height: 1.25;
+  }
 
-  /* 2 px ring in --accent-text with a 2 px offset, on every interactive element, both themes. */
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* 2 px teal ring with a 2 px offset on every interactive element. */
   :focus-visible {
-    outline: 2px solid rgb(var(--accent-text));
+    outline: 2px solid rgb(var(--accent));
     outline-offset: 2px;
   }
 
-  /* Icons: one set (lucide), outline style, 1.75 px stroke. */
+  /* Icons: one set (lucide), thin stroke, 2 px (README "Icons"). */
   .lucide {
-    stroke-width: 1.75;
+    stroke-width: 2;
   }
 
-  /* Full-screen overlays (call, status viewer, video player) stay dark: white ring there. */
+  /* Full-screen overlays (call, status viewer, video player): white ring over pictures. */
   .overlay-dark :focus-visible {
     outline-color: #ffffff;
   }
-}
 
-/*
-  Grain (spec section 5): one static 200 x 200 noise tile, never a live
-  feTurbulence. It sits behind content (z-index -1 over the page colour), so
-  cards, bubbles and text are never covered by it.
-*/
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background-image: url("/noise.png");
-  background-size: 200px 200px;
-  opacity: var(--grain-opacity);
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  body::before {
-    display: none;
+  input::placeholder,
+  textarea::placeholder {
+    color: rgb(var(--text-muted));
   }
-}
-
-/* Settings → Appearance → "Glass and grain" off. */
-[data-effects="off"] body::before {
-  display: none;
 }
 
 @layer components {
@@ -158,62 +125,50 @@ body::before {
   }
 
   /*
-    Glass (spec section 4): only the phone tab bar and sheets. Never chat
-    bubbles, forms, feeds or any money screen.
+    The old glass utilities, kept as names so nothing breaks: now a solid card
+    with a 1 px card line. The new look has no blur anywhere.
   */
-  .glass {
-    background: rgba(28, 28, 30, 0.06);
-    border: 0.5px solid rgba(28, 28, 30, 0.14);
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
-  }
-  .dark .glass {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.18);
-  }
-  /* Glass over a busy page needs something to read against: a tinted page colour under the blur. */
-  .glass-bar {
-    background: rgb(var(--bg) / 0.72);
-  }
-  .dark .glass-bar {
-    background: rgb(var(--surface) / 0.72);
-  }
-
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .glass,
-    .dark .glass,
-    .glass-bar,
-    .dark .glass-bar {
-      background: rgb(var(--surface));
-    }
-  }
-}
-
-@media (prefers-reduced-transparency: reduce) {
   .glass,
-  .dark .glass,
-  .glass-bar,
-  .dark .glass-bar {
+  .glass-bar {
     background: rgb(var(--surface));
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    border: 1px solid rgb(var(--line) / 0.14);
+  }
+
+  /* Small caps section label: 12 px / 600 / 1.4 px letter-spacing / muted. */
+  .section-label {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: rgb(var(--text-muted));
+  }
+
+  /* A list of rows inside one card (Status, Calls, Settings, coins, activity). */
+  .card-list {
+    border-radius: 20px;
+    border: 1px solid rgb(var(--line) / 0.12);
+    background: rgb(var(--surface));
+    padding: 2px 16px;
+  }
+  .card-list > * + * {
+    border-top: 1px solid rgb(var(--line) / 0.1);
+  }
+
+  /* The teal ring round an avatar with new status or online. */
+  .status-ring {
+    box-shadow:
+      0 0 0 2px rgb(var(--bg)),
+      0 0 0 4px rgb(var(--accent));
   }
 }
 
-[data-effects="off"] .glass,
-[data-effects="off"] .glass-bar {
-  background: rgb(var(--surface));
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
-/* Thin scrollbars that match the surface, both themes */
+/* Thin scrollbars that match the cards */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 ::-webkit-scrollbar-thumb {
-  background-color: rgb(var(--border-control) / 0.6);
+  background-color: rgb(var(--line) / 0.25);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-track {

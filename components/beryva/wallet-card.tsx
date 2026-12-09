@@ -52,7 +52,7 @@ export function WalletCard({ wallet, balances, loadingBalances }: { wallet: Link
     <Card as="article" aria-labelledby={titleId} className="flex flex-col gap-3" data-testid={`wallet-${wallet.walletId}`}>
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h3 id={titleId} className="flex flex-wrap items-center gap-2 font-medium text-text">
+          <h3 id={titleId} className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-text">
             <span className="truncate">{name}</span>
             {wallet.isMain && (
               <Badge tone="accent" icon={<Star className="h-3.5 w-3.5" aria-hidden="true" />}>
@@ -112,9 +112,9 @@ export function WalletCard({ wallet, balances, loadingBalances }: { wallet: Link
           </p>
         ) : (
           (balances?.balances ?? []).map((b) => (
-            <div key={b.key} className="rounded-lg bg-surface-raised p-3">
+            <div key={b.key} className="rounded-md bg-bg p-3">
               <dt className="text-xs text-text-muted">{b.name}</dt>
-              <dd className="mt-0.5 font-medium tabular-nums text-text" title={`${b.amount} base units`}>
+              <dd className="mt-0.5 font-semibold tabular-nums text-text" title={`${b.amount} base units`}>
                 {b.formatted} <span className="text-sm text-text-muted">{b.symbol}</span>
               </dd>
             </div>
@@ -176,7 +176,7 @@ export function WalletCard({ wallet, balances, loadingBalances }: { wallet: Link
 
 function BalanceSkeleton() {
   return (
-    <div className="rounded-lg bg-surface-raised p-3" aria-hidden="true">
+    <div className="rounded-md bg-bg p-3" aria-hidden="true">
       <Skeleton className="h-3 w-16" />
       <Skeleton className="mt-2 h-4 w-20" />
     </div>

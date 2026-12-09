@@ -51,7 +51,7 @@ export function CreateGroupForm() {
 
   return (
     <form onSubmit={handleSubmit} className="mx-auto flex max-w-lg flex-col gap-4 px-4 py-6">
-      <h1 className="text-lg font-semibold text-text">New group</h1>
+      <h1 className="text-lg font-bold text-text">New group</h1>
       <Input
         value={name}
         onChange={(e) => setName(e.target.value)}

@@ -21,7 +21,8 @@ describe("Avatar", () => {
   it("shows initials with the person's name as its label, and a labelled presence dot", () => {
     render(<Avatar name="Ada Okafor" online />);
     expect(screen.getByRole("img", { name: "Ada Okafor" })).toHaveTextContent("AO");
-    expect(screen.getByRole("img", { name: "Online" })).toHaveClass("bg-success");
+    // Phase UI: the presence dot is teal.
+    expect(screen.getByRole("img", { name: "Online" })).toHaveClass("bg-accent");
   });
 
   it("uses the photo when there is one", () => {
@@ -83,9 +84,10 @@ describe("Card, Notice, EmptyState, Skeleton", () => {
     expect(screen.getByTestId("card")).not.toHaveClass("glass");
   });
 
-  it("a warning notice uses the warning border and icon, with text in the text colour", () => {
+  it("a warning notice uses the amber border and icon (Phase UI caution note)", () => {
     const { container } = render(<Notice tone="warning">Sepolia testnet only.</Notice>);
-    expect(container.firstChild).toHaveClass("border-warning", "text-text");
+    expect(container.firstChild).toHaveClass("border-warning/30", "bg-warning/8");
+    expect(container.querySelector("svg")).toHaveClass("text-warning");
     expect(screen.getByText("Sepolia testnet only.")).toBeInTheDocument();
   });
 

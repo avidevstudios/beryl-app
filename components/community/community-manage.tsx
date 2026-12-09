@@ -2,10 +2,10 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import { backButtonClass } from "@/components/ui/top-bar";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft,
-  Ban,
+  ChevronLeft, Ban,
   Check,
   Flag,
   ShieldCheck,
@@ -88,9 +88,9 @@ export function CommunityManage({
           <Link
             href={`/channels/c/${community.slug}`}
             aria-label={`Back to ${community.name}`}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-text hover:bg-surface-raised"
+            className={backButtonClass}
           >
-            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+            <ChevronLeft className="h-5 w-5" strokeWidth={2.2} aria-hidden="true" />
           </Link>
           <div className="min-w-0">
             <h1 className="text-section text-text">Manage</h1>

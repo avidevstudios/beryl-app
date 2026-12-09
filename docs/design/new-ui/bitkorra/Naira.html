@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BitKorra naira</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,sans-serif}
+a{color:#00F0D0;text-decoration:none}a:hover{color:#6ff7e4}
+button{font-family:Inter,sans-serif}
+.tab{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:500;color:#8FA6B0;min-width:56px;padding:8px 6px;border-radius:16px}
+.tab:hover{color:#FFFFFF}
+.chip{height:36px;padding:0 14px;border-radius:18px;font-size:13px;font-weight:600;cursor:pointer}
+.ib{width:44px;height:44px;border-radius:22px;background:#0E2128;border:1px solid rgba(140,220,230,.14);display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;flex:none}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid rgba(140,220,230,.10);color:#FFFFFF}
+.row:last-child{border-bottom:0}
+.av{border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none;color:#CCEDF2;background:#0a2530}
+.lbl{font-size:12px;color:#8FA6B0}
+.sec{margin:22px 0 10px;font-size:12px;font-weight:600;letter-spacing:1.4px;color:#8FA6B0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; color: #FFFFFF; background: #001020; padding: 24px 20px 0; display: flex; flex-direction: column">
+
+<div style="display: flex; align-items: center; gap: 12px"><a class="ib" href="Main.dc.html" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#CCEDF2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></a><h1 style="margin: 0; font-size: 20px; font-weight: 700; flex: 1">Naira</h1><span style="padding: 5px 10px; border-radius: 12px; background: rgba(255,189,92,.14); color: #ffcf85; font-size: 11px; font-weight: 600">Sandbox</span></div>
+<div style="margin-top: 18px; background: #0E2128; border: 1px solid rgba(140,220,230,.12); border-radius: 20px; padding: 18px">
+<div class="lbl">Naira balance</div>
+<div style="margin-top: 4px; font-size: 32px; font-weight: 800">₦25,000.00</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 16px"><a href="Naira.dc.html" style="height: 52px; border-radius: 26px; background: #00F0D0; color: #00222a; font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 8px; ">Add money</a><a href="Naira.dc.html" style="height: 52px; border-radius: 26px; background: #0E2128; color: #FFFFFF; border: 1px solid rgba(140,220,230,.2); font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: center; gap: 8px; ">Withdraw</a></div>
+</div>
+<div style="margin-top: 12px; background: #0E2128; border: 1px solid rgba(140,220,230,.12); border-radius: 20px; padding: 4px 16px"><div style="display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; font-size: 14px; border-bottom: 1px solid rgba(140,220,230,.10)"><span style="color: #8FA6B0">Account number</span><span style="text-align: right"><span style="display: inline-flex; gap: 6px; align-items: center">9012 345 678 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8FA6B0" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h8"></path></svg></span></span></div><div style="display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; font-size: 14px; border-bottom: 1px solid rgba(140,220,230,.10)"><span style="color: #8FA6B0">Bank</span><span style="text-align: right">Sandbox bank</span></div><div style="display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; font-size: 14px; "><span style="color: #8FA6B0">Account name</span><span style="text-align: right">Alex · BitKorra</span></div></div>
+<div class="sec">CONVERT</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<a href="Swap.dc.html" style="background: #0E2128; border: 1px solid rgba(140,220,230,.12); border-radius: 20px; border-radius: 18px; padding: 14px; color: #FFFFFF"><span style="display: block; font-size: 14px; font-weight: 700">Buy crypto</span><span style="display: block; font-size: 12px; color: #8FA6B0; margin-top: 2px">Naira to USDC</span></a>
+<a href="Swap.dc.html" style="background: #0E2128; border: 1px solid rgba(140,220,230,.12); border-radius: 20px; border-radius: 18px; padding: 14px; color: #FFFFFF"><span style="display: block; font-size: 14px; font-weight: 700">Sell crypto</span><span style="display: block; font-size: 12px; color: #8FA6B0; margin-top: 2px">USDC to naira</span></a>
+</div>
+<div class="sec">RECENT</div>
+<div style="background: #0E2128; border: 1px solid rgba(140,220,230,.12); border-radius: 20px; padding: 2px 16px">
+<div class="row"><span style="width: 36px; height: 36px; border-radius: 18px; background: rgba(0,240,208,.14); display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"></path></svg></span><span style="flex: 1"><span style="display: block; font-size: 14px; font-weight: 600">Bank transfer in</span><span style="display: block; font-size: 12px; color: #8FA6B0">Today, 10:02</span></span><span style="font-size: 14px; font-weight: 700; color: #00F0D0">+₦25,000</span></div>
+</div>
+<p style="margin: 14px 0 0; font-size: 12px; line-height: 1.5; color: #8FA6B0">Sandbox only: no real money moves. Real naira will come through a licensed partner.</p>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

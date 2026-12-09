@@ -14,9 +14,9 @@ interface SwitchProps {
 }
 
 /**
- * Phase D-1: on/off switch (role="switch", Space or Enter toggles, as a
- * native button). 44 x 24 px track inside a 44 px tap area; the off track uses
- * the control border colour so it stays 3:1 against the page.
+ * Phase UI: on/off switch (role="switch", Space or Enter toggles, as a native
+ * button). 44 x 26 px track inside a 44 px tap area: teal with a dark knob on,
+ * grey-blue with a muted knob off (README "Toggles", NewPost design).
  */
 export function Switch({ checked, onChange, label, labelledBy, describedBy, disabled, className }: SwitchProps) {
   return (
@@ -30,16 +30,16 @@ export function Switch({ checked, onChange, label, labelledBy, describedBy, disa
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        "tap-target relative h-6 w-11 shrink-0 rounded-full transition-colors duration-fast disabled:cursor-not-allowed disabled:opacity-50",
-        checked ? "bg-accent" : "bg-border-control",
+        "tap-target relative h-[26px] w-11 shrink-0 rounded-full transition-colors duration-fast disabled:cursor-not-allowed disabled:opacity-50",
+        checked ? "bg-accent" : "bg-[#2a3c44]",
         className
       )}
     >
       <span
         aria-hidden="true"
         className={cn(
-          "absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-raised transition-[left] duration-fast",
-          checked ? "left-[22px]" : "left-0.5"
+          "absolute top-[3px] h-5 w-5 rounded-full transition-[left] duration-fast",
+          checked ? "left-[21px] bg-on-accent" : "left-[3px] bg-text-muted"
         )}
       />
     </button>

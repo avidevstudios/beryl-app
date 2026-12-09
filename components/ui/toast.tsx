@@ -59,7 +59,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         aria-label={`Notifications from ${BRAND.name}`}
         role="region"
-        className="pointer-events-none fixed inset-x-0 bottom-[calc(96px+env(safe-area-inset-bottom))] z-toast flex flex-col items-center gap-2 px-4 sm:bottom-6 sm:items-end sm:px-6"
+        className="pointer-events-none fixed inset-x-0 bottom-[calc(96px+env(safe-area-inset-bottom))] z-toast flex flex-col items-center gap-2 px-4 lg:bottom-6 lg:items-end lg:px-6"
       >
         {items.map((item) => (
           <Toast key={item.id} item={item} onDismiss={() => dismiss(item.id)} />
@@ -91,7 +91,7 @@ function Toast({ item, onDismiss }: { item: ToastItem; onDismiss: () => void }) 
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
       className={cn(
-        "pointer-events-auto flex w-full max-w-sm animate-slide-up items-start gap-3 rounded-lg border-hairline bg-surface py-2 pl-3 pr-1 text-sm text-text shadow-overlay",
+        "pointer-events-auto flex w-full max-w-sm animate-slide-up items-start gap-3 rounded-[18px] border bg-surface py-2 pl-3 pr-1 text-sm text-text shadow-overlay",
         item.tone === "error" ? "border-danger" : "border-border"
       )}
     >

@@ -3,9 +3,10 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 /**
- * Phase D-1: an icon-only button. `label` is required: it becomes the
- * accessible name (and the tooltip), so no icon button ships unlabelled.
- * The icon is muted by default and takes the text colour on hover.
+ * Phase UI: an icon-only button: a 44 x 44 circle (README "Shapes"). `label`
+ * is required: it becomes the accessible name (and the tooltip), so no icon
+ * button ships unlabelled. "secondary" is the design's card circle with a 1 px
+ * line and a pale icon; "ghost" has no fill until hover.
  */
 export const iconButtonVariants = cva(
   [
@@ -15,8 +16,8 @@ export const iconButtonVariants = cva(
   {
     variants: {
       variant: {
-        ghost: "text-text-muted hover:bg-surface-raised hover:text-text",
-        secondary: "border-hairline border-border-control text-text hover:bg-surface-raised",
+        ghost: "text-light hover:bg-surface hover:text-text",
+        secondary: "border border-line/[0.14] bg-surface text-light hover:bg-surface-raised hover:text-text",
         primary: "bg-accent text-on-accent hover:bg-accent-hover active:bg-accent-pressed",
       },
       size: {

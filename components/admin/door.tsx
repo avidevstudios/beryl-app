@@ -30,7 +30,7 @@ export function AdminDoor({ door, onIn }: { door: DoorState; onIn: () => void })
     <main className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col justify-center gap-5 px-gutter py-10">
       <div className="flex flex-col gap-1">
         <p className="text-sm text-text-muted">BitKorra admin console</p>
-        <h1 className="font-display text-3xl font-medium text-text">{door.needsSetup ? "Set up your sign-in" : "Confirm it's you"}</h1>
+        <h1 className="text-3xl font-extrabold text-text">{door.needsSetup ? "Set up your sign-in" : "Confirm it's you"}</h1>
         <p className="text-sm text-text-muted">
           {door.name ? `${door.name}, ` : ""}
           {ROLE_LABELS[door.role]}.{" "}
@@ -164,7 +164,7 @@ function Setup({ onIn }: { onIn: () => void }) {
   if (totp) {
     return (
       <Card className="flex flex-col gap-4">
-        <h2 className="font-medium text-text">Scan this with your authenticator app</h2>
+        <h2 className="font-bold text-text">Scan this with your authenticator app</h2>
         <div className="self-center">
           <QrCode value={totp.uri} label="Authenticator setup code" size={200} />
         </div>

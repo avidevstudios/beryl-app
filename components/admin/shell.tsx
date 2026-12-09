@@ -111,10 +111,10 @@ function Console({ children, onLeft }: { children: ReactNode; onLeft: () => void
       <aside className="border-b-hairline border-border bg-bg lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r-hairline">
         <div className="flex items-center justify-between gap-2 px-gutter py-4">
           <Link href="/admin" className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded bg-accent font-display text-base font-medium text-on-accent" aria-hidden="true">
+            <span className="flex h-8 w-8 items-center justify-center rounded bg-accent text-base font-bold text-on-accent" aria-hidden="true">
               B
             </span>
-            <span className="font-display text-base font-medium text-text">Admin</span>
+            <span className="text-base font-bold text-text">Admin</span>
           </Link>
           {role && <span className="text-xs text-text-muted">{ROLE_LABELS[role]}</span>}
         </div>

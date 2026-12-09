@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input, inputClassName } from "@/components/ui/input";
@@ -122,8 +122,8 @@ export function AdminDisputePage({ disputeId }: { disputeId: string }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <Link href="/admin/disputes" className="flex items-center gap-1 text-sm text-text-muted hover:underline">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Disputes
+      <Link href="/admin/disputes" className="inline-flex min-h-tap items-center gap-1 self-start text-sm font-semibold text-accent-text hover:text-accent-hover">
+        <ChevronLeft className="h-4 w-4" aria-hidden="true" /> Disputes
       </Link>
       <QueryState isLoading={q.isLoading} error={q.error}>
         {d && (

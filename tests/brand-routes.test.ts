@@ -153,8 +153,9 @@ describe("shared by both", () => {
 });
 
 describe("navigation per brand", () => {
+  // Phase UI: the owner's new order, with Channels renamed Explore (docs/design/new-ui/README.md).
   it("Beryl keeps its five areas in the owner's order", () => {
-    expect(mainNav("beryl").map((i) => i.label)).toEqual(["Calls", "Status", "Channels", "Chats", "Wallet"]);
+    expect(mainNav("beryl").map((i) => i.label)).toEqual(["Status", "Chats", "Explore", "Calls", "Wallet"]);
   });
 
   it("BitKorra shows only money areas, and every one of them is a page BitKorra serves", () => {

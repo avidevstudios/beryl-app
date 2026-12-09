@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beryl new post</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,sans-serif}
+a{color:#00F0D0;text-decoration:none}a:hover{color:#6ff7e4}
+button{font-family:Inter,sans-serif}
+.tab{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;font-weight:500;color:#8FA6B0;min-width:56px;padding:8px 6px;border-radius:16px}
+.tab:hover{color:#FFFFFF}
+.chip{height:36px;padding:0 14px;border-radius:18px;font-size:13px;font-weight:600;cursor:pointer}
+.ib{width:44px;height:44px;border-radius:22px;background:#0E2128;border:1px solid rgba(140,220,230,.14);display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;flex:none}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid rgba(140,220,230,.10);color:#FFFFFF}
+.row:last-child{border-bottom:0}
+.av{border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none;color:#CCEDF2;background:#0a2530}
+.lbl{font-size:12px;color:#8FA6B0}
+.sec{margin:22px 0 10px;font-size:12px;font-weight:600;letter-spacing:1.4px;color:#8FA6B0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; color: #FFFFFF; background: #001020; padding: 24px 20px 0; display: flex; flex-direction: column">
+
+<div style="display: flex; align-items: center; gap: 12px"><a class="ib" href="Explore.dc.html" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#CCEDF2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></a><h1 style="margin: 0; font-size: 20px; font-weight: 700; flex: 1">New post</h1><a href="Explore.dc.html" style="height: 38px; padding: 0 16px; border-radius: 19px; background: #00F0D0; color: #00222a; font-size: 14px; font-weight: 700; display: flex; align-items: center">Post</a></div>
+<div style="margin-top: 18px; display: flex; gap: 12px"><span class="av" style="width: 40px; height: 40px; font-size: 12px; background: #0a2530; ">A</span><label for="cap" style="position: absolute; left: -9999px">Caption</label><textarea id="cap" rows="3" placeholder="Say something about this" style="flex: 1; background: transparent; border: 0; color: #FFFFFF; font-size: 16px; line-height: 1.5; font-family: Inter, sans-serif; outline: none; resize: none">Studio day. Full beat for supporters</textarea></div>
+<div data-picture-slot="" style="margin-top: 12px; width: 100%; aspect-ratio: 4 / 3; border-radius: 20px; background: #0E2128; border: 1px dashed rgba(140,220,230,.25); color: #8FA6B0; font-size: 13px; display: flex; align-items: center; justify-content: center">Photo or video</div>
+<div style="margin-top: 12px; background: #0E2128; border: 1px solid rgba(140,220,230,.12); border-radius: 20px; padding: 12px 14px; display: flex; align-items: center; gap: 12px">
+<button aria-label="Play song preview" style="width: 38px; height: 38px; border-radius: 19px; background: #00F0D0; border: 0; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="13" height="13" viewBox="0 0 24 24" fill="#00222a" aria-hidden="true"><path d="M7 4l13 8-13 8z"></path></svg></button>
+<span style="flex: 1"><span style="display: block; font-size: 14px; font-weight: 600">Calm Down</span><span style="display: block; font-size: 12px; color: #8FA6B0">Song · 0:30 preview</span></span>
+<span style="font-size: 13px; color: #00F0D0; font-weight: 600">Change</span>
+</div>
+<div style="margin-top: 12px; background: #0E2128; border: 1px solid rgba(140,220,230,.12); border-radius: 20px; padding: 14px">
+<button onClick="{{ toggle }}" style="width: 100%; background: transparent; border: 0; color: #FFFFFF; display: flex; align-items: center; gap: 12px; padding: 0; cursor: pointer; text-align: left"><span style="width: 36px; height: 36px; border-radius: 12px; background: rgba(0,240,208,.10); display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg></span><span style="flex: 1"><span style="display: block; font-size: 15px; font-weight: 600">Make it a paid post</span><span style="display: block; font-size: 12px; color: #8FA6B0">People pay once to unlock it</span></span><span style="{{ track }}"><span style="{{ knob }}"></span></span></button>
+<sc-if value="{{ paid }}" hint-placeholder-val="{{ true }}">
+<div style="margin-top: 12px; display: flex; gap: 8px"><span style="flex: 1; height: 46px; border-radius: 14px; background: #001020; border: 1px solid rgba(140,220,230,.16); display: flex; align-items: center; padding: 0 14px; font-size: 16px; font-weight: 700">0.001</span><span style="height: 46px; padding: 0 16px; border-radius: 14px; background: #001020; border: 1px solid rgba(140,220,230,.16); display: flex; align-items: center; font-size: 14px; font-weight: 600">SOL</span></div>
+<div style="margin-top: 8px; font-size: 12px; color: #8FA6B0">Stored encrypted on IPFS. Opens BitKorra to set up.</div>
+</sc-if>
+</div>
+<div style="margin-top: 12px; display: flex; gap: 8px">
+<span style="padding: 8px 12px; border-radius: 14px; background: #0E2128; border: 1px solid rgba(140,220,230,.14); font-size: 12px; display: flex; gap: 6px; align-items: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"></rect><path d="M10 9l5 3-5 3z"></path></svg>Explore</span>
+<span style="padding: 8px 12px; border-radius: 14px; background: #0E2128; border: 1px solid rgba(140,220,230,.14); font-size: 12px; display: flex; gap: 6px; align-items: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="4 3"></circle><circle cx="12" cy="12" r="4"></circle></svg>Status</span>
+<span style="padding: 8px 12px; border-radius: 14px; background: #0E2128; border: 1px solid rgba(140,220,230,.14); font-size: 12px; display: flex; gap: 6px; align-items: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#00F0D0" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2 20c0-3.5 3-5.5 7-5.5s7 2 7 5.5M16 4a3.5 3.5 0 0 1 0 7M22 20c0-3-2-5-5-5.5"></path></svg>Lagos devs</span>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const paid = !(this.state && this.state.free);
+return {
+paid: paid,
+toggle: () => this.setState({ free: paid }),
+track: 'width: 44px; height: 26px; border-radius: 13px; position: relative; flex: none; background: ' + (paid ? '#00F0D0' : '#2a3c44'),
+knob: 'position: absolute; top: 3px; width: 20px; height: 20px; border-radius: 10px; ' + (paid ? 'right: 3px; background: #00222a' : 'left: 3px; background: #8FA6B0')
+};
+}
+}
+</script>
+</body>
+</html>

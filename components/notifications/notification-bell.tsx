@@ -19,9 +19,10 @@ const PANEL_SIZE = 8;
 
 interface NotificationBellProps {
   /**
-   * "icon": phone top bar (panel opens as a full-width bottom sheet).
-   * "rail": tablet rail; "row": laptop sidebar row with the word "Notifications".
-   * On both, the panel opens beside the navigation.
+   * Phase UI: "icon": the 44 px round button in a page's top bar under 1024 px
+   * (the panel is a bottom sheet on phones, a panel at the top right on tablets).
+   * "row": the side menu row with the word "Notifications" from 1024 px (the
+   * panel opens beside the menu). "rail" is kept as an alias of "icon".
    */
   variant?: "icon" | "rail" | "row";
   active?: boolean;
@@ -66,29 +67,32 @@ export function NotificationBell({ variant = "icon", active = false }: Notificat
         aria-expanded={open}
         className={cn(
           "relative flex items-center transition-colors duration-fast",
-          variant === "icon" && "h-11 w-11 justify-center rounded-full text-text hover:bg-surface-raised",
-          variant === "rail" && "h-11 w-11 justify-center rounded-full text-text-muted hover:bg-surface hover:text-text",
-          variant === "row" && "h-11 w-full gap-3 rounded px-3 text-sm font-medium hover:bg-surface",
-          variant === "row" && (active || open ? "bg-surface text-accent-text" : "text-text"),
+          variant !== "row" && "h-11 w-11 justify-center rounded-full border border-line/[0.14] bg-surface text-light hover:bg-surface-raised",
+          variant === "row" && "h-11 w-full gap-3 rounded-[14px] px-3 text-sm font-semibold hover:bg-surface",
+          variant === "row" && (active || open ? "bg-accent/12 text-text" : "text-text-2"),
           variant !== "row" && open && "bg-surface-raised text-text"
         )}
       >
-        <Bell className={cn("h-[22px] w-[22px]", variant === "row" && !(active || open) && "text-text-muted")} aria-hidden="true" />
+        <Bell className={cn(variant === "row" ? "h-5 w-5" : "h-5 w-5", variant === "row" && (active || open ? "text-accent" : "text-text-muted"))} aria-hidden="true" />
         {variant === "row" ? (
           <>
             <span className="flex-1 text-left">Notifications</span>
             {badge}
           </>
         ) : (
-          unread > 0 && <span className="absolute -right-0.5 -top-0.5">{badge}</span>
+          unread > 0 && (
+            <span className="absolute right-[7px] top-[7px] flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-extrabold leading-none text-on-accent">
+              {unread > 99 ? "99+" : unread}
+            </span>
+          )
         )}
       </button>
-      {open && <NotificationPanel onNavigate={() => setOpen(false)} />}
+      {open && <NotificationPanel anchor={variant === "row" ? "menu" : "bar"} onNavigate={() => setOpen(false)} />}
     </div>
   );
 }
 
-function NotificationPanel({ onNavigate }: { onNavigate: () => void }) {
+function NotificationPanel({ onNavigate, anchor }: { onNavigate: () => void; anchor: "menu" | "bar" }) {
   const query = useNotifications(PANEL_SIZE);
   const markRead = useMarkNotificationRead();
   const markAll = useMarkAllNotificationsRead();
@@ -97,16 +101,16 @@ function NotificationPanel({ onNavigate }: { onNavigate: () => void }) {
 
   return (
     <>
-      <div aria-hidden="true" className="fixed inset-0 z-popover bg-black/50 sm:hidden" onClick={onNavigate} />
+      <div aria-hidden="true" className="fixed inset-0 z-popover bg-bg-deep/75 sm:hidden" onClick={onNavigate} />
       <div
         role="region"
         aria-label="Notifications panel"
         className={cn(
-          "z-popover flex animate-slide-up flex-col border-hairline border-border bg-surface shadow-overlay",
-          // Phone: a full-width sheet. Tablet and laptop: a 360 px panel beside the navigation.
+          "z-popover flex animate-slide-up flex-col border border-border bg-surface shadow-overlay",
+          // Phone: a full-width sheet. Wider: a 360 px panel under the top bar, or beside the side menu.
           "fixed inset-x-0 bottom-0 max-h-[85dvh] rounded-t-xl p-2 pb-[max(8px,env(safe-area-inset-bottom))]",
-          "sm:bottom-auto sm:left-[calc(theme(spacing.rail)+8px)] sm:right-auto sm:top-4 sm:max-h-[calc(100dvh-32px)] sm:w-[360px] sm:rounded-lg sm:pb-2",
-          "lg:left-[calc(theme(spacing.sidebar)+8px)]"
+          "sm:bottom-auto sm:top-4 sm:max-h-[calc(100dvh-32px)] sm:w-[360px] sm:rounded-xl sm:pb-2",
+          anchor === "menu" ? "sm:left-[calc(theme(spacing.sidebar)+8px)] sm:right-auto" : "sm:left-auto sm:right-4"
         )}
       >
         <div className="mb-1 flex items-center justify-between py-1 pl-3 pr-1">
@@ -115,7 +119,7 @@ function NotificationPanel({ onNavigate }: { onNavigate: () => void }) {
             <button
               type="button"
               onClick={() => markAll.mutate()}
-              className="h-11 rounded px-3 text-sm font-medium text-accent-text hover:bg-surface-raised"
+              className="h-11 rounded-full px-3 text-[13px] font-semibold text-accent-text hover:bg-surface-raised"
             >
               Mark all read
             </button>

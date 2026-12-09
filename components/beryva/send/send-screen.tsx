@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { TopBar } from "@/components/ui/top-bar";
 import { TestnetBadge } from "@/components/beryva/testnet";
 import { LockBadge } from "@/components/beryva/keys/parts";
 import { SkeletonList } from "@/components/ui/skeleton";
@@ -62,16 +62,12 @@ export function SendScreen(props: SendScreenProps) {
   }, [locked, here]);
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <a href={backHref} className="inline-flex min-h-tap items-center gap-1.5 rounded text-sm font-medium text-text hover:underline">
-          <ArrowLeft className="h-5 w-5" aria-hidden="true" /> {backLabel}
-        </a>
-        <span className="flex-1" />
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-[22px] pb-6 pt-7">
+      <TopBar size="sub" title={review ? "Review your send" : chat ? "Send crypto" : "Send"} backHref={backHref} backLabel={`Back to ${backLabel}`} />
+      <p className="-mt-1 flex flex-wrap gap-2">
         <TestnetBadge />
         {hasWallet && <LockBadge locked={locked} />}
-      </div>
-      <h1 className="font-display text-xl font-semibold text-text">{review ? "Review your send" : chat ? "Send crypto" : "Send"}</h1>
+      </p>
 
       {status.isLoading || !keyStatus || locked ? (
         <SkeletonList rows={3} label="Loading your wallet" />
@@ -99,7 +95,7 @@ export function SendScreen(props: SendScreenProps) {
           }}
         />
       )}
-      {!review && <p className="text-sm text-text-muted">Test networks only: nothing sent here has real money value.</p>}
+      {!review && <p className="text-center text-xs text-text-muted">Test networks only: nothing sent here has real money value.</p>}
     </div>
   );
 }
