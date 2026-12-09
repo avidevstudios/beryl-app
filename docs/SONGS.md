@@ -66,6 +66,45 @@ It uses the database and Cloudinary from `.env.local`, uploads each song and cov
 
 A song with any of these missing, or with an unknown `type`, is **rejected** and not uploaded.
 
+## The short way: songs:seed
+
+For songs where a licence name and a link say it all (your own music, a CC licence, a library's licence page), use a `seed.json` instead of `songs.json`. Put it in the folder with the audio and optional covers:
+
+```json
+{
+  "songs": [
+    {
+      "title": "Harbour Lights",
+      "artist": "Kemi Lawal",
+      "licenceName": "CC BY 4.0",
+      "licenceLink": "https://example.com/harbour-lights/licence",
+      "audio": "harbour-lights.mp3",
+      "cover": "harbour-lights.jpg"
+    }
+  ]
+}
+```
+
+```
+npm run songs:seed -- path/to/folder --dry-run   # check only
+npm run songs:seed -- path/to/folder             # upload and add
+```
+
+- `title`, `artist`, `licenceName`, `licenceLink` and `audio` are required. A song without its licence name or link is **refused** (`REFUSED`) and nothing of it is uploaded. `cover` is optional.
+- The full licence record is filled in for you: the type comes from the licence name ("Original, owned by …" is `owned`, "CC BY …" or "Creative Commons …" is `creative_commons`, "Public domain" or "CC0" is `public_domain`, "Commissioned …" is `commissioned`, anything else `licensed`), the source is the licence name, the reference is the link, "granted by" is the owner named after "owned by" (or the artist), the date is today and the limits are `none`. To set any of these yourself, add `licenceType`, `grantedBy`, `grantedAt` or `limits` to the entry. Put a CC licence's attribution text in `limits`.
+- After that it runs exactly like `songs:import`: the same file checks, the same 15 second minimum, and songs already in the library (same title and artist) are skipped, so running it twice is safe.
+
+### The original loops
+
+Beryl ships ten short original instrumental loops, two for each mood (calm, upbeat, lo-fi, Afro-style beat, acoustic-style), made entirely in code and owned by Avidevstudios (record: [docs/licenses/beryl-original-loops.md](licenses/beryl-original-loops.md)). To add them to the library:
+
+```
+npm run songs:make-loops -- .songs/beryl-originals   # writes 10 WAVs, 10 covers and seed.json
+npm run songs:seed -- .songs/beryl-originals
+```
+
+`.songs/` is git-ignored: the files live in Cloudinary once seeded. Songs are one library for everyone, so the demo accounts get them too.
+
 ## Turning a song off
 
 If a licence ends, is withdrawn, or is in doubt, turn the song off at once:

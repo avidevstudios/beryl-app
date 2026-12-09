@@ -8,7 +8,7 @@ import { useAdminAction, useAdminQuery } from "@/hooks/admin/use-admin";
 import { qs } from "@/lib/admin/api";
 import type { AdminSongRow } from "@/server/admin/songs.service";
 
-/** Phase A-1: the song library with each licence record. Songs are added by npm run songs:import; here they're turned on or off. */
+/** Phase A-1: the song library with each licence record. Songs are added by npm run songs:seed or songs:import; here they're turned on or off. */
 export function AdminSongs() {
   const [text, setText] = useState("");
   const [search, setSearch] = useState("");
@@ -38,7 +38,7 @@ export function AdminSongs() {
           Search
         </Button>
       </form>
-      <QueryState isLoading={q.isLoading} error={q.error} empty={(q.data?.items.length ?? 0) === 0} emptyTitle="No songs" emptyText="Import songs with npm run songs:import.">
+      <QueryState isLoading={q.isLoading} error={q.error} empty={(q.data?.items.length ?? 0) === 0} emptyTitle="No songs" emptyText="Add songs with npm run songs:seed or npm run songs:import (docs/SONGS.md).">
         <Table label="Songs" head={["Song", "Licence", "Used", "Status", ""]}>
           {q.data?.items.map((s) => (
             <tr key={s.songId}>

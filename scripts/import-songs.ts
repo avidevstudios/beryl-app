@@ -10,6 +10,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadEnvConfig } from "@next/env";
+import { cloudinarySongUploader } from "./song-uploader";
 
 loadEnvConfig(process.cwd());
 
@@ -22,7 +23,6 @@ async function main() {
     process.exit(1);
   }
 
-  const { v2: cloudinary } = await import("cloudinary");
   const { getCloudinaryCredentials } = await import("@/server/services/media/cloudinary");
   const { importSongs } = await import("@/server/services/song-import.service");
   const mongoose = (await import("mongoose")).default;
@@ -45,21 +45,7 @@ async function main() {
     manifest,
     dryRun,
     log: (line) => console.log(line),
-    uploader: {
-      async upload(filePath, kind) {
-        const result = await cloudinary.uploader.upload(filePath, {
-          resource_type: kind === "audio" ? "video" : "image",
-          folder: kind === "audio" ? "beryl/songs/audio" : "beryl/songs/covers",
-          unique_filename: true,
-          use_filename: false,
-          overwrite: false,
-        });
-        return { url: result.secure_url, publicId: result.public_id, durationSeconds: typeof result.duration === "number" ? result.duration : undefined };
-      },
-      async remove(publicId, kind) {
-        await cloudinary.uploader.destroy(publicId, { resource_type: kind === "audio" ? "video" : "image", invalidate: true });
-      },
-    },
+    uploader: await cloudinarySongUploader(),
   });
 
   await mongoose.disconnect();

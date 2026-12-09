@@ -18,6 +18,8 @@
     "seed:reset": "tsx scripts/reset-and-seed.ts",
     "songs:import": "tsx scripts/import-songs.ts",
     "songs:status": "tsx scripts/set-song-status.ts",
+    "songs:seed": "tsx scripts/seed-songs.ts",
+    "songs:make-loops": "tsx scripts/make-original-loops.ts",
     "naira:reconcile": "tsx scripts/naira-reconcile.ts",
     "admin:grant": "tsx scripts/admin.ts grant",
     "admin:revoke": "tsx scripts/admin.ts revoke",

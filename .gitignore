@@ -50,3 +50,6 @@ GEMINI.md
 .github/copilot*/
 .github/instructions/
 docs/LEGAL_AND_LAUNCH_CHECKLIST.md
+
+# Phase UI: song files made or gathered locally for npm run songs:seed (they live in Cloudinary once seeded)
+.songs/
