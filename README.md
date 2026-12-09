@@ -21,13 +21,23 @@ Press **Try the demo** on either site. You get a fresh account in a few seconds,
 
 ## Screenshots
 
+On a phone:
+
+| | | |
+|---|---|---|
+| ![BitKorra landing page](docs/screenshots/bitkorra-landing-phone.png) | ![BitKorra wallet in a demo account](docs/screenshots/bitkorra-wallet.png) | ![BitKorra activity](docs/screenshots/bitkorra-history.png) |
+| ![Sending SOL](docs/screenshots/bitkorra-send.png) | ![Swapping ETH for USDC](docs/screenshots/bitkorra-swap.png) | ![The P2P market](docs/screenshots/bitkorra-p2p.png) |
+| ![Beryl chats](docs/screenshots/beryl-chats.png) | ![A Beryl chat](docs/screenshots/beryl-chat.png) | ![Beryl status](docs/screenshots/beryl-status.png) |
+
+On a laptop, with the side menu, and lists beside their detail:
+
 | | |
 |---|---|
-| ![BitKorra landing page](docs/screenshots/bitkorra-landing.png) | ![BitKorra wallet in a demo account](docs/screenshots/bitkorra-wallet.png) |
-| ![Sending SOL: the review](docs/screenshots/bitkorra-send.png) | ![The P2P market](docs/screenshots/bitkorra-p2p.png) |
-| ![Beryl chats](docs/screenshots/beryl-chats.png) | ![A Beryl chat](docs/screenshots/beryl-chat.png) |
+| ![BitKorra wallet with its activity pane](docs/screenshots/bitkorra-laptop-wallet.png) | ![BitKorra activity on a laptop](docs/screenshots/bitkorra-laptop-history.png) |
+| ![BitKorra swap on a laptop](docs/screenshots/bitkorra-laptop-swap.png) | ![Beryl chat list beside an open chat](docs/screenshots/beryl-laptop-chat.png) |
+| ![Beryl community feed on a laptop](docs/screenshots/beryl-laptop-channels.png) | ![Beryl status on a laptop](docs/screenshots/beryl-laptop-status.png) |
 
-Taken from the live sites with `npm run screenshots` (Playwright, through "Try the demo").
+Taken from the live sites with `npm run screenshots` (Playwright, through "Try the demo"). Set `SCREENSHOT_BITKORRA_URL` and `SCREENSHOT_BERYL_URL` to take them from other sites.
 
 ## Architecture
 
