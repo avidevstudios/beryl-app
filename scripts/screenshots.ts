@@ -95,6 +95,9 @@ async function shot(page: Page, name: string, ready: Ready) {
     console.log(`${name}: ${why}${attempt < TRIES ? ", reloading" : ""}`);
     if (attempt < TRIES) await page.reload();
   }
+  // SCREENSHOT_DEBUG_DIR: keep a picture of the page that never got ready (outside docs/), to see why.
+  const debug = process.env.SCREENSHOT_DEBUG_DIR;
+  if (debug) await page.screenshot({ path: join(debug, `failed-${name}.png`) }).catch(() => undefined);
   throw new Error(`${name}: still not ready after ${TRIES} tries. Not saved.`);
 }
 
