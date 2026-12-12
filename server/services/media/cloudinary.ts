@@ -106,6 +106,24 @@ export async function uploadBlurredPreview(source: { publicId: string; resourceT
 }
 
 /**
+ * Phase UI: uploads a file from the owner's disk (npm run songs:import and
+ * songs:seed, through scripts/song-uploader.ts). Configures the SDK from the
+ * three CLOUDINARY_* variables first: on its own the SDK only reads
+ * CLOUDINARY_URL, so an unconfigured call fails with "Must supply api_key".
+ */
+export async function uploadLocalFile(filePath: string, resourceType: CloudinaryResourceType, folder: string): Promise<{ url: string; publicId: string; durationSeconds?: number }> {
+  configured();
+  const res = await cloudinary.uploader.upload(filePath, {
+    resource_type: resourceType,
+    folder,
+    unique_filename: true,
+    use_filename: false,
+    overwrite: false,
+  });
+  return { url: res.secure_url, publicId: res.public_id, durationSeconds: typeof res.duration === "number" ? res.duration : undefined };
+}
+
+/**
  * Phase DEMO: uploads image bytes made on the server (the demo cast's photo,
  * drawn in code by server/demo/demo-image.ts). Only the owner's pool setup
  * calls it (npm run demo:pool); people always upload straight from the browser.
