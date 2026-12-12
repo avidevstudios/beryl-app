@@ -186,7 +186,7 @@ describe("money and names", () => {
   it("matches bank names in any order, case and with business prefixes", () => {
     expect(namesMatch("Adaeze Okafor", "OKAFOR ADAEZE")).toBe(true);
     expect(namesMatch("Adaeze Chioma Okafor", "Okafor, Adaeze C.")).toBe(true);
-    expect(namesMatch("Adaeze Okafor", "Aviwebstudios-Adaeze Okafor")).toBe(true);
+    expect(namesMatch("Adaeze Okafor", "Avidevstudios-Adaeze Okafor")).toBe(true);
     expect(namesMatch("Adaeze Okafor", "Adaeze Bello")).toBe(false);
     expect(namesMatch("Adaeze Okafor", "TUNDE BAKARE")).toBe(false);
     expect(namesMatch("", "Adaeze Okafor")).toBe(false);

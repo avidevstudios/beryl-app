@@ -20,6 +20,7 @@
     "songs:status": "tsx scripts/set-song-status.ts",
     "songs:seed": "tsx scripts/seed-songs.ts",
     "songs:make-loops": "tsx scripts/make-original-loops.ts",
+    "songs:fix-links": "tsx scripts/fix-song-licence-links.ts",
     "naira:reconcile": "tsx scripts/naira-reconcile.ts",
     "admin:grant": "tsx scripts/admin.ts grant",
     "admin:revoke": "tsx scripts/admin.ts revoke",

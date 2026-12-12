@@ -1,7 +1,7 @@
 /**
  * Phase I-7: does a bank account's name belong to this person? Banks
  * write names in any order, in capitals, with middle names or initials,
- * and sometimes with a business prefix ("Aviwebstudios-Ada Obi"). Two
+ * and sometimes with a business prefix ("Avidevstudios-Ada Obi"). Two
  * names match when at least two of the shorter one's words (or its only
  * word, for a one-word name) appear in the other, ignoring case, order,
  * punctuation and single-letter initials.
