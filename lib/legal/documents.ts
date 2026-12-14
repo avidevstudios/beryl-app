@@ -28,10 +28,16 @@ export interface LegalDocument {
 }
 
 export const LEGAL_CONTACT = "bitkorra@gmail.com";
-export const LEGAL_UPDATED = "6 November 2026";
+export const LEGAL_UPDATED = "14 December 2026";
 export const LEGAL_DRAFT_NOTICE = "Draft, pending legal review. This document hasn't been checked by a lawyer yet and may change before launch.";
-/** Who runs the apps (as in the contracts' LICENSE). The registered business name and address go here once confirmed. */
-export const LEGAL_OPERATOR = "Avidevstudios";
+/** Who runs the apps: the registered company, its registration number (RC) with the Corporate Affairs Commission, and its registered address. */
+export const LEGAL_OPERATOR = "Avidevstudios Limited";
+export const LEGAL_RC_NUMBER = "RC 10069440";
+export const LEGAL_REGISTERED_ADDRESS = "5 Ogadie Street, Benin City, Edo State, Nigeria";
+/** The operator in full, for the "who we are" parts of the documents. */
+export const LEGAL_OPERATOR_DETAILS = `${LEGAL_OPERATOR}, a private company registered in Nigeria (${LEGAL_RC_NUMBER}), with its registered address at ${LEGAL_REGISTERED_ADDRESS}`;
+/** The copyright line for footers. */
+export const LEGAL_COPYRIGHT = `© 2026 ${LEGAL_OPERATOR}. ${LEGAL_RC_NUMBER}.`;
 
 export const LEGAL_PATHS: Record<LegalSlug, string> = { privacy: "/privacy", terms: "/terms", risk: "/risk" };
 export const LEGAL_LINK_TEXT: Record<LegalSlug, string> = { privacy: "Privacy Policy", terms: "Terms of Service", risk: "Risk notice" };
@@ -46,7 +52,7 @@ const PRIVACY: LegalDocument = {
       id: "who",
       heading: "Who we are",
       body: [
-        `Beryl (a social app: chats, calls, status, channels and communities) and BitKorra (a self-custody money app on test networks) are run by ${LEGAL_OPERATOR}, the data controller for both. They share one account system and one database: the same email or wallet signs in to both.`,
+        `Beryl (a social app: chats, calls, status, channels and communities) and BitKorra (a self-custody money app on test networks) are run by ${LEGAL_OPERATOR_DETAILS}. ${LEGAL_OPERATOR} is the data controller for both. They share one account system and one database: the same email or wallet signs in to both.`,
         `Questions, requests and complaints: ${LEGAL_CONTACT}.`,
       ],
     },
@@ -184,7 +190,7 @@ const TERMS: LegalDocument = {
       id: "about",
       heading: "About these terms",
       body: [
-        `These terms are between you and ${LEGAL_OPERATOR}, who runs Beryl and BitKorra. One account works in both apps. If you don't agree, don't use them.`,
+        `These terms are between you and ${LEGAL_OPERATOR_DETAILS}, which runs Beryl and BitKorra. One account works in both apps. If you don't agree, don't use them.`,
       ],
     },
     {

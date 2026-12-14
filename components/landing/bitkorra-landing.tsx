@@ -7,6 +7,7 @@ import { onchainItems } from "@/lib/bitkorra-onchain";
 import { cn } from "@/lib/utils";
 import { TryDemoButton } from "@/components/demo/try-demo-button";
 import { ConsentLine, LegalLinks } from "@/components/legal/legal-links";
+import { LEGAL_COPYRIGHT } from "@/lib/legal/documents";
 
 /**
  * Phase S-1: BitKorra's public landing page. Plain words, the real
@@ -222,7 +223,10 @@ export function BitKorraLanding({ contractsRepoUrl }: { contractsRepoUrl: string
 
       <footer className="border-t border-border">
         <div className="mx-auto flex max-w-5xl flex-col gap-2 px-gutter py-6 text-sm text-text-muted sm:flex-row sm:justify-between">
-          <span>BitKorra. Test networks only, no real money.</span>
+          <div className="flex flex-col gap-1">
+            <span>BitKorra. Test networks only, no real money.</span>
+            <span>{LEGAL_COPYRIGHT}</span>
+          </div>
           <LegalLinks />
           <Link href="/login" className="hover:text-text">
             Sign in

@@ -41,6 +41,15 @@ describe("the legal documents", () => {
     for (const word of ["Not financial advice", "Crypto risks", "Smart contract risk", "A lost phrase means lost funds"]) expect(risk, word).toContain(word);
   });
 
+  it("name the operator: the registered company, its RC number and registered address", () => {
+    const details = "Avidevstudios Limited, a private company registered in Nigeria (RC 10069440), with its registered address at 5 Ogadie Street, Benin City, Edo State, Nigeria";
+    expect(documentText(LEGAL_DOCUMENTS.privacy)).toContain(`run by ${details}.`);
+    expect(documentText(LEGAL_DOCUMENTS.privacy)).toContain("Avidevstudios Limited is the data controller for both.");
+    expect(documentText(LEGAL_DOCUMENTS.terms)).toContain(`These terms are between you and ${details}, which runs Beryl and BitKorra.`);
+    render(<LegalPage doc={LEGAL_DOCUMENTS.terms} />);
+    expect(screen.getByText(/These terms are between you and Avidevstudios Limited, a private company registered in Nigeria \(RC 10069440\)/)).toBeInTheDocument();
+  });
+
   it("follow the copy rules: no em dashes, none of the banned words", () => {
     for (const slug of SLUGS) {
       const text = documentText(LEGAL_DOCUMENTS[slug]);
@@ -78,5 +87,6 @@ describe("links to them", () => {
     render(<BitKorraLanding contractsRepoUrl={null} />);
     expect(screen.getByRole("navigation", { name: "Legal" })).toBeInTheDocument();
     expect(screen.getByText(/By opening a demo or making an account you agree to the/)).toBeInTheDocument();
+    expect(within(screen.getByRole("contentinfo")).getByText("© 2026 Avidevstudios Limited. RC 10069440.")).toBeInTheDocument();
   });
 });
